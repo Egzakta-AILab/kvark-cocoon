@@ -1,0 +1,130 @@
+# Cocoon H200 GPU Unit Tests — cycle3-r12 (bdbfc905256648844f35db82ad64d916f19caff4)
+   Compiling cocoon-format v0.9.0-beta (<user-home>/cocoon-r12-src/crates/cocoon-format)
+   Compiling cocoon-core v0.9.0-beta (<user-home>/cocoon-r12-src/crates/cocoon-core)
+   Compiling cocoon-nv v0.9.0-beta (<user-home>/cocoon-r12-src/crates/cocoon-nv)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.23s
+     Running unittests src/lib.rs (<user-home>/cocoon-r12-target/debug/build/cocoon-nv/c1f3541df8058173/out/cocoon_nv-c1f3541df8058173)
+
+running 78 tests
+test dflash2_launch::tests::test_wp5_dflash2_conv1d_silu_verify_k_0ulp_and_invariance ... ok
+test dflash2_launch::tests::test_wp5_dflash2_gdn_verify_k_bf16s_0ulp_vs_step_and_row_invariance ... ok
+test dflash2_launch::tests::test_wp5_dflash2_gdn_verify_k_f32_0ulp_vs_step_and_row_invariance ... ok
+test dflash2_launch::tests::test_wp5_dflash2_grouped_conv_cpu_ref_and_invariance ... ok
+test dflash2_launch::tests::test_wp5_dflash2_qsa_prep_verify_k_0ulp_and_invariance ... ok
+test dflash2_launch::tests::test_wp5_dflash2_restore_step_state_cpu_ref_and_invariance ... ok
+test dflash2_launch::tests::test_wp5_dflash2_sliding_gqa_cpu_ref_and_invariance ... ok
+test dflash2_launch::tests::test_wp5_dflash2_topk16_and_selector_walk_cpu_ref_and_invariance ... ok
+test tests::c3_w0_inline_gdn_snap_zero_ulp ... ok
+test tests::c3_w0_qsa_bq1_fp8kv_and_scores_gridstride ... ok
+test tests::cycle3_r3_gdn_bf16_state_cpu_ref_and_invariance ... ok
+test tests::cycle3_r3_moe_decode_hybrid_zero_ulp ... ok
+test tests::cycle3_r3_moe_down_n128_m8_zero_ulp_and_invariance ... ok
+test tests::cycle3_r3_nvfp4_decode_phase_row_independent ... ok
+test tests::cycle3_r3_router_sk_topk_bucket_par_zero_ulp ... ok
+test tests::driver_version_and_ptx_hashes_populated ... ok
+test tests::gemma4_ptx_kernels_match_cpu_f64_reference ... ok
+test tests::gpu_aligned_host_slab_zero_copy_dma_roundtrip ... ok
+test tests::gpu_exl3_mul1_and_dsv41_kernels_match_cpu_reference ... ok
+test tests::gpu_q4_tc_hadamard_matches_exl3_reference ... ok
+test tests::gpu_rmsnorm_swiglu_and_kda_match_cpu_reference ... ok
+test tests::gpu_v11_csa2_indexer_and_grouped_experts_match_reference ... ok
+test tests::gpu_v62_transpose_and_batched_gemm_match_cpu_reference ... ok
+test tests::inkling2_ptx_kernels_match_cpu_f64_reference ... ok
+test tests::q38_paged_kv_splitk_matches_contiguous_reference ... ok
+test tests::q4_gdn_chunk32_wy_matches_sequential_reference ... ok
+test tests::qsa_cpu_reference_and_tiebreak_unit_test ... ok
+test tests::qsa_gpu_matches_cpu_ref_and_is_invariant ... ok
+test tests::qwen4_ptx_kernels_match_cpu_f64_reference ... ok
+test tests::s1_bf16_wgmma_decode_sk_cpu_ref_and_phase_invariance ... ok
+test tests::s3_b1_gdn_pdl_cpu_ref_and_invariance ... ok
+test tests::s3_b2_moe_sk2_cpu_ref_and_invariance ... ok
+test tests::s3a_tc_qsa_splitk_decode_and_multi_decode_cpu_ref_and_invariance ... ok
+test tests::s3b_hopper_bf16_and_moe4s_cpu_ref_and_invariance ... ok
+test tests::s4_3_hc_hbf16_and_quant_bf16_cpu_ref_and_invariance ... ok
+test tests::s4_4_fp8_kv_cpu_ref_and_invariance ... ok
+test tests::s4_hc_up_2wg_bf16xn_cpu_ref_and_invariance ... ok
+test tests::s4_ple_dilated_conv_par_cpu_ref_and_invariance ... ok
+test tests::s5_qsa_tc_scores_and_sparse_gqa_cpu_ref_and_invariance ... ok
+test tests::s6a2_hc_prefill_64x128_and_2wg_up_cpu_ref_and_invariance ... ok
+test tests::s6a_bf16_2wg_128x128_and_hc_down_silu_cpu_ref_and_invariance ... ok
+test tests::s6b_moe_prefill_fused_gu_and_3s_down_cpu_ref_and_invariance ... ok
+test tests::s6c4_qsa_1warp_bq1_and_smem_topk_cpu_ref_and_invariance ... ok
+test tests::s6c5_qsa_scores_k8_cpu_ref_and_invariance ... ok
+test tests::s6c_qsa_wgmma_bq8_cpu_ref_and_invariance ... ok
+test tests::s6d1_prefill_surge_cpu_ref_and_invariance ... ok
+test tests::s6d6a_bf16_2wg_128x256_cpu_ref_and_invariance ... ok
+test tests::s6d7_wy64n64_packed_cpu_ref_and_invariance ... ok
+test tests::s6d8_hcup64x256_packed_flash_and_conv1d_cpu_ref_and_invariance ... ok
+test tests::s6d9_packed_full_attn_prep_and_qsa_pool_k_cpu_ref_and_invariance ... ok
+test tests::s6d9b_conv1d_v4_and_qsa_pdl_cpu_ref_and_invariance ... ok
+test tests::s6d9c_moe_gu_8s_m8_zero_ulp_and_invariance ... ok
+test tests::s6d_gdn_wy64_prep_hopper_cpu_ref_and_invariance ... ok
+test tests::s6d_gdn_wy64_scan_hopper_cpu_ref_and_invariance ... ok
+test tests::s8_batch_copy_indexed_cpu_ref_and_invariance ... ok
+test tests::s8_mtp_chain_step_cpu_ref_and_invariance ... ok
+test tests::test_b1_3_fp8_act_gran_cpu_ref ... ok
+test tests::test_b1_3_hopper_fp8_act_gran_and_w8a16_gpu ... ok
+test tests::test_blocks_fast_gdn_wy64_gen_cpu_ref_and_invariance ... ok
+test tests::test_blocks_fast_gqa_rel_sink_flash_prefill_cpu_ref_and_invariance ... ok
+test tests::test_blocks_fast_hopper_fp8_4s_k5120_invariance ... ok
+test tests::test_v1110_2wg128_and_quant_scalar ... ok
+test tests::test_v1111_monomoe_and_pdl ... ok
+test tests::test_v117_kernels_accuracy_and_bi64 ... ok
+test tests::test_v118b_gdn_chunk64_wy ... ok
+test tests::test_v118b_router_topk_bucket ... ok
+test tests::test_v119_gqa_paged_decode_v2 ... ok
+test tests::test_v119_hopper_hc64x128_and_moe_tiled ... ok
+test tests::test_wp5_dsv41_grouped_slot_invariance ... ok
+test tests::test_wp5_q4_3tier_moe_down_slots_cpu_ref_and_invariance ... ok
+test tests::test_wp5_tiered_moe_invariance_fuzz ... ok
+test tests::v10_bi64_zero_ulp_and_m2048_bucket_parity ... ok
+test tests::v113_hmma_bm64_and_hc_sk8_parity_and_bi64 ... ok
+test tests::v114_hopper_wgmma_sk_and_guarded_x_parity_and_bi64 ... ok
+test tests::v115_fast_prefill_kernels_parity_and_bi64 ... ok
+test tests::v116_fused_hc_shared_moe_ple_parity_and_bi64 ... ok
+test tests::v11_native_fp8_e4m3_tc_parity_and_bi64 ... ok
+test tests::wp5_attested_kernel_property_fuzz_suite ... ok
+
+test result: ok. 78 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 63.72s
+
+   Compiling cocoon-format v0.9.0-beta (<user-home>/cocoon-r12-src/crates/cocoon-format)
+   Compiling cocoon-enterprise-ep v0.9.0-beta (<user-home>/cocoon-r12-src/crates/cocoon-enterprise-ep)
+   Compiling cocoon-core v0.9.0-beta (<user-home>/cocoon-r12-src/crates/cocoon-core)
+   Compiling cocoon-nv v0.9.0-beta (<user-home>/cocoon-r12-src/crates/cocoon-nv)
+   Compiling cocoon-spec v0.9.0-beta (<user-home>/cocoon-r12-src/crates/cocoon-spec)
+   Compiling cocoon-actor v0.9.0-beta (<user-home>/cocoon-r12-src/crates/cocoon-actor)
+   Compiling cocoon-engine v0.9.0-beta (<user-home>/cocoon-r12-src/crates/cocoon-engine)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.02s
+     Running unittests src/lib.rs (<user-home>/cocoon-r12-target/debug/build/cocoon-engine/a377280a8becec12/out/cocoon_engine-a377280a8becec12)
+
+running 27 tests
+test blocks::attention::tests::cpu_f64_attention_row_independence_and_sliding_window ... ok
+test blocks::dense::tests::cpu_f64_dense_and_swiglu_row_independence ... ok
+test blocks::dflash2::tests::governor_throttles_load_and_cools_down_low_acceptance ... ok
+test blocks::dflash2::tests::mtp_governor_throttles_seeded_b8 ... ok
+test blocks::dflash2::tests::multi_drafter_governor_steps_down_block8_to_mtp2_to_off_and_probes_back ... ok
+test blocks::dflash2::tests::test_s1_dflash2_real_vllm_28of28_parity ... ok
+test blocks::draft::tests::cpu_f64_mtp_norm_cat_row_independence ... ok
+test blocks::draft::tests::drafter_catalog_respects_block_len_cap_and_dflash2_cpu_refs ... ok
+test blocks::embeddings::tests::cpu_f64_embedding_and_ngram_row_independence ... ok
+test blocks::embeddings::tests::gpu_bf16_embed_parity_and_row_independence ... ok
+test blocks::lm_head::tests::cpu_f64_lm_head_softcap_row_independence ... ok
+test blocks::lm_head::tests::gpu_lm_head_parity_and_row_independence ... ok
+test blocks::moe::tests::cpu_f64_router_tie_break_and_row_independence ... ok
+test blocks::norms::tests::cpu_f64_reference_row_independence_fuzz ... ok
+test blocks::norms::tests::gpu_rmsnorm_parity_and_row_independence ... ok
+test blocks::paged_batch::tests::canonical_prefix_index_alignment_and_lru_eviction ... ok
+test blocks::recurrent::tests::cpu_f64_shortconv_and_gdn_row_independence ... ok
+test dsv41::tests::dsv41_end_to_end_3tier_gpu_forward_and_generate_smoke ... ok
+test dsv41::tests::dsv41_mhc_sinkhorn_converges_to_doubly_stochastic_birkhoff_matrix ... ok
+test dsv41::tests::dsv41_real_grouped_moe_parity_and_speed ... ok
+test dsv41::tests::dsv41_real_shards_1_38_39_gpu_benchmark ... ok
+test dsv41::tests::dsv41_yarn_rope_table_is_unit_circle ... ok
+test model_spec::tests::loop_schedule_virtual_layer_count_matches_inkling2 ... ok
+test qwen4::tests::rtx5070_8gb_tiered_pool_dma_and_lfu_lru ... ok
+test sampling::tests::full_logits_fallback_preserves_gpu_lse ... ok
+test sampling::tests::sample_batch_verify_matches_sample_batch_gpu ... ok
+test sampling::tests::sampling_determinism_and_exact_logprobs ... ok
+
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.67s
+

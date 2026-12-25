@@ -1,0 +1,39 @@
+{
+  "engine": "llamacpp-q4_k_m-27b",
+  "model": "Kvark-Sparkle-1.0-27B-Q4_K_M",
+  "quant_class": "GGUF-Q4_K_M",
+  "mtp": "0",
+  "target_context_tokens": 2048,
+  "verified_prompt_tokens": 1987,
+  "max_tokens": 128,
+  "results": {
+    "B=1": {
+      "batch": 1,
+      "prompt_tokens_mean": 1982.0,
+      "gen_tokens_total": 128,
+      "wall_s": 2.767,
+      "decode_window_s": 1.793,
+      "ttft_p50_ms": 972.71,
+      "ttft_p95_ms": 972.71,
+      "tpot_p50_ms": 14.12,
+      "per_user_decode_tok_s": 70.84,
+      "agg_decode_tok_s": 71.4,
+      "total_tok_s": 762.56
+    },
+    "B=8": {
+      "batch": 8,
+      "prompt_tokens_mean": 1988.8,
+      "gen_tokens_total": 1024,
+      "wall_s": 12.325,
+      "decode_window_s": 9.361,
+      "ttft_p50_ms": 6557.73,
+      "ttft_p95_ms": 8052.9,
+      "tpot_p50_ms": 44.89,
+      "per_user_decode_tok_s": 22.45,
+      "agg_decode_tok_s": 109.4,
+      "total_tok_s": 1373.95
+    }
+  },
+  "timestamp_utc": "2026-12-07T04:34:29Z",
+  "report_sha256": "ab37f8a3fa7d8a09478b9c7320fc90f1e1f8ba10a3b2c5abb7bb508cf71f2e71"
+}

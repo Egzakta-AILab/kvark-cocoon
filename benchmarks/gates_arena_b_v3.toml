@@ -1,0 +1,267 @@
+# Kvark Cocoon — Registered Gates for Arena B v3 (Work Order #3, Amendment 11)
+# Committed BEFORE the first Amendment 11 run (Standing Rule R1).
+# Existing gate files (gates.toml, gates_v3.toml, gates_v4.toml, gates_bands.toml,
+# gates_bands_v2.toml, gates_rented_a4_a5_a6.toml, gates_equal_bits_quality.toml,
+# gates_l1_and_stack_v2.toml, gates_speculation.toml) remain byte-identical.
+#
+# All speed rows are judged under bands-2 (`benchmarks/gates_bands_v2.toml`:
+# 9 alternating rounds, fresh start per round, margin 0.02, paired ratio intervals).
+# All verdicts read "Pending controller decision" (Standing Rule R2).
+
+schema = "cocoon-gates/arena-b-v3"
+registered_utc = "2026-12-19T00:46:00Z"
+amendment = "Work Order #3, Amendment 11"
+bands_gate_file = "benchmarks/gates_bands_v2.toml"
+quality_gate_file = "benchmarks/gates_equal_bits_quality.toml"
+
+# ---------------------------------------------------------------------------
+# Section A — vLLM & SGLang on Single Consumer/Workstation Cards (PRIORITY 1)
+# ---------------------------------------------------------------------------
+[section_a.defaults]
+engines = ["vllm_stable", "vllm_nightly", "sglang_stable"]
+batches = [1, 8, 32, 64]
+metrics = ["decode_per_user_tok_s", "decode_agg_tok_s", "ttft_2k_salted_cold_ms", "burst_64x2k_wall_s", "burst_64x2k_ttft_p50_ms"]
+speculation_modes = ["off_vs_off", "best_vs_best"]
+salted_cold_prompts_only = true
+require_bits_per_weight = true
+require_c2_500 = true
+rounds = 9
+reps_per_round = 3
+margin = 0.02
+
+[section_a.determinism_arms]
+vllm_env = "VLLM_BATCH_INVARIANT=1"
+sglang_flag = "--enable-deterministic-inference"
+report = [
+  "competitor_deterministic_vs_default_speed_ratio",
+  "cocoon_attested_vs_competitor_deterministic_ratio",
+  "cocoon_rashomon_k1xk8_drift_all_three",
+]
+on_boot_failure = "commit_boot_log_as_evidence_never_skip_silently"
+
+[speed.arena_b_v3.rtx4090_x16.qwen4_35b_a3b_q4]
+priority = 1
+card = "RTX 4090 (24 GB, x16)"
+model = "Qwen4-35B-A3B"
+quant_class = "4-bit (Cocoon NVFP4-g16 vs vLLM/SGLang AWQ/GPTQ-int4)"
+opponents = ["vllm_stable", "vllm_nightly", "sglang_stable", "vllm_det", "sglang_det"]
+batches = [1, 8, 32, 64]
+speculation_modes = ["off_vs_off", "best_vs_best"]
+rounds = 9
+margin = 0.02
+
+[speed.arena_b_v3.rtx4090_x16.qwen38_27b_q4]
+priority = 1
+card = "RTX 4090 (24 GB, x16)"
+model = "Qwen3.8-27B"
+quant_class = "4-bit (Cocoon NVFP4-g16 vs vLLM/SGLang AWQ/GPTQ-int4)"
+opponents = ["vllm_stable", "vllm_nightly", "sglang_stable", "vllm_det", "sglang_det"]
+batches = [1, 8, 32, 64]
+speculation_modes = ["off_vs_off", "best_vs_best"]
+rounds = 9
+margin = 0.02
+
+[speed.arena_b_v3.rtx5090.qwen4_35b_a3b_q4]
+priority = 1
+card = "RTX 5090 (32 GB, x16)"
+model = "Qwen4-35B-A3B"
+quant_class = "4-bit (NVFP4 on sm_120)"
+opponents = ["vllm_stable", "vllm_nightly", "sglang_stable", "vllm_det", "sglang_det"]
+batches = [1, 8, 32, 64]
+speculation_modes = ["off_vs_off", "best_vs_best"]
+rounds = 9
+margin = 0.02
+
+[speed.arena_b_v3.rtx5090.qwen38_27b_q4]
+priority = 1
+card = "RTX 5090 (32 GB, x16)"
+model = "Qwen3.8-27B"
+quant_class = "4-bit (NVFP4 on sm_120)"
+opponents = ["vllm_stable", "vllm_nightly", "sglang_stable", "vllm_det", "sglang_det"]
+batches = [1, 8, 32, 64]
+speculation_modes = ["off_vs_off", "best_vs_best"]
+rounds = 9
+margin = 0.02
+
+[speed.arena_b_v3.rtx3090_x16.qwen4_35b_a3b_q4]
+priority = 1
+card = "RTX 3090 (24 GB, x16)"
+model = "Qwen4-35B-A3B"
+quant_class = "4-bit (Cocoon NVFP4-g16 vs vLLM/SGLang AWQ/GPTQ-int4)"
+opponents = ["vllm_stable", "vllm_nightly", "sglang_stable", "vllm_det", "sglang_det"]
+batches = [1, 8, 32, 64]
+speculation_modes = ["off_vs_off", "best_vs_best"]
+rounds = 9
+margin = 0.02
+
+[speed.arena_b_v3.rtx3090_x16.qwen38_27b_q4]
+priority = 1
+card = "RTX 3090 (24 GB, x16)"
+model = "Qwen3.8-27B"
+quant_class = "4-bit (Cocoon NVFP4-g16 vs vLLM/SGLang AWQ/GPTQ-int4)"
+opponents = ["vllm_stable", "vllm_nightly", "sglang_stable", "vllm_det", "sglang_det"]
+batches = [1, 8, 32, 64]
+speculation_modes = ["off_vs_off", "best_vs_best"]
+rounds = 9
+margin = 0.02
+
+[speed.arena_b_v3.rtx_pro_6000_1x.qwen4_35b_a3b_q4]
+priority = 1
+card = "RTX PRO 6000 96 GB (1x, x16)"
+model = "Qwen4-35B-A3B"
+quant_class = "4-bit (NVFP4 on sm_120)"
+opponents = ["vllm_stable", "vllm_nightly", "sglang_stable", "vllm_det", "sglang_det"]
+batches = [1, 8, 32, 64]
+speculation_modes = ["off_vs_off", "best_vs_best"]
+rounds = 9
+margin = 0.02
+
+[speed.arena_b_v3.rtx_pro_6000_1x.qwen38_27b_q4]
+priority = 1
+card = "RTX PRO 6000 96 GB (1x, x16)"
+model = "Qwen3.8-27B"
+quant_class = "4-bit (NVFP4 on sm_120)"
+opponents = ["vllm_stable", "vllm_nightly", "sglang_stable", "vllm_det", "sglang_det"]
+batches = [1, 8, 32, 64]
+speculation_modes = ["off_vs_off", "best_vs_best"]
+rounds = 9
+margin = 0.02
+
+# ---------------------------------------------------------------------------
+# Section B — Unmeasured Arena B Opponents (PRIORITY 2)
+# ---------------------------------------------------------------------------
+[speed.arena_b_v3.magnitude]
+priority = 2
+repo = "magnitudedev/magnitude"
+cards = ["RTX 3090", "RTX 4090", "RTX 5090"]
+model = "Qwen4-35B-A3B (4-bit; or Magnitude recommended checkpoint with bpw + C2-500)"
+rounds = 9
+margin = 0.02
+require_c2_500 = true
+
+[speed.arena_b_v3.ninfer]
+priority = 2
+upstream_repo = "Neroued/ninfer"
+upstream_cards = ["RTX 5090"]
+forks = [
+  { label = "fork:Don-Chad/ninfer-3090", card = "RTX 3090", never_label_as_upstream = true },
+  { label = "fork:lkarlslund/ninfer6000", card = "RTX PRO 6000 96 GB", never_label_as_upstream = true },
+]
+closest_supported_model_separate_row = true
+rounds = 9
+margin = 0.02
+
+[speed.arena_b_v3.hyperqwen]
+priority = 2
+repo = "syv-ai/HyperQwen"
+cards = ["RTX 3090", "RTX 4090", "RTX 5090", "RTX PRO 6000 96 GB"]
+on_build_failure = "commit_opponent_attempts_and_logs"
+rounds = 9
+margin = 0.02
+
+# ---------------------------------------------------------------------------
+# Section C — Hyperflare Salted Cold TTFT Re-Measure (PRIORITY 3)
+# ---------------------------------------------------------------------------
+[speed.arena_b_v3.rtx5090.hyperflare_salted_remeasure]
+priority = 3
+card = "RTX 5090 (32 GB, KVM VM, io_uring)"
+model = "Qwen4-35B-A3B"
+opponent = "NVIDIA/hyperflare-inference (flare)"
+salted_cold_prompts_only = true
+supersedes = "docs/public/benchmarks/h2h_rtx5090_qwen4_vs_hyperflare_best_bands2_c3.json"
+rounds = 9
+margin = 0.02
+
+# ---------------------------------------------------------------------------
+# Section D — Consumer Footprint & Cold Start (Extends D4, PRIORITY 4)
+# ---------------------------------------------------------------------------
+[footprint.arena_b_v3.consumer_d4_rtx4090]
+priority = 4
+card = "RTX 4090 (1x)"
+method_reference = "docs/public/benchmarks/d4_footprint_coldstart_cve_c3.json"
+engines = ["vllm_official_image", "sglang_official_image", "llama_cpp_release_binary", "ollama_release", "cocoon_serve_core", "cocoon_serve_enterprise"]
+metrics = ["trivy_cve_count", "image_or_binary_bytes", "cold_start_to_first_token_s", "host_rss_mib"]
+
+# ---------------------------------------------------------------------------
+# Section E — Standing Arena B Gap: B=8 best_vs_best on Ada/Ampere
+# ---------------------------------------------------------------------------
+[speed.arena_b_v3.standing_gap_b8_spec_ada_ampere]
+cards = ["RTX 4090", "RTX 3090"]
+model = "Qwen4-35B-A3B"
+opponent = "FLYX (best)"
+target = "Enable batch speculation on Ada/Ampere B=8 and close 2.1-2.9x per-token gap without B3 regression"
+rounds = 9
+margin = 0.02
+
+# ---------------------------------------------------------------------------
+# Ruling #3 (2026-12-20, Decision D-107) — B>=8 Concurrency & Unified Board Rules
+# Pre-registered BEFORE re-running B>=8 opponents or regenerating the board.
+# ---------------------------------------------------------------------------
+[rules.b8_concurrency]
+decision_id = "D-107"
+registered_utc = "2026-12-20T14:30:00Z"
+ruling_ref = "Controller Ruling #3 (2026-12-20)"
+remeasure_concurrent_first = true
+required_remeasures = [
+  "llama.cpp at B>=8 with parallel continuous batching (-np 8 / matching B) on current build",
+  "FLYX concurrency flag audit and re-measurement if a concurrency setting exists on current build",
+]
+no_concurrency_opponent_flag = "concurrency_mode == 'none_verified'"
+no_concurrency_scored_metrics_b_ge_8 = ["agg_tok_s", "e2e_latency_p50_ms", "e2e_latency_p95_ms"]
+no_concurrency_reported_unscored_metrics_b_ge_8 = ["tpot_ms"]
+standing_goal_ada_ampere_b8_spec = true
+
+[rules.unified_arena_b_board]
+decision_id = "D-107"
+single_classifier = "scripts/generate_scoreboard.py:classify_arena_b_row"
+aggregate_all_evidence_files_per_row = true
+rc_same_build_marker_required = true
+consistency_check = "scripts/verify_evidence_claims.py --strict"
+readme_disclosure_sentence_required = true
+
+# ---------------------------------------------------------------------------
+# Amendment 13 (2026-12-20, Decision D-108) — Per-Wave Launch Gates
+# Fixed BEFORE release-candidate measurements; public board always shows all rows.
+# ---------------------------------------------------------------------------
+[waves.wave1]
+release = "v1.0.0"
+amendment = "Work Order #3, Amendment 13"
+gate_min_fraction = 0.90
+gate_required_won = 4
+gate_total_rows = 4
+rows = [
+  "RTX 4090 (Qwen4)",
+  "RTX 4090 (Qwen3.8)",
+  "RTX 3090 (Qwen4)",
+  "RTX 6000 Ada 48 GB (Qwen4)",
+]
+
+[waves.wave2]
+release = "v1.1.0"
+gate_min_fraction = 0.90
+gate_required_won = 6
+gate_total_rows = 6
+rows = [
+  "RTX 5090 (Qwen4)",
+  "RTX 5090 (Qwen3.8)",
+  "RTX 5070 12 GB (Qwen4)",
+  "RTX 5070 Ti 16 GB (Qwen4)",
+  "RTX 5060 Ti 16 GB (Qwen4)",
+  "RTX 5070 8 GB Laptop (Qwen4)",
+]
+
+[waves.wave3]
+release = "v1.2.0"
+gate_min_fraction = 0.90
+gate_required_won = 4
+gate_total_rows = 4
+rows = [
+  "RTX PRO 6000 96 GB (Qwen4)",
+  "RTX PRO 6000 96 GB (Qwen3.8)",
+  "RTX 6000 Ada 48 GB (Qwen3.8)",
+  "RTX 3090 (Qwen3.8)",
+]
+
+[waves.wave4]
+release = "v1.3.0"
+scope = "DeepSeek-V4.1-Flash-1214 (public MIT EXL3 packs, Ruling #4) on RTX PRO 6000 / RTX 5090 / RTX 4090 + E2 models at Runs with Arena B measurements"

@@ -1,0 +1,184 @@
+{
+  "schema": "cocoon-evidence/3",
+  "experiment": "e3_cross_gpu_ledger_replay_c3",
+  "model_name": "Inkling-2-Mini",
+  "model_path": "/models/inkling-2-mini",
+  "batch_invariant": true,
+  "git_commit": "30c922025b997d632f94cac3eb0f01cd4dec1c55",
+  "engine_build_id": "2996b84a700ef2404643de2ed193b7d24694b4dbf6b822ce2ddcd4459923d832",
+  "dirty": false,
+  "binary_sha256": "91106142b333cca9ba8ab1d3f649605dcd6fedc79a6b1d3166a1d42286950981",
+  "numeric_profile_sha256": "037dcd17c58ec76dd86586d8409a9abc4b5cfb486f7c09da681256abf708733d",
+  "manifest_verified": false,
+  "manifest_sha256": "",
+  "ptx_module_hashes": {
+    "ptx": "9e43aaf3477d4ea5ea88b3cc3b372b5692b8c46f85dca88d867531980e274a04",
+    "ptx_blocks_fast": "87b48a434093542927b9775afc305cfe18e0734e6b427bda9bc96a5ccfc7b480",
+    "ptx_decode_hmma": "577ac0f4c5b6186bf0eaf2a3a4f0c05bccd6c0e873c853cbd1ed995cd8ff1423",
+    "ptx_dflash2": "65051c3beb491dd97f33ad0852d00944c077eebc292a70f066776b83cbad515d",
+    "ptx_dflash2_fast": "27f3aae097dce9b523b9861558bc0514366a1b4572a2302a73ef29c7b97135bc",
+    "ptx_dflash2_verify": "65adacaee33826d8891511c7d9bf358153937163f4aba55de66d4ed9ed9847a1",
+    "ptx_dsv41_ep": "34505e296242afbc332ba991f6df5325dab3ae06c77a4d7a9ed3473fa009d581",
+    "ptx_exl3": "ec6053884edb5c538ba721867140d1a5fef41cfe9a16af4c207308e1a892e430",
+    "ptx_fp8_tc": "cfb54550a5d4c204060d8faebbd9e2b0a40a4e776c75d672b6364317b3e995a4",
+    "ptx_gdn_wy": "ef1814731553202cd1d390079b857643b8083d378a7817d3e1e5122833dde9fb",
+    "ptx_gdn_wy64": "853a18cf4e30a7f3d5f912cef71e1ee13d8ce6d574383dd1cfa5fd1de56d1d1e",
+    "ptx_gemma4": "060c6038e5906df124c80276374c6e2b20b96a91f7a6a4c3e8c6217c649b0d5e",
+    "ptx_hopper_b32_decode": "06c7d9316ad6441b22928da05bb570f2d11147f625c61bb8e946f8a178192c65",
+    "ptx_hopper_b32_fast": "e66eda16c04fb754d022cb317bcbf71aeb521a5db8aeaa52c63231b1b0fed340",
+    "ptx_hopper_b32_opt": "144b056591e13771ad0f5e0674b6c619f81c94a63dbc26898d5ece7c0f479d8e",
+    "ptx_hopper_b32_prefill": "667c576ccb602091dedf72beeaa2ef2e033716cd0a613d348d9db4cce6831d5c",
+    "ptx_hopper_blocks": "cbc7d6751d4cc9850c16ee38b78722491fab7083939905110a9d90cff0a84aaa",
+    "ptx_hopper_fp8_pp": "335eb8b0f1ac19dcc8b8f5af8a7586475bf08a92e6798adf4c0c0886b3724e2f",
+    "ptx_hopper_i2_attn": "bf1002c4967fb32387c12a5637e243cdf61082d815e3526effa1d4b6bbbbad6d",
+    "ptx_hopper_i2_fast": "51762ead82bfe3c81943608808613c77127a2192060ce70b92919e9c5d0a8e5c",
+    "ptx_hopper_i2_fast2": "5902b2cf72076b9782da5e73fe91a65be538b3df54737ce9cb8f423449cc57a4",
+    "ptx_hopper_i2_moe": "f1b2ea97f6c5006a68a1dc42d83dc4326baec81d933947a3ce83a2ae24acfefa",
+    "ptx_hopper_q38_fast": "d6012fbf26e1827acfb68d4d6a6aea2076ecbc93f6ef7714a82d0d716209457d",
+    "ptx_hopper_q38_fast2": "d5774cff7bb8766db8b2ef6031132310dbcd1b5e05910cbe2c3657733f086e95",
+    "ptx_hopper_q38_tma": "b6ba8468340900b8b6dea44319281ff297dbaebec39c283e395b1becc1afda6a",
+    "ptx_hopper_w8a8_fine": "65d330e8d23e16a9ff1e6a4a0f407b9a1d4aeb3d275d3793389c31f1fc827bf0",
+    "ptx_hopper_wgmma": "5e5e7fcef5affd427948bbbb40639c5bdb30eae6018ce0ba2689ffa27219db5b",
+    "ptx_inkling2": "6004d6832260e7e6a178aa841e95e4c9360b50875656644a23ef1da4c438403d",
+    "ptx_ops": "d6a30cd8dc6c03cf92d3aa682b5edab3261c2d5eb3fed49ee8d1363ae4dc6f99",
+    "ptx_qsa": "ef30cb5191d062bf4fa7cc58f2abc214ae9f6155412bbb2f3c4ce28a6968756b",
+    "ptx_qwen4": "e234daaad342c42194df0d7a9e3d6f4b2eb016f93f61a57b7c5d51cfe92a60dd",
+    "ptx_v115_fast": "eb52480e4bfa0eee83c3ba994cf45daab468ecb4e16e7abe8ce3cd3ef442c03b"
+  },
+  "cocoon_env": {
+    "CUDA_VISIBLE_DEVICES": "0,7"
+  },
+  "command_line": "cocoon-verify replay ledger --seq 1000 --endpoint http://127.0.0.1:18802 (GPU 7 -> GPU 0)",
+  "input_set_sha256": "1cf89b19d2295bb80c10b2ba38b48c68cfbc1e543607635672a1b86b61ee4b70",
+  "weights_manifest": {
+    "model_path": "/models/inkling-2-mini",
+    "file_count": 11,
+    "total_bytes": 20191580025,
+    "weights_manifest_sha256": "07a9cbe049f96d09190ca612dfc67cd0626fc8d5b63dbf20e7e3f9eba793f5b5",
+    "files": [
+      {
+        "rel_path": "config.json",
+        "size_bytes": 2722,
+        "sha256": "a7a349601f0984c4abf999c480ef775d8567d21f5f84b4e8a3e035b44f288dc2"
+      },
+      {
+        "rel_path": "generation_config.json",
+        "size_bytes": 98,
+        "sha256": "a08737c07a65a8fdf69f7cf086576210e5aad4b241437090b26d7b0c4f7905f7"
+      },
+      {
+        "rel_path": "hf_quant_config.json",
+        "size_bytes": 67924,
+        "sha256": "7c656207d3ce37879c7be209a036b0dde43bf01f78159bff06880b868ed57143"
+      },
+      {
+        "rel_path": "model-00001-of-00001.safetensors",
+        "size_bytes": 19526019168,
+        "sha256": "65e60f51aa1284d4fb022584908c315270334d991828bb774af60584523539d1"
+      },
+      {
+        "rel_path": "model.safetensors.index.json",
+        "size_bytes": 109300,
+        "sha256": "c1631065b7b00787993522dddc66a68b3abee869192977fb3dcb796e63bc5838"
+      },
+      {
+        "rel_path": "mtp.safetensors",
+        "size_bytes": 635801416,
+        "sha256": "7c3b651317f01f73bcf4e1dceba66ef8b7e1a1eac6bc171e882e690a4b10a1d2"
+      },
+      {
+        "rel_path": "processor_config.json",
+        "size_bytes": 461,
+        "sha256": "d7350adce18c8be4b607f261c8f0f7eabbf720bb7aaf648a43d4f8372bbacc2d"
+      },
+      {
+        "rel_path": "special_tokens_map.json",
+        "size_bytes": 529,
+        "sha256": "c16f44b3594563d82743ddb0417a2be1bfe3e2000dfad2da4b8f32554593e1a0"
+      },
+      {
+        "rel_path": "tiktoken/tokenizer.model",
+        "size_bytes": 3386494,
+        "sha256": "f170372dd655728909228220d77cf6b8104a59f38a91262a7d2c4027906ec0d8"
+      },
+      {
+        "rel_path": "tokenizer.json",
+        "size_bytes": 26178678,
+        "sha256": "7f332727f9a3f093dd452a39cc978e6757627e5dad1b0673aa4e75174f236dd6"
+      },
+      {
+        "rel_path": "tokenizer_config.json",
+        "size_bytes": 13235,
+        "sha256": "bf09342d285139fd37ce10c70878af1d52cb390e9901e10248654293a80ee636"
+      }
+    ]
+  },
+  "weights_manifest_sha256": "07a9cbe049f96d09190ca612dfc67cd0626fc8d5b63dbf20e7e3f9eba793f5b5",
+  "gpu_model": "NVIDIA H200 NVL",
+  "driver_version": "580.178.04",
+  "gpu_pcie_link_gen": 5,
+  "gpu_pcie_link_gen_max": 5,
+  "gpu_pcie_link_width": 16,
+  "gpu_pcie_link_width_max": 16,
+  "gpu_power_limit_w": 600.0,
+  "gpu_default_power_limit_w": 600.0,
+  "power_limited": false,
+  "x1_link": false,
+  "gpu_compute_apps_before": [],
+  "other_gpu_processes": "0, 0 MiB, 0 %; 1, 41845 MiB, 100 %; 2, 5 MiB, 0 %; 3, 139209 MiB, 100 %; 4, 134209 MiB, 0 %; 5, 82575 MiB, 0 %; 6, 131269 MiB, 100 %; 7, 0 MiB, 0 %",
+  "eligibility_labels": [],
+  "scoreboard_eligible": true,
+  "utc_timestamp": "2026-12-13T04:40:11Z",
+  "status": "provisional",
+  "evidence_signature": null,
+  "seq": 1000,
+  "source_gpu": "GPU 7 (NVIDIA H200 NVL)",
+  "replay_gpu": "GPU 0 (NVIDIA H200 NVL)",
+  "verify_before_exit": 0,
+  "replay_exit": 0,
+  "shred_exit": 0,
+  "verify_after_shred_exit": 0,
+  "replay_proof": {
+    "endpoint": "http://127.0.0.1:18802",
+    "ledger": "/tmp/c3_r18_out/i2_e3_inkling2/e3_replay_demo_c3/ledger/ledger.jsonl",
+    "logprob_checked": true,
+    "logprob_match": true,
+    "orig_logprob_sha256": "8a466f9551dd21ecc782ea1133e25e7ef8bf07e69bb5a3518429cd1c991020ba",
+    "orig_response_sha256": "8746878c6923d787496bff1598d04375481526ac0aba1f385470e159aca0eb2b",
+    "output_match": true,
+    "passed": true,
+    "record_id": "rec_01M9PV6ZNMS7XVZXDQ2QA3KJRZ",
+    "replay_fingerprint": "cocoon-b073a302d51435d5",
+    "replay_logprob_sha256": "8a466f9551dd21ecc782ea1133e25e7ef8bf07e69bb5a3518429cd1c991020ba",
+    "replay_response_sha256": "8746878c6923d787496bff1598d04375481526ac0aba1f385470e159aca0eb2b",
+    "schema": "cocoon-replay-proof/1",
+    "seq": 1000
+  },
+  "per_item": [
+    {
+      "seq": 1000,
+      "source_gpu": "GPU 7 (NVIDIA H200 NVL)",
+      "replay_gpu": "GPU 0 (NVIDIA H200 NVL)",
+      "verify_before_exit": 0,
+      "replay_exit": 0,
+      "shred_exit": 0,
+      "verify_after_shred_exit": 0,
+      "replay_proof": {
+        "endpoint": "http://127.0.0.1:18802",
+        "ledger": "/tmp/c3_r18_out/i2_e3_inkling2/e3_replay_demo_c3/ledger/ledger.jsonl",
+        "logprob_checked": true,
+        "logprob_match": true,
+        "orig_logprob_sha256": "8a466f9551dd21ecc782ea1133e25e7ef8bf07e69bb5a3518429cd1c991020ba",
+        "orig_response_sha256": "8746878c6923d787496bff1598d04375481526ac0aba1f385470e159aca0eb2b",
+        "output_match": true,
+        "passed": true,
+        "record_id": "rec_01M9PV6ZNMS7XVZXDQ2QA3KJRZ",
+        "replay_fingerprint": "cocoon-b073a302d51435d5",
+        "replay_logprob_sha256": "8a466f9551dd21ecc782ea1133e25e7ef8bf07e69bb5a3518429cd1c991020ba",
+        "replay_response_sha256": "8746878c6923d787496bff1598d04375481526ac0aba1f385470e159aca0eb2b",
+        "schema": "cocoon-replay-proof/1",
+        "seq": 1000
+      }
+    }
+  ]
+}

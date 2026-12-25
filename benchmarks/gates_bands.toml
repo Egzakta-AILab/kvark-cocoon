@@ -1,0 +1,21 @@
+# Kvark Cocoon — Work Order #3, Amendment 3, Item A1: Three-State Verdict Bands
+# Committed strictly before banded certification runs (Rule R1).
+# No previously registered gate file (`gates.toml`, `gates_v3.toml`, `gates_v4.toml`,
+# `gates_speculation.toml`, `gates_spark_s1_s2.toml`, `gates_arena_*.toml`) is edited.
+
+schema = "cocoon-gates/bands-1"
+registered_by = "controller-amendment-3"
+
+[verdict]
+runs_min = 5
+ratio = "median(ours) / median(theirs)" # lower-is-better metrics; inverted for throughput
+band = "max(0.01, range(ours)/median(ours) + range(theirs)/median(theirs))"
+valid = "band <= 0.03"                  # a noisier cell is not a result: repeat it
+ahead = "ratio < 1 - band"
+tie = "abs(ratio - 1) <= band"
+behind = "ratio > 1 + band"
+
+[row]
+won = "no cell behind and at least one cell ahead"
+not_slower = "no cell behind"           # B3 of Amendment 2, governor checks
+report = ["strict_ratio_as_registered", "band", "state"]

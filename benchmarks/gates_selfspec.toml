@@ -1,0 +1,114 @@
+# Kvark Cocoon — Work Order 3, Amendment 10 Pre-Registered Speculation & Self-Speculation Gates
+# Committed strictly BEFORE any C0 / SS-0 / SS-1 run (Rule R1).
+# Existing gate files (benchmarks/gates_v4.toml, gates_bands.toml, gates_bands_v2.toml,
+# gates_speculation.toml, gates_stack_a6.toml) remain byte-identical.
+schema = "cocoon-gates/selfspec-1"
+registered_by = "controller-template-amendment10"
+
+[speculation.rtx5090.qwen38_27b_nvfp4]
+drafter = "z-lab/Qwen3.8-27B-DFlash2"
+mix = "spec_mix_s0_800.jsonl:cffac2be736f83230fc6bd65deec5932d60c3c563b0aa48d45aab91b719d6ef1"
+exactness_pairs_min = 2000
+exactness_mismatches_max = 0
+forced_patterns = "accept 0..7 of 7; switch drafter and depth mid-stream; prefix cache; cancellation; slot reuse"
+drafter_axis = ["off", "mtp1", "mtp2", "mtp3", "block8"]
+default_vs_off_ratio_max = 1.00
+h2h_off_off_ratio_max = 1.00
+h2h_best_best_ratio_max = 1.00
+cross_profile_replay = "identical"
+record = [
+    "accepted_length_histogram",
+    "prefix_acceptance_by_position",
+    "draft_ms",
+    "verify_ms_by_width",
+    "governor_state_share",
+    "vram_mib",
+    "prediction_vs_outcome",
+]
+
+[speculation.rtx4090.qwen38_27b_nvfp4]
+drafter = "z-lab/Qwen3.8-27B-DFlash2"
+mix = "spec_mix_s0_800.jsonl:cffac2be736f83230fc6bd65deec5932d60c3c563b0aa48d45aab91b719d6ef1"
+exactness_pairs_min = 2000
+exactness_mismatches_max = 0
+forced_patterns = "accept 0..7 of 7; switch drafter and depth mid-stream; prefix cache; cancellation; slot reuse"
+drafter_axis = ["off", "mtp1", "mtp2", "mtp3", "block8"]
+default_vs_off_ratio_max = 1.00
+h2h_off_off_ratio_max = 1.00
+h2h_best_best_ratio_max = 1.00
+cross_profile_replay = "identical"
+record = [
+    "accepted_length_histogram",
+    "prefix_acceptance_by_position",
+    "draft_ms",
+    "verify_ms_by_width",
+    "governor_state_share",
+    "vram_mib",
+    "prediction_vs_outcome",
+]
+
+[speculation.rtx3090.qwen38_27b_nvfp4]
+drafter = "z-lab/Qwen3.8-27B-DFlash2"
+mix = "spec_mix_s0_800.jsonl:cffac2be736f83230fc6bd65deec5932d60c3c563b0aa48d45aab91b719d6ef1"
+exactness_pairs_min = 2000
+exactness_mismatches_max = 0
+forced_patterns = "accept 0..7 of 7; switch drafter and depth mid-stream; prefix cache; cancellation; slot reuse"
+drafter_axis = ["off", "mtp1", "mtp2", "mtp3", "block8"]
+default_vs_off_ratio_max = 1.00
+h2h_off_off_ratio_max = 1.00
+h2h_best_best_ratio_max = 1.00
+cross_profile_replay = "identical"
+record = [
+    "accepted_length_histogram",
+    "prefix_acceptance_by_position",
+    "draft_ms",
+    "verify_ms_by_width",
+    "governor_state_share",
+    "vram_mib",
+    "prediction_vs_outcome",
+]
+
+[speculation.h200.qwen38_27b_fp8]
+drafter = "z-lab/Qwen3.8-27B-DFlash2"
+mix = "spec_mix_s0_800.jsonl:cffac2be736f83230fc6bd65deec5932d60c3c563b0aa48d45aab91b719d6ef1"
+exactness_pairs_min = 10000
+exactness_mismatches_max = 0
+forced_patterns = "accept 0..7 of 7; switch drafter and depth mid-stream; prefix cache; cancellation; slot reuse"
+drafter_axis = ["off", "mtp1", "mtp2", "mtp3", "block8"]
+default_vs_off_ratio_max = 1.00
+h2h_off_off_ratio_max = 1.00
+h2h_best_best_ratio_max = 1.00
+cross_profile_replay = "identical"
+record = [
+    "accepted_length_histogram",
+    "prefix_acceptance_by_position",
+    "draft_ms",
+    "verify_ms_by_width",
+    "governor_state_share",
+    "vram_mib",
+    "prediction_vs_outcome",
+]
+
+[selfspec.rtx5090.qwen38_27b_nvfp4]
+adapter = "nvidia/Qwen3.8-27B-SoloSpec@pending_ss0_pin; licence=NVIDIA Open Model Agreement"
+mix = "spec_mix_s0_800.jsonl:cffac2be736f83230fc6bd65deec5932d60c3c563b0aa48d45aab91b719d6ef1"
+block_len_served = [16, 32]
+exactness_pairs_min = 2000
+exactness_mismatches_max = 0
+forced_patterns = "accept 0,1,2,4,8,16,31 of 31; reject first/middle/last; stop inside an accepted block; max_tokens before/at/after a stop; cancel in draft and in verify; slot reuse; prefix-cache hit after a speculative turn; switch off/mtp/block8/selfspec mid-stream"
+state_after_draft = "identical"
+adapter_loaded_disabled_vs_absent = "identical"
+reprefill_next_logits_and_gdn_state = "identical"
+accepted_requests_same_as_off = true
+cross_profile_replay = "identical"
+default_vs_off_ratio_max = 1.00
+accepted_length_vs_reference_min = 0.90
+record = [
+    "accepted_length_histogram",
+    "accepted_length_vs_reference",
+    "draft_ms",
+    "verify_ms_by_width",
+    "governor_state_share",
+    "vram_mib_vs_dflash2",
+    "prediction_vs_outcome",
+]

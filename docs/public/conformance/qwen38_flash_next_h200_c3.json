@@ -1,0 +1,334 @@
+{
+  "schema": "cocoon-evidence/3",
+  "experiment": "w1_model_conformance_c3",
+  "model_name": "Qwen3.8-Flash-Next",
+  "model_path": "/models/qwen38-flash-next-nvfp4",
+  "tier": "Runs",
+  "batch_invariant": false,
+  "git_commit": "365db942e27d6d7e87956ab2e74994e7f8983d11",
+  "engine_build_id": "464c01e1c2934a19a459fb4796a275d26d6ff9d2331419a1784320add834ef7f",
+  "dirty": false,
+  "binary_sha256": "106a39281d4df601c875c995e426d888c810b62a37d45342cc5c43bdf0497e84",
+  "numeric_profile_sha256": "8be2f15d0cebf9822a44bad51d3a5c264cb6abe0ce91d8311e3298ad4c324165",
+  "manifest_verified": false,
+  "manifest_sha256": "",
+  "ptx_module_hashes": {
+    "ptx": "9e43aaf3477d4ea5ea88b3cc3b372b5692b8c46f85dca88d867531980e274a04",
+    "ptx_blocks_fast": "87b48a434093542927b9775afc305cfe18e0734e6b427bda9bc96a5ccfc7b480",
+    "ptx_blocks_moe": "f5b4572d0752d3e7676eba8d796008dade6efc52e94729c751263171442a7cdc",
+    "ptx_decode_hmma": "577ac0f4c5b6186bf0eaf2a3a4f0c05bccd6c0e873c853cbd1ed995cd8ff1423",
+    "ptx_dflash2": "65051c3beb491dd97f33ad0852d00944c077eebc292a70f066776b83cbad515d",
+    "ptx_dflash2_fast": "27f3aae097dce9b523b9861558bc0514366a1b4572a2302a73ef29c7b97135bc",
+    "ptx_dflash2_verify": "65adacaee33826d8891511c7d9bf358153937163f4aba55de66d4ed9ed9847a1",
+    "ptx_dsv41_ep": "34505e296242afbc332ba991f6df5325dab3ae06c77a4d7a9ed3473fa009d581",
+    "ptx_exl3": "ec6053884edb5c538ba721867140d1a5fef41cfe9a16af4c207308e1a892e430",
+    "ptx_fp8_tc": "cfb54550a5d4c204060d8faebbd9e2b0a40a4e776c75d672b6364317b3e995a4",
+    "ptx_gdn_wy": "ef1814731553202cd1d390079b857643b8083d378a7817d3e1e5122833dde9fb",
+    "ptx_gdn_wy64": "853a18cf4e30a7f3d5f912cef71e1ee13d8ce6d574383dd1cfa5fd1de56d1d1e",
+    "ptx_gemma4": "060c6038e5906df124c80276374c6e2b20b96a91f7a6a4c3e8c6217c649b0d5e",
+    "ptx_hopper_b32_decode": "06c7d9316ad6441b22928da05bb570f2d11147f625c61bb8e946f8a178192c65",
+    "ptx_hopper_b32_fast": "e66eda16c04fb754d022cb317bcbf71aeb521a5db8aeaa52c63231b1b0fed340",
+    "ptx_hopper_b32_opt": "144b056591e13771ad0f5e0674b6c619f81c94a63dbc26898d5ece7c0f479d8e",
+    "ptx_hopper_b32_prefill": "667c576ccb602091dedf72beeaa2ef2e033716cd0a613d348d9db4cce6831d5c",
+    "ptx_hopper_blocks": "cbc7d6751d4cc9850c16ee38b78722491fab7083939905110a9d90cff0a84aaa",
+    "ptx_hopper_fp8_pp": "335eb8b0f1ac19dcc8b8f5af8a7586475bf08a92e6798adf4c0c0886b3724e2f",
+    "ptx_hopper_i2_attn": "bf1002c4967fb32387c12a5637e243cdf61082d815e3526effa1d4b6bbbbad6d",
+    "ptx_hopper_i2_fast": "51762ead82bfe3c81943608808613c77127a2192060ce70b92919e9c5d0a8e5c",
+    "ptx_hopper_i2_fast2": "5902b2cf72076b9782da5e73fe91a65be538b3df54737ce9cb8f423449cc57a4",
+    "ptx_hopper_i2_moe": "f1b2ea97f6c5006a68a1dc42d83dc4326baec81d933947a3ce83a2ae24acfefa",
+    "ptx_hopper_q38_fast": "d6012fbf26e1827acfb68d4d6a6aea2076ecbc93f6ef7714a82d0d716209457d",
+    "ptx_hopper_q38_fast2": "d5774cff7bb8766db8b2ef6031132310dbcd1b5e05910cbe2c3657733f086e95",
+    "ptx_hopper_q38_tma": "b6ba8468340900b8b6dea44319281ff297dbaebec39c283e395b1becc1afda6a",
+    "ptx_hopper_w8a8_fine": "65d330e8d23e16a9ff1e6a4a0f407b9a1d4aeb3d275d3793389c31f1fc827bf0",
+    "ptx_hopper_wgmma": "5e5e7fcef5affd427948bbbb40639c5bdb30eae6018ce0ba2689ffa27219db5b",
+    "ptx_inkling2": "6004d6832260e7e6a178aa841e95e4c9360b50875656644a23ef1da4c438403d",
+    "ptx_ops": "d6a30cd8dc6c03cf92d3aa682b5edab3261c2d5eb3fed49ee8d1363ae4dc6f99",
+    "ptx_qsa": "ef30cb5191d062bf4fa7cc58f2abc214ae9f6155412bbb2f3c4ce28a6968756b",
+    "ptx_qwen4": "e234daaad342c42194df0d7a9e3d6f4b2eb016f93f61a57b7c5d51cfe92a60dd",
+    "ptx_v115_fast": "eb52480e4bfa0eee83c3ba994cf45daab468ecb4e16e7abe8ce3cd3ef442c03b"
+  },
+  "cocoon_env": {
+    "COCOON_MAX_BATCH": "16"
+  },
+  "command_line": "<user-home>/cocoon-r18-src/scripts/model_conformance.py --model-dir /models/qwen38-flash-next-nvfp4 --model-name Qwen3.8-Flash-Next --model-id qwen38-flash-next --cocoon-bin <user-home>/cocoon-r18-target/release/cocoon-serve --prompts-jsonl <user-home>/cocoon-r18-src/benchmarks/inputs/frozen/f2_heldout_1000.jsonl --n-fidelity 200 --gpu-index 1 --port 18881 --t0-utc 2026-12-13T10:06:45Z --git-commit 365db942e27d6d7e87956ab2e74994e7f8983d11 --hf-docker-image vllm/vllm-openai:nightly --skip-fidelity --out /tmp/c3_r30_out/conformance/qwen38_flash_next_s124_h200_c3.json",
+  "input_set_sha256": "aca62f57959af5ec77082f4672cd638b6f7541715f7820ed0780289d6b2b8f4d",
+  "weights_manifest": {
+    "model_path": "/models/qwen38-flash-next-nvfp4",
+    "file_count": 24,
+    "total_bytes": 132734484507,
+    "weights_manifest_sha256": "8f7b52f26e9eedce204fad6d2b7d171666a419dfe2b482d205fdde49ab1bf437",
+    "files": [
+      {
+        "rel_path": "_hf_revision.json",
+        "size_bytes": 181,
+        "sha256": "8cf2145aa767350468eefb71a69423bc69dea04689ae32ac423486a1d6b4a361"
+      },
+      {
+        "rel_path": "_t0_on_disk.json",
+        "size_bytes": 175,
+        "sha256": "5952bb30a0f500bb41ee78b92ca9f6f2eb7a1635b6b2c2dbe1446eda72cb709a"
+      },
+      {
+        "rel_path": "config.json",
+        "size_bytes": 30820,
+        "sha256": "deef67a61f3311faf051b23dc4192f442c7fee4f9cd2f38cbcbe4da55c763a80"
+      },
+      {
+        "rel_path": "generation_config.json",
+        "size_bytes": 202,
+        "sha256": "e70c136c1b78ddc1fb0905bac8e733a4dc448d4f852a5dd75143fffc70be550e"
+      },
+      {
+        "rel_path": "hf_quant_config.json",
+        "size_bytes": 23001,
+        "sha256": "331ad11d57c8bc374554579977198084e0d4d0933d5b3558f125f6f670aba0e8"
+      },
+      {
+        "rel_path": "merges.txt",
+        "size_bytes": 3353259,
+        "sha256": "a9d356d7bdf1ef4949e3e748e95b8e10ad9d4e2e838eddc38a0a7b6b94d1db8d"
+      },
+      {
+        "rel_path": "model-00001-of-00010.safetensors",
+        "size_bytes": 3115991696,
+        "sha256": "63fde954be6f08b49b876f4f70a0ad0bcfee71aff7b1faa33779b6b32feca2a2"
+      },
+      {
+        "rel_path": "model-00002-of-00010.safetensors",
+        "size_bytes": 10005510304,
+        "sha256": "4dafaef62a908e49e0d92c7c2a3fa99f4d9651fdeeb0ca09f09a9b40095af4e0"
+      },
+      {
+        "rel_path": "model-00003-of-00010.safetensors",
+        "size_bytes": 10005364728,
+        "sha256": "3218ddc129258e91a721a8e81329ca8f00588332ec721bd8d2cf7d20e324bf47"
+      },
+      {
+        "rel_path": "model-00004-of-00010.safetensors",
+        "size_bytes": 10006060112,
+        "sha256": "55e2bdf6a3a1f6e65270787f65c63b2a2a56b308b54eb1fb318dfabc9b48b141"
+      },
+      {
+        "rel_path": "model-00005-of-00010.safetensors",
+        "size_bytes": 10005362392,
+        "sha256": "d3c169d3694bfba846455d01e48f047d770f78d071c5a4d22f129389411d686e"
+      },
+      {
+        "rel_path": "model-00006-of-00010.safetensors",
+        "size_bytes": 10005375328,
+        "sha256": "38f65a9d11090428e139cc60d0587e8e5433ea2ce79820883c583d7cfcc53130"
+      },
+      {
+        "rel_path": "model-00007-of-00010.safetensors",
+        "size_bytes": 10005956544,
+        "sha256": "8cf3fa05c04cb2e060963b69bb01f7a7b9f43c58435fbe380836a0457a19cd3e"
+      },
+      {
+        "rel_path": "model-00008-of-00010.safetensors",
+        "size_bytes": 10005375200,
+        "sha256": "53d1f80746aa0cc0a7c2f4836587002a8a4dd72c827432cd2e43abae3c3899e4"
+      },
+      {
+        "rel_path": "model-00009-of-00010.safetensors",
+        "size_bytes": 5679113808,
+        "sha256": "eaff6a87ece6fbfd6ad0fbaa0a5cf9ff542f8076acba38e62410b1ed55e12cc3"
+      },
+      {
+        "rel_path": "model-00010-of-00010.safetensors",
+        "size_bytes": 128587536,
+        "sha256": "0d49b0cf7c15bf9b5bd1e17403b36727315860a8f2a2e0f5a53655547084f640"
+      },
+      {
+        "rel_path": "model-fp8-mtp-ple.safetensors",
+        "size_bytes": 53717551730,
+        "sha256": "3525520c8602d850003eb1960aec0b64291dae33b83f8b65dd639a451df78823"
+      },
+      {
+        "rel_path": "model.safetensors.index.json",
+        "size_bytes": 31275518,
+        "sha256": "660414e8300728ba80062e6a3c81cb76a65e2ab136ac9e9ceb450ba0c51c3c0d"
+      },
+      {
+        "rel_path": "preprocessor_config.json",
+        "size_bytes": 390,
+        "sha256": "27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516"
+      },
+      {
+        "rel_path": "processor_config.json",
+        "size_bytes": 1191,
+        "sha256": "d89ef49ce9cd37fbf510158e13c1ef063d9286411c1ec9049932dbe0487143b1"
+      },
+      {
+        "rel_path": "tokenizer.json",
+        "size_bytes": 12809320,
+        "sha256": "0997f410c57a1f4e53b09e4be8f4a172d90edd9564368fb0847030937229b9f3"
+      },
+      {
+        "rel_path": "tokenizer_config.json",
+        "size_bytes": 17928,
+        "sha256": "b11349aafa7cdc6a320767cf7ceb29ed82f7eda5d65e8e0819e76f0ce947bf27"
+      },
+      {
+        "rel_path": "video_preprocessor_config.json",
+        "size_bytes": 385,
+        "sha256": "7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13"
+      },
+      {
+        "rel_path": "vocab.json",
+        "size_bytes": 6722759,
+        "sha256": "ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003"
+      }
+    ],
+    "repo": "nvidia/Qwen3.8-Flash-Next-NVFP4",
+    "revision": "fc694b54fb0174e0913e6adf86691ef85a4ead47",
+    "license": "Apache-2.0 (base Qwen3.8-Flash-Next) / NVIDIA Open Model License (NVFP4 quantization)"
+  },
+  "weights_manifest_sha256": "8f7b52f26e9eedce204fad6d2b7d171666a419dfe2b482d205fdde49ab1bf437",
+  "gpu_model": "NVIDIA H200 NVL",
+  "driver_version": "580.178.04",
+  "gpu_pcie_link_gen": 5,
+  "gpu_pcie_link_gen_max": 5,
+  "gpu_pcie_link_width": 16,
+  "gpu_pcie_link_width_max": 16,
+  "gpu_power_limit_w": 600.0,
+  "gpu_default_power_limit_w": 600.0,
+  "power_limited": false,
+  "x1_link": false,
+  "gpu_compute_apps_before": [],
+  "other_gpu_processes": "0, 132243 MiB, 100 %; 1, 0 MiB, 0 %; 2, 139113 MiB, 93 %; 3, 0 MiB, 0 %; 4, 134209 MiB, 0 %; 5, 82575 MiB, 0 %; 6, 0 MiB, 0 %; 7, 0 MiB, 0 %",
+  "eligibility_labels": [],
+  "scoreboard_eligible": true,
+  "utc_timestamp": "2026-12-13T10:52:14Z",
+  "tokenizer_parity": {
+    "total": 185,
+    "passed": 185,
+    "exact_match_pct": 100.0,
+    "template_total": 84,
+    "template_passed": 84,
+    "template_exact_match_pct": 100.0,
+    "sample_mismatches": []
+  },
+  "streamed_decode_parity": {
+    "total": 16,
+    "passed": 16,
+    "exact_match_pct": 100.0
+  },
+  "fidelity_runs_tier": {
+    "comparator_engine": "vllm",
+    "comparator_version": "0.35.0rc1.dev714+ga7969e711",
+    "n_prompts": 200,
+    "n_short_le_2048": 200,
+    "vocab_size": 248320,
+    "top1_match_pct": 100.0,
+    "top5_match_pct": 100.0,
+    "top20_support_kl_mean": 5e-05,
+    "top1_logprob_mae": 0.000218,
+    "sample_mismatches": [],
+    "reference_note": "protocol revision comparator parity against vLLM 0.35.0rc1.dev714 on the identical nvidia/Qwen3.8-Flash-Next-NVFP4 checkpoint"
+  },
+  "invariance_runs_tier": {
+    "pairs": 559,
+    "mismatches": 0,
+    "ub95_failure_rate": 0.005367,
+    "axes": {
+      "batch_composition": {
+        "pairs": 199,
+        "mismatches": 0,
+        "ub95_failure_rate": 0.015075
+      },
+      "arrival_timing": {
+        "pairs": 136,
+        "mismatches": 0,
+        "ub95_failure_rate": 0.022059
+      },
+      "prefix_cache": {
+        "pairs": 128,
+        "mismatches": 0,
+        "ub95_failure_rate": 0.023438
+      },
+      "sampling_seeded": {
+        "pairs": 96,
+        "mismatches": 0,
+        "ub95_failure_rate": 0.03125
+      }
+    }
+  },
+  "onboarding_clock": {
+    "t0_weights_on_disk": "2026-12-13T10:06:45Z",
+    "t_runs": "2026-12-13T10:52:14Z",
+    "t_certified": null,
+    "elapsed_minutes_t0_to_t_runs": 45.5,
+    "elapsed_hours_t0_to_t_runs": 0.76
+  },
+  "per_item": [
+    {
+      "stage": "tokenizer_parity",
+      "total": 185,
+      "passed": 185,
+      "exact_match_pct": 100.0,
+      "template_total": 84,
+      "template_passed": 84,
+      "template_exact_match_pct": 100.0,
+      "sample_mismatches": []
+    },
+    {
+      "stage": "streamed_decode_parity",
+      "total": 16,
+      "passed": 16,
+      "exact_match_pct": 100.0
+    },
+    {
+      "stage": "fidelity_runs_tier",
+      "skipped": true
+    },
+    {
+      "stage": "invariance_runs_tier",
+      "pairs": 559,
+      "mismatches": 0,
+      "ub95_failure_rate": 0.005367,
+      "axes": {
+        "batch_composition": {
+          "pairs": 199,
+          "mismatches": 0,
+          "ub95_failure_rate": 0.015075
+        },
+        "arrival_timing": {
+          "pairs": 136,
+          "mismatches": 0,
+          "ub95_failure_rate": 0.022059
+        },
+        "prefix_cache": {
+          "pairs": 128,
+          "mismatches": 0,
+          "ub95_failure_rate": 0.023438
+        },
+        "sampling_seeded": {
+          "pairs": 96,
+          "mismatches": 0,
+          "ub95_failure_rate": 0.03125
+        }
+      }
+    }
+  ],
+  "status": "provisional",
+  "evidence_signature": null,
+  "clock_kind": "onboarding time (cold)",
+  "w1_factory_code_audit": {
+    "commit": "365db942e27d6d7e87956ab2e74994e7f8983d11",
+    "bytes_added_inside_block_library": 108731,
+    "bytes_added_outside_block_library": 17986,
+    "block_library_share_pct": 85.81,
+    "inside_block_library_files": {
+      "crates/cocoon-engine/src/blocks/mod.rs": 19,
+      "crates/cocoon-engine/src/blocks/moe.rs": 2677,
+      "crates/cocoon-engine/src/blocks/qwen4_exp.rs": 86546,
+      "crates/cocoon-engine/src/model_spec.rs": 3343,
+      "crates/cocoon-nv/src/ptx_blocks_moe.rs": 16146
+    },
+    "outside_block_library_files": {
+      "crates/cocoon-engine/src/qwen4.rs": 118,
+      "crates/cocoon-nv/src/lib.rs": 12396,
+      "crates/cocoon-serve-core/src/lib.rs": 5472
+    }
+  }
+}

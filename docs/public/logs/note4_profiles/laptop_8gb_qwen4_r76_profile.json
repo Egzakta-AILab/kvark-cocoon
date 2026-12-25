@@ -1,0 +1,241 @@
+{
+  "schema": "cocoon-note4-profile/v1",
+  "date_utc": "2026-12-16T02:25:29Z",
+  "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU (8 GiB, PCIe Gen5 x8, Windows 11)",
+  "profiler_tools": {
+    "nsys": null,
+    "ncu": null,
+    "note": "Neither nsys.exe nor ncu.exe is installed on this Windows 11 host (recorded verbatim per Note 4 Item 7; phase breakdown captured via COCOON_PROFILE=prefill + COCOON_HYBRID_PROFILE=1)."
+  },
+  "cocoon": {
+    "name": "cocoon_r76_8gb_laptop_qwen4_off",
+    "cmd": [
+      "target-r76-win-core/cocoon-serve.exe",
+      "--model",
+      "models/Qwen4-35B-A3B-NVFP4",
+      "--profile",
+      "attested",
+      "--ram-slots",
+      "10240",
+      "--max-seq",
+      "4096",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "18945",
+      "--no-ledger"
+    ],
+    "env_extra": {
+      "COCOON_PROFILE": "prefill",
+      "COCOON_HYBRID_PROFILE": "1"
+    },
+    "load_s": 23.66,
+    "warmup": {
+      "ttft_ms": 259.143,
+      "total_ms": 385.803,
+      "tpot_ms": 0.0,
+      "decode_tok_s": 0.0,
+      "n_chunks": 1,
+      "prompt_tokens": 30,
+      "completion_tokens": 1,
+      "sample_text": "OK"
+    },
+    "ttft_2k_rep1": {
+      "ttft_ms": 4486.904,
+      "total_ms": 4486.904,
+      "tpot_ms": 0.0,
+      "decode_tok_s": 0.0,
+      "n_chunks": 0,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "sample_text": ""
+    },
+    "ttft_2k_rep2": {
+      "ttft_ms": 4459.898,
+      "total_ms": 4459.898,
+      "tpot_ms": 0.0,
+      "decode_tok_s": 0.0,
+      "n_chunks": 0,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "sample_text": ""
+    },
+    "decode_b1_64tok": {
+      "ttft_ms": 118.474,
+      "total_ms": 1316.751,
+      "tpot_ms": 19.02,
+      "decode_tok_s": 52.58,
+      "n_chunks": 64,
+      "prompt_tokens": 35,
+      "completion_tokens": 64,
+      "sample_text": "# Iterative Fibonacci Function in Python\n\n```python\ndef fibonacci(n):\n    \"\"\"Compute the nth Fibonacci number iterativel"
+    }
+  },
+  "basalt": {
+    "name": "basalt_v080_8gb_laptop_qwen4_off",
+    "cmd": [
+      "<user-home>/cocoon-arena-b-tools\\basalt\\basalt-v0.8.0-windows-x64\\basalt-v0.8.0-windows-x64\\bin\\basalt.exe",
+      "serve",
+      "--python",
+      "<user-home>/cocoon-arena-b-tools\\basalt\\.venv\\Scripts\\python.exe",
+      "--model",
+      "<user-home>/cocoon-arena-b-tools\\models\\basalt\\Qwen4-35B-A3B-NVFP4.basalt",
+      "--alias",
+      "qwen4",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "18946",
+      "--reasoning-effort",
+      "none",
+      "--health-loading",
+      "503",
+      "--max-context",
+      "4096",
+      "--spec",
+      "0",
+      "--suffix-draft",
+      "0"
+    ],
+    "env_extra": {
+      "PATH": "<redacted-host-path>"
+    },
+    "load_s": 2.53,
+    "warmup": {
+      "ttft_ms": 24414.145,
+      "total_ms": 24440.569,
+      "tpot_ms": 0.0,
+      "decode_tok_s": 0.0,
+      "n_chunks": 1,
+      "prompt_tokens": 30,
+      "completion_tokens": 2,
+      "sample_text": "OK"
+    },
+    "ttft_2k_rep1": {
+      "ttft_ms": 705.081,
+      "total_ms": 705.861,
+      "tpot_ms": 0.0,
+      "decode_tok_s": 0.0,
+      "n_chunks": 1,
+      "prompt_tokens": 2166,
+      "completion_tokens": 1,
+      "sample_text": "**"
+    },
+    "ttft_2k_rep2": {
+      "ttft_ms": 638.789,
+      "total_ms": 639.469,
+      "tpot_ms": 0.0,
+      "decode_tok_s": 0.0,
+      "n_chunks": 1,
+      "prompt_tokens": 2166,
+      "completion_tokens": 1,
+      "sample_text": "**"
+    },
+    "decode_b1_64tok": {
+      "ttft_ms": 436.872,
+      "total_ms": 1507.613,
+      "tpot_ms": 16.996,
+      "decode_tok_s": 58.84,
+      "n_chunks": 64,
+      "prompt_tokens": 35,
+      "completion_tokens": 64,
+      "sample_text": "# Iterative Fibonacci Function in Python\n\n```python\ndef fibonacci(n):\n    \"\"\"Compute the nth Fibonacci number iterativel"
+    }
+  },
+  "cocoon_profile_log_tail": [
+    "[kvark-cocoon] Kvark Cocoon v0.9.0-beta Core (Apache-2.0)",
+    "[cocoon-qwen4] Booted Qwen4/Sparkle-2.0 HYBRID-GPU+CPU-0ULP-MAILBOX (12T avx2=true min_m=1 graphs=ON) (NVFP4-g16, dense=ALL-NVFP4, prefill=128, nvme=OS-buffered) in 20.72s | VRAM: 6.61 GiB | Tier-0 VRAM LFU-LRU: 2968 slots | Tier-1 RAM: 10240 slots (10240 pinned zero-copy) | Tier-2 NVMe: 0 cold | PLE: NVMe-mmap (0 VRAM)",
+    "[kvark-cocoon] Resolved NumericProfile: profile=attested | batch_invariant=true | sha256=8c1e05bb30979f7f74ff6c4731709832b1a4879ba29a8379f3d6bf8bdb7bab24 | engine_build_id=de150fddab61ec7363c92a176d6c6ee49dc675f81b1a81ad569bea7b703fe5b5 | git_commit=54daaf3906229ceea1b0d484f5ff1f021138e167 | dirty=false | arch=qwen4 | quant=nvfp4_g16+lmhead_fp8/W4A16 | kv=bf16 | indexer=qsa_bf16_b4_k512 | gdn=wy64_fixed (C=64) | prefill_chunk=128 (canonical_64) | mtp=0 | pdl=true | gpu=NVIDIA GeForce RTX 5070 Laptop GPU (sm_120) | driver=595.95 | cuda=cuda-13.2-sm_120",
+    "[kvark-cocoon] Listening on http://127.0.0.1:18945 | Kvark Cocoon v0.9.0-beta Core (Apache-2.0) | model=Qwen4-35B-A3B-NVFP4 | mode=SpeculativeK8 | auth=off | admin_key=disabled | cors=disabled",
+    "[cocoon-qwen4] Paged-KV pool ready: max_batch=1 | max_seq=4096 | kv_blocks=16 (1024 tokens, 0.02 GiB) | decode_splits=16 | prefix_slots=0 | profile=attested | batch_invariant=true",
+    "[lfu-promote clk=3 pb=true] cands=1372 max_sw=1024 swapped=1024",
+    "[SSE] prompt=30 tok (231.3 ms, 129.7 tok/s) | gen=1 tok (126.7 ms, 7.89 tok/s) | PCIe=0.0 MiB | LRU hit=100.0%",
+    "[lfu-promote clk=4 pb=true] cands=3975 max_sw=1024 swapped=817",
+    "[hybrid-prof step=8 m=1] total=12.39ms | wait_gpu=6.77ms | cpu_moe=5.58ms | cold_exp=80 | cold_pairs=80",
+    "[lfu-promote clk=5 pb=false] cands=4045 max_sw=320 swapped=320",
+    "[hybrid-prof step=24 m=1] total=14.30ms | wait_gpu=6.90ms | cpu_moe=7.36ms | cold_exp=65 | cold_pairs=65",
+    "[hybrid-prof step=40 m=1] total=15.00ms | wait_gpu=6.59ms | cpu_moe=8.36ms | cold_exp=132 | cold_pairs=132",
+    "[lfu-promote clk=6 pb=false] cands=4614 max_sw=192 swapped=192",
+    "[hybrid-prof step=56 m=1] total=13.07ms | wait_gpu=6.83ms | cpu_moe=6.19ms | cold_exp=118 | cold_pairs=118",
+    "[SSE] prompt=35 tok (116.8 ms, 299.7 tok/s) | gen=64 tok (1198.2 ms, 53.41 tok/s) | PCIe=0.0 MiB | LRU hit=100.0%"
+  ],
+  "basalt_log_tail": [
+    "[server] legend   pp=prompt read  tg=generation  c=cached  acc=drafts accepted  dl=tokens per window  hit=expert cache  pcie=routed experts over PCIe",
+    "[server] ready    http://127.0.0.1:18946/v1  openai+anthropic  stats http://127.0.0.1:18946/",
+    "[server] qwen4  ctx=4096 suffix-draft=0 spec=0 temp=1.0 top_p=0.95 top_k=20",
+    "[server] engine log: <user-home>/.cache\\basalt\\2b6e2668d86e1b56\\engine.log",
+    "[server] warning: this CPU has no AVX-512: the expert kernels run on AVX-2 (multi-token for the i-quant gate/up rows)",
+    "[server] planning weight allocation",
+    "[server] auto     ram-experts=14.7GB pool-affinity=auto pool=15",
+    "[server] ram      floor 4.7 GiB (0.0 file cache) of 30.8 GiB free, 0.0 GiB experts on SSD, RAM copy target 12.8 GiB",
+    "[server] placed   cuda0 6.3GiB 2.5s",
+    "[server] placed   ram 13.3GiB 7.8s",
+    "[server] loaded   19.6GiB 8.9s  cuda0=6.3GiB ram=13.3GiB",
+    "[server] kv       0.1GiB cuda0 slots=1x4096",
+    "[server] slots    slots 1 \u00d7 up to 4096 ctx, others queue",
+    "[server] weights  loaded, ctx=4096 images=off",
+    "[server] s1 done  pp=30/0c 0.6s  tg=2 77.8t/s  ttft=0.6s  end=stop  hit=51.6%  pcie=0.0%",
+    "[server] s1 done  pp=2166/0c 0.7s 3209t/s  tg=1 49.0t/s  ttft=0.7s  end=length  hit=51.2%  pcie=0.0%",
+    "[server] s1 done  pp=2166/0c 0.6s 3521t/s  tg=1 59.5t/s  ttft=0.6s  end=length  hit=49.4%  pcie=0.0%",
+    "[server] live | s1 tg=33/64 56.5t/s | total 57t/s",
+    "[server] s1 done  pp=35/0c 0.4s  tg=64 59.8t/s  ttft=0.4s  end=length  hit=63.3%  pcie=0.0%"
+  ],
+  "cocoon_r77pre_pagedkv_fixed": {
+    "warmup": {
+      "ttft_ms": 309.135,
+      "total_ms": 344.559,
+      "tpot_ms": 0.0,
+      "decode_tok_s": 0.0,
+      "n_chunks": 1,
+      "prompt_tokens": 30,
+      "sample": "OK"
+    },
+    "ttft_2k_rep1": {
+      "ttft_ms": 10598.748,
+      "total_ms": 10598.991,
+      "tpot_ms": 0.0,
+      "decode_tok_s": 0.0,
+      "n_chunks": 1,
+      "prompt_tokens": 2154,
+      "sample": "The"
+    },
+    "ttft_2k_rep2": {
+      "ttft_ms": 10667.952,
+      "total_ms": 10668.096,
+      "tpot_ms": 0.0,
+      "decode_tok_s": 0.0,
+      "n_chunks": 1,
+      "prompt_tokens": 2154,
+      "sample": "**"
+    },
+    "decode_b1_64tok": {
+      "ttft_ms": 147.406,
+      "total_ms": 1356.246,
+      "tpot_ms": 19.188,
+      "decode_tok_s": 52.12,
+      "n_chunks": 64,
+      "prompt_tokens": 35,
+      "sample": "# Iterative Fibonacci Function in Python\n\n```python\ndef fibonacci(n):\n    \"\"\"Com"
+    },
+    "log_tail": [
+      "[kvark-cocoon] UNATTESTED BUILD: running attested profile on dirty/unknown build (git_commit=45b815d9e22dab547be1c90569efbe21dc461708, git_dirty=true, engine_build_id=73d19d002bd982fe9098d7156a97ac574303dc8465cd91c9660141546697e127); batch_invariant=false",
+      "[kvark-cocoon] Kvark Cocoon v0.9.0-beta Core (Apache-2.0)",
+      "[cocoon-qwen4] Booted Qwen4/Sparkle-2.0 HYBRID-GPU+CPU-0ULP-MAILBOX (12T avx2=true min_m=1 graphs=ON) (NVFP4-g16, dense=ALL-NVFP4, prefill=128, nvme=OS-buffered) in 19.88s | VRAM: 6.53 GiB | Tier-0 VRAM LFU-LRU: 2920 slots | Tier-1 RAM: 10240 slots (10240 pinned zero-copy) | Tier-2 NVMe: 0 cold | PLE: NVMe-mmap (0 VRAM)",
+      "[kvark-cocoon] Resolved NumericProfile: profile=attested | batch_invariant=false | sha256=bef4fd510b56262ee77cf406e2dde307601d3530d55d5563ba620a07882ec722 | engine_build_id=73d19d002bd982fe9098d7156a97ac574303dc8465cd91c9660141546697e127 | git_commit=45b815d9e22dab547be1c90569efbe21dc461708 | dirty=true | arch=qwen4 | quant=nvfp4_g16+lmhead_fp8/W4A16 | kv=bf16 | indexer=qsa_bf16_b4_k512 | gdn=wy64_fixed (C=64) | prefill_chunk=128 (canonical_64) | mtp=0 | pdl=true | gpu=NVIDIA GeForce RTX 5070 Laptop GPU (sm_120) | driver=595.95 | cuda=cuda-13.2-sm_120",
+      "[kvark-cocoon] Listening on http://127.0.0.1:18945 | Kvark Cocoon v0.9.0-beta Core (Apache-2.0) | model=Qwen4-35B-A3B-NVFP4 | mode=SpeculativeK8 | auth=off | admin_key=disabled | cors=disabled",
+      "[cocoon-qwen4] Paged-KV pool ready: max_batch=1 | max_seq=4096 | kv_blocks=64 (4096 tokens, 0.08 GiB) | decode_splits=16 | prefix_slots=2 | profile=attested | batch_invariant=false",
+      "[lfu-promote clk=3 pb=true] cands=1411 max_sw=1024 swapped=1024",
+      "[SSE] prompt=30 tok (272.5 ms, 110.1 tok/s) | gen=1 tok (35.5 ms, 28.19 tok/s) | PCIe=0.0 MiB | LRU hit=100.0%",
+      "[SSE] prompt=2154 tok (10573.3 ms, 203.7 tok/s) | gen=1 tok (0.1 ms, 8952.55 tok/s) | PCIe=0.0 MiB | LRU hit=100.0%",
+      "[SSE] prompt=2154 tok (10656.2 ms, 202.1 tok/s) | gen=1 tok (0.1 ms, 10060.36 tok/s) | PCIe=0.0 MiB | LRU hit=100.0%",
+      "[lfu-promote clk=4 pb=true] cands=4259 max_sw=1024 swapped=799",
+      "[hybrid-prof step=8 m=1] total=11.10ms | wait_gpu=6.99ms | cpu_moe=4.06ms | cold_exp=63 | cold_pairs=63",
+      "[lfu-promote clk=5 pb=false] cands=4329 max_sw=320 swapped=320",
+      "[hybrid-prof step=24 m=1] total=15.00ms | wait_gpu=6.93ms | cpu_moe=8.01ms | cold_exp=62 | cold_pairs=62",
+      "[hybrid-prof step=40 m=1] total=14.58ms | wait_gpu=6.68ms | cpu_moe=7.84ms | cold_exp=126 | cold_pairs=126",
+      "[lfu-promote clk=6 pb=false] cands=4868 max_sw=192 swapped=192",
+      "[hybrid-prof step=56 m=1] total=13.17ms | wait_gpu=6.92ms | cpu_moe=6.20ms | cold_exp=119 | cold_pairs=119",
+      "[SSE] prompt=35 tok (128.4 ms, 272.5 tok/s) | gen=64 tok (1208.8 ms, 52.94 tok/s) | PCIe=0.0 MiB | LRU hit=100.0%"
+    ]
+  }
+}

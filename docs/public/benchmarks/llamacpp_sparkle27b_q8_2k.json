@@ -1,0 +1,39 @@
+{
+  "engine": "llamacpp-q8_0-27b",
+  "model": "Kvark-Sparkle-1.0-27B-Q8_0",
+  "quant_class": "GGUF-Q8_0",
+  "mtp": "0",
+  "target_context_tokens": 2048,
+  "verified_prompt_tokens": 1987,
+  "max_tokens": 128,
+  "results": {
+    "B=1": {
+      "batch": 1,
+      "prompt_tokens_mean": 1982.0,
+      "gen_tokens_total": 128,
+      "wall_s": 2.769,
+      "decode_window_s": 1.898,
+      "ttft_p50_ms": 869.79,
+      "ttft_p95_ms": 869.79,
+      "tpot_p50_ms": 14.94,
+      "per_user_decode_tok_s": 66.92,
+      "agg_decode_tok_s": 67.45,
+      "total_tok_s": 761.97
+    },
+    "B=8": {
+      "batch": 8,
+      "prompt_tokens_mean": 1988.8,
+      "gen_tokens_total": 1024,
+      "wall_s": 11.294,
+      "decode_window_s": 8.642,
+      "ttft_p50_ms": 5897.64,
+      "ttft_p95_ms": 7258.58,
+      "tpot_p50_ms": 41.96,
+      "per_user_decode_tok_s": 24.01,
+      "agg_decode_tok_s": 118.49,
+      "total_tok_s": 1499.34
+    }
+  },
+  "timestamp_utc": "2026-12-07T04:33:52Z",
+  "report_sha256": "163633df192a7072ee1e6f0fc72923690795d57b9117d1aa59597b3bf25c64d4"
+}

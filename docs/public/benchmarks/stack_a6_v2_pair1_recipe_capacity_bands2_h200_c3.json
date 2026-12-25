@@ -1,0 +1,4553 @@
+{
+  "schema": "cocoon-evidence/3",
+  "experiment": "stack_a6_v2_capacity_bands2_pair1_recipe",
+  "gate_file": "benchmarks/gates_l1_and_stack_v2.toml",
+  "gate_section": "stack_a6_v2.capacity",
+  "bands_gate_file": "benchmarks/gates_bands_v2.toml",
+  "model": "Kvark-Sparkle-1.0-27B-FP8",
+  "model_license": "apache-2.0",
+  "model_revision": "pinned-local-manifest",
+  "git_commit": "f143a87a04527be2c38d4cb8fe308de3dbb1a718",
+  "runner_git_commit": "f143a87a04527be2c38d4cb8fe308de3dbb1a718",
+  "engine_build_id": "4c2b2a871230484f3821c62a82747e5bb3faab5f37d1a918dfb3f9baea1328fa",
+  "dirty": false,
+  "binary_sha256": "d029d3146f8afff65ff896b35eccb21e04b76bf2224971ef8bb999e29e87a81b",
+  "numeric_profile_sha256": "e7ad088569a4021ad0969da2f52d754d9628826123f5af7eaa05cde046ff46d9",
+  "manifest_verified": false,
+  "manifest_sha256": "",
+  "ptx_module_hashes": {
+    "ptx": "9e43aaf3477d4ea5ea88b3cc3b372b5692b8c46f85dca88d867531980e274a04",
+    "ptx_blocks_fast": "87b48a434093542927b9775afc305cfe18e0734e6b427bda9bc96a5ccfc7b480",
+    "ptx_blocks_moe": "f5b4572d0752d3e7676eba8d796008dade6efc52e94729c751263171442a7cdc",
+    "ptx_blocks_moe_fast": "07a1dcbeb737d45ad274d309de3b0d6f0593719d13bdf72017d2db3c8b2142b9",
+    "ptx_decode_hmma": "577ac0f4c5b6186bf0eaf2a3a4f0c05bccd6c0e873c853cbd1ed995cd8ff1423",
+    "ptx_dflash2": "65051c3beb491dd97f33ad0852d00944c077eebc292a70f066776b83cbad515d",
+    "ptx_dflash2_fast": "27f3aae097dce9b523b9861558bc0514366a1b4572a2302a73ef29c7b97135bc",
+    "ptx_dflash2_verify": "65adacaee33826d8891511c7d9bf358153937163f4aba55de66d4ed9ed9847a1",
+    "ptx_dsv41_ep": "34505e296242afbc332ba991f6df5325dab3ae06c77a4d7a9ed3473fa009d581",
+    "ptx_exl3": "ec6053884edb5c538ba721867140d1a5fef41cfe9a16af4c207308e1a892e430",
+    "ptx_fp8_tc": "cfb54550a5d4c204060d8faebbd9e2b0a40a4e776c75d672b6364317b3e995a4",
+    "ptx_gdn_wy": "ef1814731553202cd1d390079b857643b8083d378a7817d3e1e5122833dde9fb",
+    "ptx_gdn_wy64": "853a18cf4e30a7f3d5f912cef71e1ee13d8ce6d574383dd1cfa5fd1de56d1d1e",
+    "ptx_gemma4": "060c6038e5906df124c80276374c6e2b20b96a91f7a6a4c3e8c6217c649b0d5e",
+    "ptx_gemma4_fast": "eca204d0e83433e352325c3d934242c2d85900019b5361e3c76a41d0efae4bc5",
+    "ptx_gemma4_hopper": "67210c1d34f5cc7d60f421eae4e9260275cfa69b1b9cff104548d95bc5bdb531",
+    "ptx_hopper_b32_decode": "06c7d9316ad6441b22928da05bb570f2d11147f625c61bb8e946f8a178192c65",
+    "ptx_hopper_b32_fast": "e66eda16c04fb754d022cb317bcbf71aeb521a5db8aeaa52c63231b1b0fed340",
+    "ptx_hopper_b32_opt": "144b056591e13771ad0f5e0674b6c619f81c94a63dbc26898d5ece7c0f479d8e",
+    "ptx_hopper_b32_prefill": "667c576ccb602091dedf72beeaa2ef2e033716cd0a613d348d9db4cce6831d5c",
+    "ptx_hopper_blocks": "cbc7d6751d4cc9850c16ee38b78722491fab7083939905110a9d90cff0a84aaa",
+    "ptx_hopper_blocks_pdl": "08682316eab870212fbb7ac8e769717577470b6fe9935768ffc3a9d7bd4caebd",
+    "ptx_hopper_fp8_pp": "335eb8b0f1ac19dcc8b8f5af8a7586475bf08a92e6798adf4c0c0886b3724e2f",
+    "ptx_hopper_i2_attn": "bf1002c4967fb32387c12a5637e243cdf61082d815e3526effa1d4b6bbbbad6d",
+    "ptx_hopper_i2_fast": "51762ead82bfe3c81943608808613c77127a2192060ce70b92919e9c5d0a8e5c",
+    "ptx_hopper_i2_fast2": "5902b2cf72076b9782da5e73fe91a65be538b3df54737ce9cb8f423449cc57a4",
+    "ptx_hopper_i2_moe": "f1b2ea97f6c5006a68a1dc42d83dc4326baec81d933947a3ce83a2ae24acfefa",
+    "ptx_hopper_q38_dec": "41a49904a71ab4a6dfbe01140c1c3797a5be24498c8729b514bb7b191ae6c37e",
+    "ptx_hopper_q38_f32": "9546101fbeb336171af5a5ff3f5b2d8d793060f249883dffcfc4cdedc494ede7",
+    "ptx_hopper_q38_fast": "d6012fbf26e1827acfb68d4d6a6aea2076ecbc93f6ef7714a82d0d716209457d",
+    "ptx_hopper_q38_fast2": "d5774cff7bb8766db8b2ef6031132310dbcd1b5e05910cbe2c3657733f086e95",
+    "ptx_hopper_q38_tma": "b6ba8468340900b8b6dea44319281ff297dbaebec39c283e395b1becc1afda6a",
+    "ptx_hopper_r35": "f5ee129a7bc7459b5634cd4f9a07a2415bc973bd8fbdc848183ef17fa2380d5a",
+    "ptx_hopper_w8a8_fine": "65d330e8d23e16a9ff1e6a4a0f407b9a1d4aeb3d275d3793389c31f1fc827bf0",
+    "ptx_hopper_wgmma": "5e5e7fcef5affd427948bbbb40639c5bdb30eae6018ce0ba2689ffa27219db5b",
+    "ptx_inkling2": "6004d6832260e7e6a178aa841e95e4c9360b50875656644a23ef1da4c438403d",
+    "ptx_ops": "d6a30cd8dc6c03cf92d3aa682b5edab3261c2d5eb3fed49ee8d1363ae4dc6f99",
+    "ptx_qsa": "ef30cb5191d062bf4fa7cc58f2abc214ae9f6155412bbb2f3c4ce28a6968756b",
+    "ptx_qwen4": "e234daaad342c42194df0d7a9e3d6f4b2eb016f93f61a57b7c5d51cfe92a60dd",
+    "ptx_v115_fast": "eb52480e4bfa0eee83c3ba994cf45daab468ecb4e16e7abe8ce3cd3ef442c03b"
+  },
+  "cocoon_env": {},
+  "command_line": "/tmp/c3_evidence/run_stack_a6_v2_capacity_c3.py run-bands2 --pair-label pair1_recipe --model-name Kvark-Sparkle-1.0-27B-FP8 --model-id kvark-sparkle-1.0-27b-fp8 --model-path /models/kvark-sparkle-1.0-27b-fp8 --hf-repo Egzakta/Kvark-Sparkle-1.0-27B --hf-revision pinned-local-manifest --license-id apache-2.0 --subset-jsonl /tmp/c3_r49_stack_cap/cap_subset_96.jsonl --subset-meta /tmp/c3_r49_stack_cap/cap_subset_96_meta.json --cocoon-bin /tmp/cocoon_r49/cocoon-serve-ent-r49 --cocoon-port 18991 --vllm-image vllm/vllm-openai:nightly --vllm-port 18992 --vllm-extra-args --language-model-only --trust-remote-code --max-num-seqs 24 --comparator-version vllm-0.35.0rc1-nightly --comparator-image-digest vllm/vllm-openai@sha256:a1773c2269541e59501b576d7c1b38f0e1726166b8b1620a68bd62dc41457abb --gpu-index 0 --max-batch 24 --max-seq 73728 --max-tokens 65536 --concurrency 24 --rounds 9 --git-commit f143a87a04527be2c38d4cb8fe308de3dbb1a718 --runner-git-commit f143a87a04527be2c38d4cb8fe308de3dbb1a718 --work-dir /tmp/c3_r49_stack_cap/recipe_work --out /tmp/c3_r49_stack_cap/stack_a6_v2_pair1_recipe_capacity_bands2_h200_c3.json --resume",
+  "input_set_sha256": "114e18baac675fbc602a7ad0d8e2744657f2b7d4132a6d2cb6650f1134eda0fc",
+  "input_subset_meta": {
+    "subset_jsonl": "/tmp/c3_r49_stack_cap/cap_subset_96.jsonl",
+    "subset_sha256": "114e18baac675fbc602a7ad0d8e2744657f2b7d4132a6d2cb6650f1134eda0fc",
+    "total_requests": 96,
+    "seed": 20261214,
+    "source_queue_jsonl": "/tmp/stack_a6_inputs/stack_a6_queue.jsonl",
+    "source_queue_sha256": "e28499d0a44ce14d23f8cb84853f10fddf2594455ce9096e15cfedca093bae4a",
+    "counts_by_suite": {
+      "gpqa_diamond": 30,
+      "aime": 15,
+      "livecodebench_v6": 15,
+      "ifeval": 18,
+      "mmlu_pro": 18
+    }
+  },
+  "weights_manifest": {
+    "model_path": "/models/kvark-sparkle-1.0-27b-fp8",
+    "file_count": 16,
+    "total_bytes": 30889965462,
+    "weights_manifest_sha256": "9b5191ee1f3a92c1b0e5569fc89eca13029db257a3780166b0fa524e9ebbfe1f",
+    "files": [
+      {
+        "rel_path": ".cache/huggingface/trees/e4a1a3993ee95531b0a37125000132bc469672d4.json",
+        "size_bytes": 4249,
+        "sha256": "8cf776a15c49bfdef3d195d6657bd26c3db22947615ef78790a047003232b2f1"
+      },
+      {
+        "rel_path": "config.json",
+        "size_bytes": 51350,
+        "sha256": "74227dd615bf1ea975aa676bdf355a0379858c12f394b5365cd9dfa5fc2c70bc"
+      },
+      {
+        "rel_path": "generation_config.json",
+        "size_bytes": 202,
+        "sha256": "e70c136c1b78ddc1fb0905bac8e733a4dc448d4f852a5dd75143fffc70be550e"
+      },
+      {
+        "rel_path": "merges.txt",
+        "size_bytes": 3353259,
+        "sha256": "a9d356d7bdf1ef4949e3e748e95b8e10ad9d4e2e838eddc38a0a7b6b94d1db8d"
+      },
+      {
+        "rel_path": "model-00001.safetensors",
+        "size_bytes": 6007102144,
+        "sha256": "7a17dd172d28550ab4ae118e40899f75bf7609a6310dd8d9d1a464a1f10ca17e"
+      },
+      {
+        "rel_path": "model-00002.safetensors",
+        "size_bytes": 5009107544,
+        "sha256": "5435efd11326b83df733ec2c6ac2f3b66fffcc849f6ec4229a093e182932db1c"
+      },
+      {
+        "rel_path": "model-00003.safetensors",
+        "size_bytes": 5018519216,
+        "sha256": "1667c018d96fc364f34c34aa92c37034004cec0e3710f49a718e107d57bcd26e"
+      },
+      {
+        "rel_path": "model-00004.safetensors",
+        "size_bytes": 5017451792,
+        "sha256": "f40ab4fffc92d31dad1d5409e6b7b704dfa6fa09fff17a8075adb3c67cb8b0c4"
+      },
+      {
+        "rel_path": "model-00005.safetensors",
+        "size_bytes": 5060468816,
+        "sha256": "f4ec985101dac616f64593a70d4c79776dce31e249d28f08a9a29a4bb96e1036"
+      },
+      {
+        "rel_path": "model-00006.safetensors",
+        "size_bytes": 4754217776,
+        "sha256": "23deaba1a2e1da61586165bc4b97e7d727f06e9d49b81f8f4219cebf2693ff79"
+      },
+      {
+        "rel_path": "model.safetensors.index.json",
+        "size_bytes": 138332,
+        "sha256": "e9ce25b9848222187e4fd1e1f95c1a7969716bf2e171a05d078e796d8cee208e"
+      },
+      {
+        "rel_path": "preprocessor_config.json",
+        "size_bytes": 390,
+        "sha256": "27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516"
+      },
+      {
+        "rel_path": "tokenizer.json",
+        "size_bytes": 12809320,
+        "sha256": "0997f410c57a1f4e53b09e4be8f4a172d90edd9564368fb0847030937229b9f3"
+      },
+      {
+        "rel_path": "tokenizer_config.json",
+        "size_bytes": 17928,
+        "sha256": "b11349aafa7cdc6a320767cf7ceb29ed82f7eda5d65e8e0819e76f0ce947bf27"
+      },
+      {
+        "rel_path": "video_preprocessor_config.json",
+        "size_bytes": 385,
+        "sha256": "7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13"
+      },
+      {
+        "rel_path": "vocab.json",
+        "size_bytes": 6722759,
+        "sha256": "ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003"
+      }
+    ],
+    "hf_repo": "Egzakta/Kvark-Sparkle-1.0-27B",
+    "hf_revision": "pinned-local-manifest",
+    "license_id": "apache-2.0"
+  },
+  "weights_manifest_sha256": "9b5191ee1f3a92c1b0e5569fc89eca13029db257a3780166b0fa524e9ebbfe1f",
+  "comparator_version": "vllm-0.35.0rc1-nightly",
+  "comparator_image_digest": "vllm/vllm-openai@sha256:a1773c2269541e59501b576d7c1b38f0e1726166b8b1620a68bd62dc41457abb",
+  "shared_host": true,
+  "other_gpu_processes": "0, 0 MiB, 0 %; 1, 0 MiB, 0 %; 2, 135733 MiB, 100 %; 3, 135329 MiB, 0 %; 4, 135303 MiB, 0 %; 5, 82575 MiB, 0 %; 6, 135397 MiB, 100 %; 7, 0 MiB, 0 %",
+  "gpu_model": "NVIDIA H200 NVL",
+  "driver_version": "580.178.04",
+  "gpu_pcie_link_gen": 5,
+  "gpu_pcie_link_gen_max": 5,
+  "gpu_pcie_link_width": 16,
+  "gpu_pcie_link_width_max": 16,
+  "gpu_power_limit_w": 600.0,
+  "gpu_default_power_limit_w": 600.0,
+  "power_limited": false,
+  "x1_link": false,
+  "gpu_compute_apps_before": [],
+  "eligibility_labels": [],
+  "scoreboard_eligible": true,
+  "utc_timestamp": "2026-12-15T04:00:15Z",
+  "bands2_capacity_verdict": {
+    "rounds": 9,
+    "ours_median": 312.3,
+    "theirs_median": 320.038,
+    "paired_ratio_lower_is_better_median": 1.0246,
+    "paired_ratio_lower_is_better_ci": [
+      1.0233,
+      1.1026
+    ],
+    "paired_ratio_ours_over_theirs_median": 0.976,
+    "paired_ratio_ours_over_theirs_ci": [
+      0.907,
+      0.9772
+    ],
+    "ours_max_over_min": 1.0034,
+    "theirs_max_over_min": 1.4101,
+    "state": "unstable",
+    "not_behind": false
+  },
+  "median_decomposition": {
+    "cocoon": {
+      "correct_answers_per_gpu_hour": 312.3,
+      "correct_per_answer": 0.927083,
+      "answers_per_token": 0.00014412,
+      "generated_tokens_per_gpu_second": 649.261,
+      "tokens_per_answer": 6938.55,
+      "accuracy_pct": 92.708,
+      "cap_hits_median": 0
+    },
+    "vllm": {
+      "correct_answers_per_gpu_hour": 320.038,
+      "correct_per_answer": 0.90625,
+      "answers_per_token": 0.00015239,
+      "generated_tokens_per_gpu_second": 643.809,
+      "tokens_per_answer": 6561.96,
+      "accuracy_pct": 90.625,
+      "cap_hits_median": 0
+    }
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "order": [
+        "cocoon",
+        "vllm"
+      ],
+      "d4_host_start": {
+        "utc": "2026-12-14T22:17:43Z",
+        "loadavg_1_5_15": [
+          56.274,
+          54.271,
+          59.162
+        ],
+        "host_cpu_util_pct": 14.49,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.05,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 71.63,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135731.0,
+            "power_draw_w": 96.96,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135327.0,
+            "power_draw_w": 97.02,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135299.0,
+            "power_draw_w": 389.66,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 98.12,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 462.59,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135429.0,
+            "power_draw_w": 96.64,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "d4_host_end": {
+        "utc": "2026-12-14T22:54:57Z",
+        "loadavg_1_5_15": [
+          152.871,
+          190.378,
+          120.472
+        ],
+        "host_cpu_util_pct": 10.34,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 75.41,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.47,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 443.92,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 409.72,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135299.0,
+            "power_draw_w": 98.13,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 100.86,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 463.07,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135429.0,
+            "power_draw_w": 279.12,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "cocoon": {
+        "engine_kind": "cocoon",
+        "cold_first_request_s": 0.1786,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 89,
+        "accuracy_pct": 92.708,
+        "cap_hits": 0,
+        "wall_s": 1024.903,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 666101,
+        "tokens_per_answer": 6938.55,
+        "correct_answers_per_gpu_hour": 312.615,
+        "decomposition": {
+          "correct_per_answer": 0.927083,
+          "answers_per_token": 0.00014412,
+          "generated_tokens_per_gpu_second": 649.916,
+          "product_times_3600": 312.615
+        },
+        "server_view": {
+          "server_mean_batch_size": 9.997,
+          "server_mean_queue_time_s": 0.0267,
+          "server_prefill_time_share": 0.0028,
+          "server_decode_time_share": 0.9972,
+          "running_samples_n": 513
+        },
+        "launch_cmd": [
+          "/tmp/cocoon_r49/cocoon-serve-ent-r49",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--port",
+          "18991",
+          "--host",
+          "127.0.0.1",
+          "--max-batch",
+          "24",
+          "--max-seq",
+          "73728"
+        ]
+      },
+      "vllm": {
+        "engine_kind": "vllm",
+        "cold_first_request_s": 0.3968,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 87,
+        "accuracy_pct": 90.625,
+        "cap_hits": 0,
+        "wall_s": 908.68,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 633693,
+        "tokens_per_answer": 6600.97,
+        "correct_answers_per_gpu_hour": 344.676,
+        "decomposition": {
+          "correct_per_answer": 0.90625,
+          "answers_per_token": 0.00015149,
+          "generated_tokens_per_gpu_second": 697.378,
+          "product_times_3600": 344.676
+        },
+        "server_view": {
+          "server_mean_batch_size": 11.146,
+          "server_mean_queue_time_s": 0.0,
+          "server_prefill_time_share": 0.0012,
+          "server_decode_time_share": 0.9988,
+          "running_samples_n": 453
+        },
+        "launch_cmd": [
+          "docker",
+          "run",
+          "--rm",
+          "--name",
+          "cocoon_capv2_vllm_gpu0",
+          "--gpus",
+          "device=0",
+          "--ipc=host",
+          "-p",
+          "127.0.0.1:18992:18992",
+          "-v",
+          "/models/kvark-sparkle-1.0-27b-fp8:/models/kvark-sparkle-1.0-27b-fp8:ro",
+          "vllm/vllm-openai:nightly",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--served-model-name",
+          "kvark-sparkle-1.0-27b-fp8",
+          "--host",
+          "0.0.0.0",
+          "--port",
+          "18992",
+          "--max-model-len",
+          "73728",
+          "--gpu-memory-utilization",
+          "0.92",
+          "--language-model-only",
+          "--trust-remote-code",
+          "--max-num-seqs",
+          "24"
+        ]
+      },
+      "ratio_ours_over_theirs": 0.907
+    },
+    {
+      "round": 1,
+      "order": [
+        "vllm",
+        "cocoon"
+      ],
+      "d4_host_start": {
+        "utc": "2026-12-14T22:54:57Z",
+        "loadavg_1_5_15": [
+          152.871,
+          190.378,
+          120.472
+        ],
+        "host_cpu_util_pct": 9.75,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 75.26,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.54,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 92.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 461.62,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 409.57,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135299.0,
+            "power_draw_w": 98.16,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 100.87,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 460.84,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 96.0,
+            "mem_used_mib": 135429.0,
+            "power_draw_w": 269.15,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "d4_host_end": {
+        "utc": "2026-12-14T23:29:53Z",
+        "loadavg_1_5_15": [
+          38.656,
+          47.746,
+          64.104
+        ],
+        "host_cpu_util_pct": 13.04,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 76.43,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.36,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 484.55,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 464.32,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135299.0,
+            "power_draw_w": 427.71,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 100.63,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 487.76,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.33,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "cocoon": {
+        "engine_kind": "cocoon",
+        "cold_first_request_s": 0.1781,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 89,
+        "accuracy_pct": 92.708,
+        "cap_hits": 0,
+        "wall_s": 1023.91,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 666101,
+        "tokens_per_answer": 6938.55,
+        "correct_answers_per_gpu_hour": 312.918,
+        "decomposition": {
+          "correct_per_answer": 0.927083,
+          "answers_per_token": 0.00014412,
+          "generated_tokens_per_gpu_second": 650.546,
+          "product_times_3600": 312.918
+        },
+        "server_view": {
+          "server_mean_batch_size": 9.997,
+          "server_mean_queue_time_s": 0.0262,
+          "server_prefill_time_share": 0.0028,
+          "server_decode_time_share": 0.9972,
+          "running_samples_n": 512
+        },
+        "launch_cmd": [
+          "/tmp/cocoon_r49/cocoon-serve-ent-r49",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--port",
+          "18991",
+          "--host",
+          "127.0.0.1",
+          "--max-batch",
+          "24",
+          "--max-seq",
+          "73728"
+        ]
+      },
+      "vllm": {
+        "engine_kind": "vllm",
+        "cold_first_request_s": 0.3805,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 87,
+        "accuracy_pct": 90.625,
+        "cap_hits": 0,
+        "wall_s": 745.682,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 563402,
+        "tokens_per_answer": 5868.77,
+        "correct_answers_per_gpu_hour": 420.018,
+        "decomposition": {
+          "correct_per_answer": 0.90625,
+          "answers_per_token": 0.00017039,
+          "generated_tokens_per_gpu_second": 755.553,
+          "product_times_3600": 420.018
+        },
+        "server_view": {
+          "server_mean_batch_size": 11.906,
+          "server_mean_queue_time_s": 0.0,
+          "server_prefill_time_share": 0.0014,
+          "server_decode_time_share": 0.9986,
+          "running_samples_n": 372
+        },
+        "launch_cmd": [
+          "docker",
+          "run",
+          "--rm",
+          "--name",
+          "cocoon_capv2_vllm_gpu0",
+          "--gpus",
+          "device=0",
+          "--ipc=host",
+          "-p",
+          "127.0.0.1:18992:18992",
+          "-v",
+          "/models/kvark-sparkle-1.0-27b-fp8:/models/kvark-sparkle-1.0-27b-fp8:ro",
+          "vllm/vllm-openai:nightly",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--served-model-name",
+          "kvark-sparkle-1.0-27b-fp8",
+          "--host",
+          "0.0.0.0",
+          "--port",
+          "18992",
+          "--max-model-len",
+          "73728",
+          "--gpu-memory-utilization",
+          "0.92",
+          "--language-model-only",
+          "--trust-remote-code",
+          "--max-num-seqs",
+          "24"
+        ]
+      },
+      "ratio_ours_over_theirs": 0.745
+    },
+    {
+      "round": 2,
+      "order": [
+        "cocoon",
+        "vllm"
+      ],
+      "d4_host_start": {
+        "utc": "2026-12-14T23:29:54Z",
+        "loadavg_1_5_15": [
+          38.656,
+          47.746,
+          64.104
+        ],
+        "host_cpu_util_pct": 10.25,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 75.99,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.29,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 490.5,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 92.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 456.55,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135299.0,
+            "power_draw_w": 420.26,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 100.6,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 485.57,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.31,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "d4_host_end": {
+        "utc": "2026-12-15T00:08:17Z",
+        "loadavg_1_5_15": [
+          54.566,
+          55.597,
+          66.656
+        ],
+        "host_cpu_util_pct": 8.25,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 75.73,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.49,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 483.64,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 456.11,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135299.0,
+            "power_draw_w": 309.15,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 100.85,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 96.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 442.67,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.5,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "cocoon": {
+        "engine_kind": "cocoon",
+        "cold_first_request_s": 0.1783,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 89,
+        "accuracy_pct": 92.708,
+        "cap_hits": 0,
+        "wall_s": 1026.71,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 666101,
+        "tokens_per_answer": 6938.55,
+        "correct_answers_per_gpu_hour": 312.065,
+        "decomposition": {
+          "correct_per_answer": 0.927083,
+          "answers_per_token": 0.00014412,
+          "generated_tokens_per_gpu_second": 648.773,
+          "product_times_3600": 312.065
+        },
+        "server_view": {
+          "server_mean_batch_size": 9.997,
+          "server_mean_queue_time_s": 0.0274,
+          "server_prefill_time_share": 0.0028,
+          "server_decode_time_share": 0.9972,
+          "running_samples_n": 513
+        },
+        "launch_cmd": [
+          "/tmp/cocoon_r49/cocoon-serve-ent-r49",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--port",
+          "18991",
+          "--host",
+          "127.0.0.1",
+          "--max-batch",
+          "24",
+          "--max-seq",
+          "73728"
+        ]
+      },
+      "vllm": {
+        "engine_kind": "vllm",
+        "cold_first_request_s": 0.3833,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 91,
+        "accuracy_pct": 94.792,
+        "cap_hits": 0,
+        "wall_s": 982.096,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 646369,
+        "tokens_per_answer": 6733.01,
+        "correct_answers_per_gpu_hour": 333.572,
+        "decomposition": {
+          "correct_per_answer": 0.947917,
+          "answers_per_token": 0.00014852,
+          "generated_tokens_per_gpu_second": 658.152,
+          "product_times_3600": 333.572
+        },
+        "server_view": {
+          "server_mean_batch_size": 11.356,
+          "server_mean_queue_time_s": 0.0,
+          "server_prefill_time_share": 0.004,
+          "server_decode_time_share": 0.996,
+          "running_samples_n": 490
+        },
+        "launch_cmd": [
+          "docker",
+          "run",
+          "--rm",
+          "--name",
+          "cocoon_capv2_vllm_gpu0",
+          "--gpus",
+          "device=0",
+          "--ipc=host",
+          "-p",
+          "127.0.0.1:18992:18992",
+          "-v",
+          "/models/kvark-sparkle-1.0-27b-fp8:/models/kvark-sparkle-1.0-27b-fp8:ro",
+          "vllm/vllm-openai:nightly",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--served-model-name",
+          "kvark-sparkle-1.0-27b-fp8",
+          "--host",
+          "0.0.0.0",
+          "--port",
+          "18992",
+          "--max-model-len",
+          "73728",
+          "--gpu-memory-utilization",
+          "0.92",
+          "--language-model-only",
+          "--trust-remote-code",
+          "--max-num-seqs",
+          "24"
+        ]
+      },
+      "ratio_ours_over_theirs": 0.9355
+    },
+    {
+      "round": 3,
+      "order": [
+        "vllm",
+        "cocoon"
+      ],
+      "d4_host_start": {
+        "utc": "2026-12-15T00:08:18Z",
+        "loadavg_1_5_15": [
+          54.566,
+          55.597,
+          66.656
+        ],
+        "host_cpu_util_pct": 8.46,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 75.57,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.54,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 476.67,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 445.73,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135299.0,
+            "power_draw_w": 166.17,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 100.91,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 439.78,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.6,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "d4_host_end": {
+        "utc": "2026-12-15T00:46:40Z",
+        "loadavg_1_5_15": [
+          78.613,
+          69.606,
+          62.659
+        ],
+        "host_cpu_util_pct": 10.77,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 75.9,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.19,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 447.67,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 450.65,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135299.0,
+            "power_draw_w": 97.68,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 100.41,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 474.46,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 73041.0,
+            "power_draw_w": 105.64,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "cocoon": {
+        "engine_kind": "cocoon",
+        "cold_first_request_s": 0.1789,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 89,
+        "accuracy_pct": 92.708,
+        "cap_hits": 0,
+        "wall_s": 1025.937,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 666101,
+        "tokens_per_answer": 6938.55,
+        "correct_answers_per_gpu_hour": 312.3,
+        "decomposition": {
+          "correct_per_answer": 0.927083,
+          "answers_per_token": 0.00014412,
+          "generated_tokens_per_gpu_second": 649.261,
+          "product_times_3600": 312.3
+        },
+        "server_view": {
+          "server_mean_batch_size": 9.997,
+          "server_mean_queue_time_s": 0.0276,
+          "server_prefill_time_share": 0.0028,
+          "server_decode_time_share": 0.9972,
+          "running_samples_n": 513
+        },
+        "launch_cmd": [
+          "/tmp/cocoon_r49/cocoon-serve-ent-r49",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--port",
+          "18991",
+          "--host",
+          "127.0.0.1",
+          "--max-batch",
+          "24",
+          "--max-seq",
+          "73728"
+        ]
+      },
+      "vllm": {
+        "engine_kind": "vllm",
+        "cold_first_request_s": 0.3928,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 87,
+        "accuracy_pct": 90.625,
+        "cap_hits": 0,
+        "wall_s": 978.789,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 629948,
+        "tokens_per_answer": 6561.96,
+        "correct_answers_per_gpu_hour": 319.987,
+        "decomposition": {
+          "correct_per_answer": 0.90625,
+          "answers_per_token": 0.00015239,
+          "generated_tokens_per_gpu_second": 643.599,
+          "product_times_3600": 319.987
+        },
+        "server_view": {
+          "server_mean_batch_size": 10.115,
+          "server_mean_queue_time_s": 0.0,
+          "server_prefill_time_share": 0.0012,
+          "server_decode_time_share": 0.9988,
+          "running_samples_n": 488
+        },
+        "launch_cmd": [
+          "docker",
+          "run",
+          "--rm",
+          "--name",
+          "cocoon_capv2_vllm_gpu0",
+          "--gpus",
+          "device=0",
+          "--ipc=host",
+          "-p",
+          "127.0.0.1:18992:18992",
+          "-v",
+          "/models/kvark-sparkle-1.0-27b-fp8:/models/kvark-sparkle-1.0-27b-fp8:ro",
+          "vllm/vllm-openai:nightly",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--served-model-name",
+          "kvark-sparkle-1.0-27b-fp8",
+          "--host",
+          "0.0.0.0",
+          "--port",
+          "18992",
+          "--max-model-len",
+          "73728",
+          "--gpu-memory-utilization",
+          "0.92",
+          "--language-model-only",
+          "--trust-remote-code",
+          "--max-num-seqs",
+          "24"
+        ]
+      },
+      "ratio_ours_over_theirs": 0.976
+    },
+    {
+      "round": 4,
+      "order": [
+        "cocoon",
+        "vllm"
+      ],
+      "d4_host_start": {
+        "utc": "2026-12-15T00:46:40Z",
+        "loadavg_1_5_15": [
+          78.613,
+          69.606,
+          62.659
+        ],
+        "host_cpu_util_pct": 10.39,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 75.7,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.18,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 449.76,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 454.31,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135299.0,
+            "power_draw_w": 97.66,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 100.51,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 478.12,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 86907.0,
+            "power_draw_w": 103.88,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "d4_host_end": {
+        "utc": "2026-12-15T01:25:05Z",
+        "loadavg_1_5_15": [
+          48.079,
+          55.229,
+          55.59
+        ],
+        "host_cpu_util_pct": 8.31,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 74.92,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 72.97,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 449.53,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 432.63,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135299.0,
+            "power_draw_w": 97.67,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 100.35,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 464.22,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.07,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "cocoon": {
+        "engine_kind": "cocoon",
+        "cold_first_request_s": 0.1791,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 89,
+        "accuracy_pct": 92.708,
+        "cap_hits": 0,
+        "wall_s": 1025.981,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 666101,
+        "tokens_per_answer": 6938.55,
+        "correct_answers_per_gpu_hour": 312.287,
+        "decomposition": {
+          "correct_per_answer": 0.927083,
+          "answers_per_token": 0.00014412,
+          "generated_tokens_per_gpu_second": 649.234,
+          "product_times_3600": 312.287
+        },
+        "server_view": {
+          "server_mean_batch_size": 9.997,
+          "server_mean_queue_time_s": 0.0309,
+          "server_prefill_time_share": 0.0028,
+          "server_decode_time_share": 0.9972,
+          "running_samples_n": 513
+        },
+        "launch_cmd": [
+          "/tmp/cocoon_r49/cocoon-serve-ent-r49",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--port",
+          "18991",
+          "--host",
+          "127.0.0.1",
+          "--max-batch",
+          "24",
+          "--max-seq",
+          "73728"
+        ]
+      },
+      "vllm": {
+        "engine_kind": "vllm",
+        "cold_first_request_s": 0.5186,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 87,
+        "accuracy_pct": 90.625,
+        "cap_hits": 0,
+        "wall_s": 979.96,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 629948,
+        "tokens_per_answer": 6561.96,
+        "correct_answers_per_gpu_hour": 319.605,
+        "decomposition": {
+          "correct_per_answer": 0.90625,
+          "answers_per_token": 0.00015239,
+          "generated_tokens_per_gpu_second": 642.83,
+          "product_times_3600": 319.605
+        },
+        "server_view": {
+          "server_mean_batch_size": 10.137,
+          "server_mean_queue_time_s": 0.0,
+          "server_prefill_time_share": 0.0017,
+          "server_decode_time_share": 0.9983,
+          "running_samples_n": 489
+        },
+        "launch_cmd": [
+          "docker",
+          "run",
+          "--rm",
+          "--name",
+          "cocoon_capv2_vllm_gpu0",
+          "--gpus",
+          "device=0",
+          "--ipc=host",
+          "-p",
+          "127.0.0.1:18992:18992",
+          "-v",
+          "/models/kvark-sparkle-1.0-27b-fp8:/models/kvark-sparkle-1.0-27b-fp8:ro",
+          "vllm/vllm-openai:nightly",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--served-model-name",
+          "kvark-sparkle-1.0-27b-fp8",
+          "--host",
+          "0.0.0.0",
+          "--port",
+          "18992",
+          "--max-model-len",
+          "73728",
+          "--gpu-memory-utilization",
+          "0.92",
+          "--language-model-only",
+          "--trust-remote-code",
+          "--max-num-seqs",
+          "24"
+        ]
+      },
+      "ratio_ours_over_theirs": 0.9771
+    },
+    {
+      "round": 5,
+      "order": [
+        "vllm",
+        "cocoon"
+      ],
+      "d4_host_start": {
+        "utc": "2026-12-15T01:25:05Z",
+        "loadavg_1_5_15": [
+          48.079,
+          55.229,
+          55.59
+        ],
+        "host_cpu_util_pct": 15.45,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 74.79,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.08,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 447.04,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 432.92,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135299.0,
+            "power_draw_w": 97.71,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 100.39,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 469.22,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.04,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "d4_host_end": {
+        "utc": "2026-12-15T02:03:53Z",
+        "loadavg_1_5_15": [
+          390.117,
+          163.633,
+          95.273
+        ],
+        "host_cpu_util_pct": 21.55,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 75.47,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 72.26,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 465.45,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 438.89,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135299.0,
+            "power_draw_w": 96.59,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 99.21,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 450.21,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 72.32,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "cocoon": {
+        "engine_kind": "cocoon",
+        "cold_first_request_s": 0.1796,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 89,
+        "accuracy_pct": 92.708,
+        "cap_hits": 0,
+        "wall_s": 1024.644,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 666101,
+        "tokens_per_answer": 6938.55,
+        "correct_answers_per_gpu_hour": 312.694,
+        "decomposition": {
+          "correct_per_answer": 0.927083,
+          "answers_per_token": 0.00014412,
+          "generated_tokens_per_gpu_second": 650.08,
+          "product_times_3600": 312.694
+        },
+        "server_view": {
+          "server_mean_batch_size": 9.997,
+          "server_mean_queue_time_s": 0.0267,
+          "server_prefill_time_share": 0.0028,
+          "server_decode_time_share": 0.9972,
+          "running_samples_n": 494
+        },
+        "launch_cmd": [
+          "/tmp/cocoon_r49/cocoon-serve-ent-r49",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--port",
+          "18991",
+          "--host",
+          "127.0.0.1",
+          "--max-batch",
+          "24",
+          "--max-seq",
+          "73728"
+        ]
+      },
+      "vllm": {
+        "engine_kind": "vllm",
+        "cold_first_request_s": 0.3921,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 87,
+        "accuracy_pct": 90.625,
+        "cap_hits": 0,
+        "wall_s": 978.83,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 629948,
+        "tokens_per_answer": 6561.96,
+        "correct_answers_per_gpu_hour": 319.974,
+        "decomposition": {
+          "correct_per_answer": 0.90625,
+          "answers_per_token": 0.00015239,
+          "generated_tokens_per_gpu_second": 643.572,
+          "product_times_3600": 319.974
+        },
+        "server_view": {
+          "server_mean_batch_size": 10.119,
+          "server_mean_queue_time_s": 0.0,
+          "server_prefill_time_share": 0.0012,
+          "server_decode_time_share": 0.9988,
+          "running_samples_n": 488
+        },
+        "launch_cmd": [
+          "docker",
+          "run",
+          "--rm",
+          "--name",
+          "cocoon_capv2_vllm_gpu0",
+          "--gpus",
+          "device=0",
+          "--ipc=host",
+          "-p",
+          "127.0.0.1:18992:18992",
+          "-v",
+          "/models/kvark-sparkle-1.0-27b-fp8:/models/kvark-sparkle-1.0-27b-fp8:ro",
+          "vllm/vllm-openai:nightly",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--served-model-name",
+          "kvark-sparkle-1.0-27b-fp8",
+          "--host",
+          "0.0.0.0",
+          "--port",
+          "18992",
+          "--max-model-len",
+          "73728",
+          "--gpu-memory-utilization",
+          "0.92",
+          "--language-model-only",
+          "--trust-remote-code",
+          "--max-num-seqs",
+          "24"
+        ]
+      },
+      "ratio_ours_over_theirs": 0.9772
+    },
+    {
+      "round": 6,
+      "order": [
+        "cocoon",
+        "vllm"
+      ],
+      "d4_host_start": {
+        "utc": "2026-12-15T02:03:54Z",
+        "loadavg_1_5_15": [
+          390.117,
+          163.633,
+          95.273
+        ],
+        "host_cpu_util_pct": 19.55,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 74.61,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 72.3,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 462.37,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 443.67,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135299.0,
+            "power_draw_w": 96.53,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 99.19,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 409.93,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 72.31,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "d4_host_end": {
+        "utc": "2026-12-15T02:42:07Z",
+        "loadavg_1_5_15": [
+          61.97,
+          59.234,
+          65.621
+        ],
+        "host_cpu_util_pct": 9.62,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 74.07,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 72.25,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 453.76,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 439.3,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135299.0,
+            "power_draw_w": 96.57,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 98.97,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 448.05,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 72.71,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "cocoon": {
+        "engine_kind": "cocoon",
+        "cold_first_request_s": 0.1782,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 89,
+        "accuracy_pct": 92.708,
+        "cap_hits": 0,
+        "wall_s": 1024.599,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 666101,
+        "tokens_per_answer": 6938.55,
+        "correct_answers_per_gpu_hour": 312.708,
+        "decomposition": {
+          "correct_per_answer": 0.927083,
+          "answers_per_token": 0.00014412,
+          "generated_tokens_per_gpu_second": 650.109,
+          "product_times_3600": 312.708
+        },
+        "server_view": {
+          "server_mean_batch_size": 9.997,
+          "server_mean_queue_time_s": 0.0304,
+          "server_prefill_time_share": 0.0028,
+          "server_decode_time_share": 0.9972,
+          "running_samples_n": 495
+        },
+        "launch_cmd": [
+          "/tmp/cocoon_r49/cocoon-serve-ent-r49",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--port",
+          "18991",
+          "--host",
+          "127.0.0.1",
+          "--max-batch",
+          "24",
+          "--max-seq",
+          "73728"
+        ]
+      },
+      "vllm": {
+        "engine_kind": "vllm",
+        "cold_first_request_s": 0.4005,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 87,
+        "accuracy_pct": 90.625,
+        "cap_hits": 0,
+        "wall_s": 978.471,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 629948,
+        "tokens_per_answer": 6561.96,
+        "correct_answers_per_gpu_hour": 320.091,
+        "decomposition": {
+          "correct_per_answer": 0.90625,
+          "answers_per_token": 0.00015239,
+          "generated_tokens_per_gpu_second": 643.809,
+          "product_times_3600": 320.091
+        },
+        "server_view": {
+          "server_mean_batch_size": 10.113,
+          "server_mean_queue_time_s": 0.0,
+          "server_prefill_time_share": 0.0012,
+          "server_decode_time_share": 0.9988,
+          "running_samples_n": 488
+        },
+        "launch_cmd": [
+          "docker",
+          "run",
+          "--rm",
+          "--name",
+          "cocoon_capv2_vllm_gpu0",
+          "--gpus",
+          "device=0",
+          "--ipc=host",
+          "-p",
+          "127.0.0.1:18992:18992",
+          "-v",
+          "/models/kvark-sparkle-1.0-27b-fp8:/models/kvark-sparkle-1.0-27b-fp8:ro",
+          "vllm/vllm-openai:nightly",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--served-model-name",
+          "kvark-sparkle-1.0-27b-fp8",
+          "--host",
+          "0.0.0.0",
+          "--port",
+          "18992",
+          "--max-model-len",
+          "73728",
+          "--gpu-memory-utilization",
+          "0.92",
+          "--language-model-only",
+          "--trust-remote-code",
+          "--max-num-seqs",
+          "24"
+        ]
+      },
+      "ratio_ours_over_theirs": 0.9769
+    },
+    {
+      "round": 7,
+      "order": [
+        "vllm",
+        "cocoon"
+      ],
+      "d4_host_start": {
+        "utc": "2026-12-15T02:42:07Z",
+        "loadavg_1_5_15": [
+          61.97,
+          59.234,
+          65.621
+        ],
+        "host_cpu_util_pct": 12.76,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 74.01,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 72.26,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 452.92,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 446.67,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135299.0,
+            "power_draw_w": 96.64,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 98.97,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 435.34,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 72.66,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "d4_host_end": {
+        "utc": "2026-12-15T03:21:59Z",
+        "loadavg_1_5_15": [
+          84.463,
+          60.916,
+          59.273
+        ],
+        "host_cpu_util_pct": 8.63,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 76.66,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.54,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 455.09,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 432.81,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135303.0,
+            "power_draw_w": 432.47,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 101.29,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 461.2,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.76,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "cocoon": {
+        "engine_kind": "cocoon",
+        "cold_first_request_s": 0.1781,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 89,
+        "accuracy_pct": 92.708,
+        "cap_hits": 0,
+        "wall_s": 1027.429,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 666101,
+        "tokens_per_answer": 6938.55,
+        "correct_answers_per_gpu_hour": 311.846,
+        "decomposition": {
+          "correct_per_answer": 0.927083,
+          "answers_per_token": 0.00014412,
+          "generated_tokens_per_gpu_second": 648.318,
+          "product_times_3600": 311.846
+        },
+        "server_view": {
+          "server_mean_batch_size": 9.997,
+          "server_mean_queue_time_s": 0.0209,
+          "server_prefill_time_share": 0.0028,
+          "server_decode_time_share": 0.9972,
+          "running_samples_n": 514
+        },
+        "launch_cmd": [
+          "/tmp/cocoon_r49/cocoon-serve-ent-r49",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--port",
+          "18991",
+          "--host",
+          "127.0.0.1",
+          "--max-batch",
+          "24",
+          "--max-seq",
+          "73728"
+        ]
+      },
+      "vllm": {
+        "engine_kind": "vllm",
+        "cold_first_request_s": 0.3891,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 88,
+        "accuracy_pct": 91.667,
+        "cap_hits": 1,
+        "wall_s": 1063.539,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 693277,
+        "tokens_per_answer": 7221.64,
+        "correct_answers_per_gpu_hour": 297.873,
+        "decomposition": {
+          "correct_per_answer": 0.916667,
+          "answers_per_token": 0.00013847,
+          "generated_tokens_per_gpu_second": 651.859,
+          "product_times_3600": 297.873
+        },
+        "server_view": {
+          "server_mean_batch_size": 10.843,
+          "server_mean_queue_time_s": 0.0,
+          "server_prefill_time_share": 0.0012,
+          "server_decode_time_share": 0.9988,
+          "running_samples_n": 531
+        },
+        "launch_cmd": [
+          "docker",
+          "run",
+          "--rm",
+          "--name",
+          "cocoon_capv2_vllm_gpu0",
+          "--gpus",
+          "device=0",
+          "--ipc=host",
+          "-p",
+          "127.0.0.1:18992:18992",
+          "-v",
+          "/models/kvark-sparkle-1.0-27b-fp8:/models/kvark-sparkle-1.0-27b-fp8:ro",
+          "vllm/vllm-openai:nightly",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--served-model-name",
+          "kvark-sparkle-1.0-27b-fp8",
+          "--host",
+          "0.0.0.0",
+          "--port",
+          "18992",
+          "--max-model-len",
+          "73728",
+          "--gpu-memory-utilization",
+          "0.92",
+          "--language-model-only",
+          "--trust-remote-code",
+          "--max-num-seqs",
+          "24"
+        ]
+      },
+      "ratio_ours_over_theirs": 1.0469
+    },
+    {
+      "round": 8,
+      "order": [
+        "cocoon",
+        "vllm"
+      ],
+      "d4_host_start": {
+        "utc": "2026-12-15T03:21:59Z",
+        "loadavg_1_5_15": [
+          84.463,
+          60.916,
+          59.273
+        ],
+        "host_cpu_util_pct": 8.67,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 76.32,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.53,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 458.31,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 429.24,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135303.0,
+            "power_draw_w": 433.37,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 101.39,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 457.82,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.57,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "d4_host_end": {
+        "utc": "2026-12-15T04:00:14Z",
+        "loadavg_1_5_15": [
+          88.267,
+          88.349,
+          81.006
+        ],
+        "host_cpu_util_pct": 13.11,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 74.2,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 72.45,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 463.61,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 100.94,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135303.0,
+            "power_draw_w": 96.79,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 98.62,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 421.3,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 72.44,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "cocoon": {
+        "engine_kind": "cocoon",
+        "cold_first_request_s": 0.179,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 89,
+        "accuracy_pct": 92.708,
+        "cap_hits": 0,
+        "wall_s": 1026.477,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 666101,
+        "tokens_per_answer": 6938.55,
+        "correct_answers_per_gpu_hour": 312.136,
+        "decomposition": {
+          "correct_per_answer": 0.927083,
+          "answers_per_token": 0.00014412,
+          "generated_tokens_per_gpu_second": 648.92,
+          "product_times_3600": 312.136
+        },
+        "server_view": {
+          "server_mean_batch_size": 9.997,
+          "server_mean_queue_time_s": 0.0266,
+          "server_prefill_time_share": 0.0028,
+          "server_decode_time_share": 0.9972,
+          "running_samples_n": 513
+        },
+        "launch_cmd": [
+          "/tmp/cocoon_r49/cocoon-serve-ent-r49",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--port",
+          "18991",
+          "--host",
+          "127.0.0.1",
+          "--max-batch",
+          "24",
+          "--max-seq",
+          "73728"
+        ]
+      },
+      "vllm": {
+        "engine_kind": "vllm",
+        "cold_first_request_s": 0.3823,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 87,
+        "accuracy_pct": 90.625,
+        "cap_hits": 0,
+        "wall_s": 978.633,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 629948,
+        "tokens_per_answer": 6561.96,
+        "correct_answers_per_gpu_hour": 320.038,
+        "decomposition": {
+          "correct_per_answer": 0.90625,
+          "answers_per_token": 0.00015239,
+          "generated_tokens_per_gpu_second": 643.702,
+          "product_times_3600": 320.038
+        },
+        "server_view": {
+          "server_mean_batch_size": 10.115,
+          "server_mean_queue_time_s": 0.0,
+          "server_prefill_time_share": 0.0012,
+          "server_decode_time_share": 0.9988,
+          "running_samples_n": 488
+        },
+        "launch_cmd": [
+          "docker",
+          "run",
+          "--rm",
+          "--name",
+          "cocoon_capv2_vllm_gpu0",
+          "--gpus",
+          "device=0",
+          "--ipc=host",
+          "-p",
+          "127.0.0.1:18992:18992",
+          "-v",
+          "/models/kvark-sparkle-1.0-27b-fp8:/models/kvark-sparkle-1.0-27b-fp8:ro",
+          "vllm/vllm-openai:nightly",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--served-model-name",
+          "kvark-sparkle-1.0-27b-fp8",
+          "--host",
+          "0.0.0.0",
+          "--port",
+          "18992",
+          "--max-model-len",
+          "73728",
+          "--gpu-memory-utilization",
+          "0.92",
+          "--language-model-only",
+          "--trust-remote-code",
+          "--max-num-seqs",
+          "24"
+        ]
+      },
+      "ratio_ours_over_theirs": 0.9753
+    }
+  ],
+  "per_item": [
+    {
+      "round": 0,
+      "order": [
+        "cocoon",
+        "vllm"
+      ],
+      "d4_host_start": {
+        "utc": "2026-12-14T22:17:43Z",
+        "loadavg_1_5_15": [
+          56.274,
+          54.271,
+          59.162
+        ],
+        "host_cpu_util_pct": 14.49,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.05,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 71.63,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135731.0,
+            "power_draw_w": 96.96,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135327.0,
+            "power_draw_w": 97.02,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135299.0,
+            "power_draw_w": 389.66,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 98.12,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 462.59,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135429.0,
+            "power_draw_w": 96.64,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "d4_host_end": {
+        "utc": "2026-12-14T22:54:57Z",
+        "loadavg_1_5_15": [
+          152.871,
+          190.378,
+          120.472
+        ],
+        "host_cpu_util_pct": 10.34,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 75.41,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.47,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 443.92,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 409.72,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135299.0,
+            "power_draw_w": 98.13,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 100.86,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 463.07,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135429.0,
+            "power_draw_w": 279.12,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "cocoon": {
+        "engine_kind": "cocoon",
+        "cold_first_request_s": 0.1786,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 89,
+        "accuracy_pct": 92.708,
+        "cap_hits": 0,
+        "wall_s": 1024.903,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 666101,
+        "tokens_per_answer": 6938.55,
+        "correct_answers_per_gpu_hour": 312.615,
+        "decomposition": {
+          "correct_per_answer": 0.927083,
+          "answers_per_token": 0.00014412,
+          "generated_tokens_per_gpu_second": 649.916,
+          "product_times_3600": 312.615
+        },
+        "server_view": {
+          "server_mean_batch_size": 9.997,
+          "server_mean_queue_time_s": 0.0267,
+          "server_prefill_time_share": 0.0028,
+          "server_decode_time_share": 0.9972,
+          "running_samples_n": 513
+        },
+        "launch_cmd": [
+          "/tmp/cocoon_r49/cocoon-serve-ent-r49",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--port",
+          "18991",
+          "--host",
+          "127.0.0.1",
+          "--max-batch",
+          "24",
+          "--max-seq",
+          "73728"
+        ]
+      },
+      "vllm": {
+        "engine_kind": "vllm",
+        "cold_first_request_s": 0.3968,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 87,
+        "accuracy_pct": 90.625,
+        "cap_hits": 0,
+        "wall_s": 908.68,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 633693,
+        "tokens_per_answer": 6600.97,
+        "correct_answers_per_gpu_hour": 344.676,
+        "decomposition": {
+          "correct_per_answer": 0.90625,
+          "answers_per_token": 0.00015149,
+          "generated_tokens_per_gpu_second": 697.378,
+          "product_times_3600": 344.676
+        },
+        "server_view": {
+          "server_mean_batch_size": 11.146,
+          "server_mean_queue_time_s": 0.0,
+          "server_prefill_time_share": 0.0012,
+          "server_decode_time_share": 0.9988,
+          "running_samples_n": 453
+        },
+        "launch_cmd": [
+          "docker",
+          "run",
+          "--rm",
+          "--name",
+          "cocoon_capv2_vllm_gpu0",
+          "--gpus",
+          "device=0",
+          "--ipc=host",
+          "-p",
+          "127.0.0.1:18992:18992",
+          "-v",
+          "/models/kvark-sparkle-1.0-27b-fp8:/models/kvark-sparkle-1.0-27b-fp8:ro",
+          "vllm/vllm-openai:nightly",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--served-model-name",
+          "kvark-sparkle-1.0-27b-fp8",
+          "--host",
+          "0.0.0.0",
+          "--port",
+          "18992",
+          "--max-model-len",
+          "73728",
+          "--gpu-memory-utilization",
+          "0.92",
+          "--language-model-only",
+          "--trust-remote-code",
+          "--max-num-seqs",
+          "24"
+        ]
+      },
+      "ratio_ours_over_theirs": 0.907
+    },
+    {
+      "round": 1,
+      "order": [
+        "vllm",
+        "cocoon"
+      ],
+      "d4_host_start": {
+        "utc": "2026-12-14T22:54:57Z",
+        "loadavg_1_5_15": [
+          152.871,
+          190.378,
+          120.472
+        ],
+        "host_cpu_util_pct": 9.75,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 75.26,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.54,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 92.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 461.62,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 409.57,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135299.0,
+            "power_draw_w": 98.16,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 100.87,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 460.84,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 96.0,
+            "mem_used_mib": 135429.0,
+            "power_draw_w": 269.15,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "d4_host_end": {
+        "utc": "2026-12-14T23:29:53Z",
+        "loadavg_1_5_15": [
+          38.656,
+          47.746,
+          64.104
+        ],
+        "host_cpu_util_pct": 13.04,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 76.43,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.36,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 484.55,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 464.32,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135299.0,
+            "power_draw_w": 427.71,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 100.63,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 487.76,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.33,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "cocoon": {
+        "engine_kind": "cocoon",
+        "cold_first_request_s": 0.1781,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 89,
+        "accuracy_pct": 92.708,
+        "cap_hits": 0,
+        "wall_s": 1023.91,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 666101,
+        "tokens_per_answer": 6938.55,
+        "correct_answers_per_gpu_hour": 312.918,
+        "decomposition": {
+          "correct_per_answer": 0.927083,
+          "answers_per_token": 0.00014412,
+          "generated_tokens_per_gpu_second": 650.546,
+          "product_times_3600": 312.918
+        },
+        "server_view": {
+          "server_mean_batch_size": 9.997,
+          "server_mean_queue_time_s": 0.0262,
+          "server_prefill_time_share": 0.0028,
+          "server_decode_time_share": 0.9972,
+          "running_samples_n": 512
+        },
+        "launch_cmd": [
+          "/tmp/cocoon_r49/cocoon-serve-ent-r49",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--port",
+          "18991",
+          "--host",
+          "127.0.0.1",
+          "--max-batch",
+          "24",
+          "--max-seq",
+          "73728"
+        ]
+      },
+      "vllm": {
+        "engine_kind": "vllm",
+        "cold_first_request_s": 0.3805,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 87,
+        "accuracy_pct": 90.625,
+        "cap_hits": 0,
+        "wall_s": 745.682,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 563402,
+        "tokens_per_answer": 5868.77,
+        "correct_answers_per_gpu_hour": 420.018,
+        "decomposition": {
+          "correct_per_answer": 0.90625,
+          "answers_per_token": 0.00017039,
+          "generated_tokens_per_gpu_second": 755.553,
+          "product_times_3600": 420.018
+        },
+        "server_view": {
+          "server_mean_batch_size": 11.906,
+          "server_mean_queue_time_s": 0.0,
+          "server_prefill_time_share": 0.0014,
+          "server_decode_time_share": 0.9986,
+          "running_samples_n": 372
+        },
+        "launch_cmd": [
+          "docker",
+          "run",
+          "--rm",
+          "--name",
+          "cocoon_capv2_vllm_gpu0",
+          "--gpus",
+          "device=0",
+          "--ipc=host",
+          "-p",
+          "127.0.0.1:18992:18992",
+          "-v",
+          "/models/kvark-sparkle-1.0-27b-fp8:/models/kvark-sparkle-1.0-27b-fp8:ro",
+          "vllm/vllm-openai:nightly",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--served-model-name",
+          "kvark-sparkle-1.0-27b-fp8",
+          "--host",
+          "0.0.0.0",
+          "--port",
+          "18992",
+          "--max-model-len",
+          "73728",
+          "--gpu-memory-utilization",
+          "0.92",
+          "--language-model-only",
+          "--trust-remote-code",
+          "--max-num-seqs",
+          "24"
+        ]
+      },
+      "ratio_ours_over_theirs": 0.745
+    },
+    {
+      "round": 2,
+      "order": [
+        "cocoon",
+        "vllm"
+      ],
+      "d4_host_start": {
+        "utc": "2026-12-14T23:29:54Z",
+        "loadavg_1_5_15": [
+          38.656,
+          47.746,
+          64.104
+        ],
+        "host_cpu_util_pct": 10.25,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 75.99,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.29,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 490.5,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 92.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 456.55,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135299.0,
+            "power_draw_w": 420.26,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 100.6,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 485.57,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.31,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "d4_host_end": {
+        "utc": "2026-12-15T00:08:17Z",
+        "loadavg_1_5_15": [
+          54.566,
+          55.597,
+          66.656
+        ],
+        "host_cpu_util_pct": 8.25,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 75.73,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.49,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 483.64,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 456.11,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135299.0,
+            "power_draw_w": 309.15,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 100.85,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 96.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 442.67,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.5,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "cocoon": {
+        "engine_kind": "cocoon",
+        "cold_first_request_s": 0.1783,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 89,
+        "accuracy_pct": 92.708,
+        "cap_hits": 0,
+        "wall_s": 1026.71,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 666101,
+        "tokens_per_answer": 6938.55,
+        "correct_answers_per_gpu_hour": 312.065,
+        "decomposition": {
+          "correct_per_answer": 0.927083,
+          "answers_per_token": 0.00014412,
+          "generated_tokens_per_gpu_second": 648.773,
+          "product_times_3600": 312.065
+        },
+        "server_view": {
+          "server_mean_batch_size": 9.997,
+          "server_mean_queue_time_s": 0.0274,
+          "server_prefill_time_share": 0.0028,
+          "server_decode_time_share": 0.9972,
+          "running_samples_n": 513
+        },
+        "launch_cmd": [
+          "/tmp/cocoon_r49/cocoon-serve-ent-r49",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--port",
+          "18991",
+          "--host",
+          "127.0.0.1",
+          "--max-batch",
+          "24",
+          "--max-seq",
+          "73728"
+        ]
+      },
+      "vllm": {
+        "engine_kind": "vllm",
+        "cold_first_request_s": 0.3833,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 91,
+        "accuracy_pct": 94.792,
+        "cap_hits": 0,
+        "wall_s": 982.096,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 646369,
+        "tokens_per_answer": 6733.01,
+        "correct_answers_per_gpu_hour": 333.572,
+        "decomposition": {
+          "correct_per_answer": 0.947917,
+          "answers_per_token": 0.00014852,
+          "generated_tokens_per_gpu_second": 658.152,
+          "product_times_3600": 333.572
+        },
+        "server_view": {
+          "server_mean_batch_size": 11.356,
+          "server_mean_queue_time_s": 0.0,
+          "server_prefill_time_share": 0.004,
+          "server_decode_time_share": 0.996,
+          "running_samples_n": 490
+        },
+        "launch_cmd": [
+          "docker",
+          "run",
+          "--rm",
+          "--name",
+          "cocoon_capv2_vllm_gpu0",
+          "--gpus",
+          "device=0",
+          "--ipc=host",
+          "-p",
+          "127.0.0.1:18992:18992",
+          "-v",
+          "/models/kvark-sparkle-1.0-27b-fp8:/models/kvark-sparkle-1.0-27b-fp8:ro",
+          "vllm/vllm-openai:nightly",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--served-model-name",
+          "kvark-sparkle-1.0-27b-fp8",
+          "--host",
+          "0.0.0.0",
+          "--port",
+          "18992",
+          "--max-model-len",
+          "73728",
+          "--gpu-memory-utilization",
+          "0.92",
+          "--language-model-only",
+          "--trust-remote-code",
+          "--max-num-seqs",
+          "24"
+        ]
+      },
+      "ratio_ours_over_theirs": 0.9355
+    },
+    {
+      "round": 3,
+      "order": [
+        "vllm",
+        "cocoon"
+      ],
+      "d4_host_start": {
+        "utc": "2026-12-15T00:08:18Z",
+        "loadavg_1_5_15": [
+          54.566,
+          55.597,
+          66.656
+        ],
+        "host_cpu_util_pct": 8.46,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 75.57,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.54,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 476.67,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 445.73,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135299.0,
+            "power_draw_w": 166.17,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 100.91,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 439.78,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.6,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "d4_host_end": {
+        "utc": "2026-12-15T00:46:40Z",
+        "loadavg_1_5_15": [
+          78.613,
+          69.606,
+          62.659
+        ],
+        "host_cpu_util_pct": 10.77,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 75.9,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.19,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 447.67,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 450.65,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135299.0,
+            "power_draw_w": 97.68,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 100.41,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 474.46,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 73041.0,
+            "power_draw_w": 105.64,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "cocoon": {
+        "engine_kind": "cocoon",
+        "cold_first_request_s": 0.1789,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 89,
+        "accuracy_pct": 92.708,
+        "cap_hits": 0,
+        "wall_s": 1025.937,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 666101,
+        "tokens_per_answer": 6938.55,
+        "correct_answers_per_gpu_hour": 312.3,
+        "decomposition": {
+          "correct_per_answer": 0.927083,
+          "answers_per_token": 0.00014412,
+          "generated_tokens_per_gpu_second": 649.261,
+          "product_times_3600": 312.3
+        },
+        "server_view": {
+          "server_mean_batch_size": 9.997,
+          "server_mean_queue_time_s": 0.0276,
+          "server_prefill_time_share": 0.0028,
+          "server_decode_time_share": 0.9972,
+          "running_samples_n": 513
+        },
+        "launch_cmd": [
+          "/tmp/cocoon_r49/cocoon-serve-ent-r49",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--port",
+          "18991",
+          "--host",
+          "127.0.0.1",
+          "--max-batch",
+          "24",
+          "--max-seq",
+          "73728"
+        ]
+      },
+      "vllm": {
+        "engine_kind": "vllm",
+        "cold_first_request_s": 0.3928,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 87,
+        "accuracy_pct": 90.625,
+        "cap_hits": 0,
+        "wall_s": 978.789,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 629948,
+        "tokens_per_answer": 6561.96,
+        "correct_answers_per_gpu_hour": 319.987,
+        "decomposition": {
+          "correct_per_answer": 0.90625,
+          "answers_per_token": 0.00015239,
+          "generated_tokens_per_gpu_second": 643.599,
+          "product_times_3600": 319.987
+        },
+        "server_view": {
+          "server_mean_batch_size": 10.115,
+          "server_mean_queue_time_s": 0.0,
+          "server_prefill_time_share": 0.0012,
+          "server_decode_time_share": 0.9988,
+          "running_samples_n": 488
+        },
+        "launch_cmd": [
+          "docker",
+          "run",
+          "--rm",
+          "--name",
+          "cocoon_capv2_vllm_gpu0",
+          "--gpus",
+          "device=0",
+          "--ipc=host",
+          "-p",
+          "127.0.0.1:18992:18992",
+          "-v",
+          "/models/kvark-sparkle-1.0-27b-fp8:/models/kvark-sparkle-1.0-27b-fp8:ro",
+          "vllm/vllm-openai:nightly",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--served-model-name",
+          "kvark-sparkle-1.0-27b-fp8",
+          "--host",
+          "0.0.0.0",
+          "--port",
+          "18992",
+          "--max-model-len",
+          "73728",
+          "--gpu-memory-utilization",
+          "0.92",
+          "--language-model-only",
+          "--trust-remote-code",
+          "--max-num-seqs",
+          "24"
+        ]
+      },
+      "ratio_ours_over_theirs": 0.976
+    },
+    {
+      "round": 4,
+      "order": [
+        "cocoon",
+        "vllm"
+      ],
+      "d4_host_start": {
+        "utc": "2026-12-15T00:46:40Z",
+        "loadavg_1_5_15": [
+          78.613,
+          69.606,
+          62.659
+        ],
+        "host_cpu_util_pct": 10.39,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 75.7,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.18,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 449.76,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 454.31,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135299.0,
+            "power_draw_w": 97.66,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 100.51,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 478.12,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 86907.0,
+            "power_draw_w": 103.88,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "d4_host_end": {
+        "utc": "2026-12-15T01:25:05Z",
+        "loadavg_1_5_15": [
+          48.079,
+          55.229,
+          55.59
+        ],
+        "host_cpu_util_pct": 8.31,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 74.92,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 72.97,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 449.53,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 432.63,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135299.0,
+            "power_draw_w": 97.67,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 100.35,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 464.22,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.07,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "cocoon": {
+        "engine_kind": "cocoon",
+        "cold_first_request_s": 0.1791,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 89,
+        "accuracy_pct": 92.708,
+        "cap_hits": 0,
+        "wall_s": 1025.981,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 666101,
+        "tokens_per_answer": 6938.55,
+        "correct_answers_per_gpu_hour": 312.287,
+        "decomposition": {
+          "correct_per_answer": 0.927083,
+          "answers_per_token": 0.00014412,
+          "generated_tokens_per_gpu_second": 649.234,
+          "product_times_3600": 312.287
+        },
+        "server_view": {
+          "server_mean_batch_size": 9.997,
+          "server_mean_queue_time_s": 0.0309,
+          "server_prefill_time_share": 0.0028,
+          "server_decode_time_share": 0.9972,
+          "running_samples_n": 513
+        },
+        "launch_cmd": [
+          "/tmp/cocoon_r49/cocoon-serve-ent-r49",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--port",
+          "18991",
+          "--host",
+          "127.0.0.1",
+          "--max-batch",
+          "24",
+          "--max-seq",
+          "73728"
+        ]
+      },
+      "vllm": {
+        "engine_kind": "vllm",
+        "cold_first_request_s": 0.5186,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 87,
+        "accuracy_pct": 90.625,
+        "cap_hits": 0,
+        "wall_s": 979.96,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 629948,
+        "tokens_per_answer": 6561.96,
+        "correct_answers_per_gpu_hour": 319.605,
+        "decomposition": {
+          "correct_per_answer": 0.90625,
+          "answers_per_token": 0.00015239,
+          "generated_tokens_per_gpu_second": 642.83,
+          "product_times_3600": 319.605
+        },
+        "server_view": {
+          "server_mean_batch_size": 10.137,
+          "server_mean_queue_time_s": 0.0,
+          "server_prefill_time_share": 0.0017,
+          "server_decode_time_share": 0.9983,
+          "running_samples_n": 489
+        },
+        "launch_cmd": [
+          "docker",
+          "run",
+          "--rm",
+          "--name",
+          "cocoon_capv2_vllm_gpu0",
+          "--gpus",
+          "device=0",
+          "--ipc=host",
+          "-p",
+          "127.0.0.1:18992:18992",
+          "-v",
+          "/models/kvark-sparkle-1.0-27b-fp8:/models/kvark-sparkle-1.0-27b-fp8:ro",
+          "vllm/vllm-openai:nightly",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--served-model-name",
+          "kvark-sparkle-1.0-27b-fp8",
+          "--host",
+          "0.0.0.0",
+          "--port",
+          "18992",
+          "--max-model-len",
+          "73728",
+          "--gpu-memory-utilization",
+          "0.92",
+          "--language-model-only",
+          "--trust-remote-code",
+          "--max-num-seqs",
+          "24"
+        ]
+      },
+      "ratio_ours_over_theirs": 0.9771
+    },
+    {
+      "round": 5,
+      "order": [
+        "vllm",
+        "cocoon"
+      ],
+      "d4_host_start": {
+        "utc": "2026-12-15T01:25:05Z",
+        "loadavg_1_5_15": [
+          48.079,
+          55.229,
+          55.59
+        ],
+        "host_cpu_util_pct": 15.45,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 74.79,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.08,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 447.04,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 432.92,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135299.0,
+            "power_draw_w": 97.71,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 100.39,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 469.22,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.04,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "d4_host_end": {
+        "utc": "2026-12-15T02:03:53Z",
+        "loadavg_1_5_15": [
+          390.117,
+          163.633,
+          95.273
+        ],
+        "host_cpu_util_pct": 21.55,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 75.47,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 72.26,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 465.45,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 438.89,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135299.0,
+            "power_draw_w": 96.59,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 99.21,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 450.21,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 72.32,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "cocoon": {
+        "engine_kind": "cocoon",
+        "cold_first_request_s": 0.1796,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 89,
+        "accuracy_pct": 92.708,
+        "cap_hits": 0,
+        "wall_s": 1024.644,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 666101,
+        "tokens_per_answer": 6938.55,
+        "correct_answers_per_gpu_hour": 312.694,
+        "decomposition": {
+          "correct_per_answer": 0.927083,
+          "answers_per_token": 0.00014412,
+          "generated_tokens_per_gpu_second": 650.08,
+          "product_times_3600": 312.694
+        },
+        "server_view": {
+          "server_mean_batch_size": 9.997,
+          "server_mean_queue_time_s": 0.0267,
+          "server_prefill_time_share": 0.0028,
+          "server_decode_time_share": 0.9972,
+          "running_samples_n": 494
+        },
+        "launch_cmd": [
+          "/tmp/cocoon_r49/cocoon-serve-ent-r49",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--port",
+          "18991",
+          "--host",
+          "127.0.0.1",
+          "--max-batch",
+          "24",
+          "--max-seq",
+          "73728"
+        ]
+      },
+      "vllm": {
+        "engine_kind": "vllm",
+        "cold_first_request_s": 0.3921,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 87,
+        "accuracy_pct": 90.625,
+        "cap_hits": 0,
+        "wall_s": 978.83,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 629948,
+        "tokens_per_answer": 6561.96,
+        "correct_answers_per_gpu_hour": 319.974,
+        "decomposition": {
+          "correct_per_answer": 0.90625,
+          "answers_per_token": 0.00015239,
+          "generated_tokens_per_gpu_second": 643.572,
+          "product_times_3600": 319.974
+        },
+        "server_view": {
+          "server_mean_batch_size": 10.119,
+          "server_mean_queue_time_s": 0.0,
+          "server_prefill_time_share": 0.0012,
+          "server_decode_time_share": 0.9988,
+          "running_samples_n": 488
+        },
+        "launch_cmd": [
+          "docker",
+          "run",
+          "--rm",
+          "--name",
+          "cocoon_capv2_vllm_gpu0",
+          "--gpus",
+          "device=0",
+          "--ipc=host",
+          "-p",
+          "127.0.0.1:18992:18992",
+          "-v",
+          "/models/kvark-sparkle-1.0-27b-fp8:/models/kvark-sparkle-1.0-27b-fp8:ro",
+          "vllm/vllm-openai:nightly",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--served-model-name",
+          "kvark-sparkle-1.0-27b-fp8",
+          "--host",
+          "0.0.0.0",
+          "--port",
+          "18992",
+          "--max-model-len",
+          "73728",
+          "--gpu-memory-utilization",
+          "0.92",
+          "--language-model-only",
+          "--trust-remote-code",
+          "--max-num-seqs",
+          "24"
+        ]
+      },
+      "ratio_ours_over_theirs": 0.9772
+    },
+    {
+      "round": 6,
+      "order": [
+        "cocoon",
+        "vllm"
+      ],
+      "d4_host_start": {
+        "utc": "2026-12-15T02:03:54Z",
+        "loadavg_1_5_15": [
+          390.117,
+          163.633,
+          95.273
+        ],
+        "host_cpu_util_pct": 19.55,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 74.61,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 72.3,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 462.37,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 443.67,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135299.0,
+            "power_draw_w": 96.53,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 99.19,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 409.93,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 72.31,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "d4_host_end": {
+        "utc": "2026-12-15T02:42:07Z",
+        "loadavg_1_5_15": [
+          61.97,
+          59.234,
+          65.621
+        ],
+        "host_cpu_util_pct": 9.62,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 74.07,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 72.25,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 453.76,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 439.3,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135299.0,
+            "power_draw_w": 96.57,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 98.97,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 448.05,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 72.71,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "cocoon": {
+        "engine_kind": "cocoon",
+        "cold_first_request_s": 0.1782,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 89,
+        "accuracy_pct": 92.708,
+        "cap_hits": 0,
+        "wall_s": 1024.599,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 666101,
+        "tokens_per_answer": 6938.55,
+        "correct_answers_per_gpu_hour": 312.708,
+        "decomposition": {
+          "correct_per_answer": 0.927083,
+          "answers_per_token": 0.00014412,
+          "generated_tokens_per_gpu_second": 650.109,
+          "product_times_3600": 312.708
+        },
+        "server_view": {
+          "server_mean_batch_size": 9.997,
+          "server_mean_queue_time_s": 0.0304,
+          "server_prefill_time_share": 0.0028,
+          "server_decode_time_share": 0.9972,
+          "running_samples_n": 495
+        },
+        "launch_cmd": [
+          "/tmp/cocoon_r49/cocoon-serve-ent-r49",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--port",
+          "18991",
+          "--host",
+          "127.0.0.1",
+          "--max-batch",
+          "24",
+          "--max-seq",
+          "73728"
+        ]
+      },
+      "vllm": {
+        "engine_kind": "vllm",
+        "cold_first_request_s": 0.4005,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 87,
+        "accuracy_pct": 90.625,
+        "cap_hits": 0,
+        "wall_s": 978.471,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 629948,
+        "tokens_per_answer": 6561.96,
+        "correct_answers_per_gpu_hour": 320.091,
+        "decomposition": {
+          "correct_per_answer": 0.90625,
+          "answers_per_token": 0.00015239,
+          "generated_tokens_per_gpu_second": 643.809,
+          "product_times_3600": 320.091
+        },
+        "server_view": {
+          "server_mean_batch_size": 10.113,
+          "server_mean_queue_time_s": 0.0,
+          "server_prefill_time_share": 0.0012,
+          "server_decode_time_share": 0.9988,
+          "running_samples_n": 488
+        },
+        "launch_cmd": [
+          "docker",
+          "run",
+          "--rm",
+          "--name",
+          "cocoon_capv2_vllm_gpu0",
+          "--gpus",
+          "device=0",
+          "--ipc=host",
+          "-p",
+          "127.0.0.1:18992:18992",
+          "-v",
+          "/models/kvark-sparkle-1.0-27b-fp8:/models/kvark-sparkle-1.0-27b-fp8:ro",
+          "vllm/vllm-openai:nightly",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--served-model-name",
+          "kvark-sparkle-1.0-27b-fp8",
+          "--host",
+          "0.0.0.0",
+          "--port",
+          "18992",
+          "--max-model-len",
+          "73728",
+          "--gpu-memory-utilization",
+          "0.92",
+          "--language-model-only",
+          "--trust-remote-code",
+          "--max-num-seqs",
+          "24"
+        ]
+      },
+      "ratio_ours_over_theirs": 0.9769
+    },
+    {
+      "round": 7,
+      "order": [
+        "vllm",
+        "cocoon"
+      ],
+      "d4_host_start": {
+        "utc": "2026-12-15T02:42:07Z",
+        "loadavg_1_5_15": [
+          61.97,
+          59.234,
+          65.621
+        ],
+        "host_cpu_util_pct": 12.76,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 74.01,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 72.26,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 452.92,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 446.67,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135299.0,
+            "power_draw_w": 96.64,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 98.97,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 435.34,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 72.66,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "d4_host_end": {
+        "utc": "2026-12-15T03:21:59Z",
+        "loadavg_1_5_15": [
+          84.463,
+          60.916,
+          59.273
+        ],
+        "host_cpu_util_pct": 8.63,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 76.66,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.54,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 455.09,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 432.81,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135303.0,
+            "power_draw_w": 432.47,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 101.29,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 461.2,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.76,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "cocoon": {
+        "engine_kind": "cocoon",
+        "cold_first_request_s": 0.1781,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 89,
+        "accuracy_pct": 92.708,
+        "cap_hits": 0,
+        "wall_s": 1027.429,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 666101,
+        "tokens_per_answer": 6938.55,
+        "correct_answers_per_gpu_hour": 311.846,
+        "decomposition": {
+          "correct_per_answer": 0.927083,
+          "answers_per_token": 0.00014412,
+          "generated_tokens_per_gpu_second": 648.318,
+          "product_times_3600": 311.846
+        },
+        "server_view": {
+          "server_mean_batch_size": 9.997,
+          "server_mean_queue_time_s": 0.0209,
+          "server_prefill_time_share": 0.0028,
+          "server_decode_time_share": 0.9972,
+          "running_samples_n": 514
+        },
+        "launch_cmd": [
+          "/tmp/cocoon_r49/cocoon-serve-ent-r49",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--port",
+          "18991",
+          "--host",
+          "127.0.0.1",
+          "--max-batch",
+          "24",
+          "--max-seq",
+          "73728"
+        ]
+      },
+      "vllm": {
+        "engine_kind": "vllm",
+        "cold_first_request_s": 0.3891,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 88,
+        "accuracy_pct": 91.667,
+        "cap_hits": 1,
+        "wall_s": 1063.539,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 693277,
+        "tokens_per_answer": 7221.64,
+        "correct_answers_per_gpu_hour": 297.873,
+        "decomposition": {
+          "correct_per_answer": 0.916667,
+          "answers_per_token": 0.00013847,
+          "generated_tokens_per_gpu_second": 651.859,
+          "product_times_3600": 297.873
+        },
+        "server_view": {
+          "server_mean_batch_size": 10.843,
+          "server_mean_queue_time_s": 0.0,
+          "server_prefill_time_share": 0.0012,
+          "server_decode_time_share": 0.9988,
+          "running_samples_n": 531
+        },
+        "launch_cmd": [
+          "docker",
+          "run",
+          "--rm",
+          "--name",
+          "cocoon_capv2_vllm_gpu0",
+          "--gpus",
+          "device=0",
+          "--ipc=host",
+          "-p",
+          "127.0.0.1:18992:18992",
+          "-v",
+          "/models/kvark-sparkle-1.0-27b-fp8:/models/kvark-sparkle-1.0-27b-fp8:ro",
+          "vllm/vllm-openai:nightly",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--served-model-name",
+          "kvark-sparkle-1.0-27b-fp8",
+          "--host",
+          "0.0.0.0",
+          "--port",
+          "18992",
+          "--max-model-len",
+          "73728",
+          "--gpu-memory-utilization",
+          "0.92",
+          "--language-model-only",
+          "--trust-remote-code",
+          "--max-num-seqs",
+          "24"
+        ]
+      },
+      "ratio_ours_over_theirs": 1.0469
+    },
+    {
+      "round": 8,
+      "order": [
+        "cocoon",
+        "vllm"
+      ],
+      "d4_host_start": {
+        "utc": "2026-12-15T03:21:59Z",
+        "loadavg_1_5_15": [
+          84.463,
+          60.916,
+          59.273
+        ],
+        "host_cpu_util_pct": 8.67,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 76.32,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.53,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 458.31,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 429.24,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135303.0,
+            "power_draw_w": 433.37,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 101.39,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 457.82,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 73.57,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "d4_host_end": {
+        "utc": "2026-12-15T04:00:14Z",
+        "loadavg_1_5_15": [
+          88.267,
+          88.349,
+          81.006
+        ],
+        "host_cpu_util_pct": 13.11,
+        "all_gpus": [
+          {
+            "index": 0,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 74.2,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 1,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 72.45,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 2,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135733.0,
+            "power_draw_w": 463.61,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 3,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135329.0,
+            "power_draw_w": 100.94,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 4,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 135303.0,
+            "power_draw_w": 96.79,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 5,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 82575.0,
+            "power_draw_w": 98.62,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 6,
+            "util_gpu_pct": 100.0,
+            "mem_used_mib": 135397.0,
+            "power_draw_w": 421.3,
+            "power_limit_w": 600.0
+          },
+          {
+            "index": 7,
+            "util_gpu_pct": 0.0,
+            "mem_used_mib": 0.0,
+            "power_draw_w": 72.44,
+            "power_limit_w": 600.0
+          }
+        ]
+      },
+      "cocoon": {
+        "engine_kind": "cocoon",
+        "cold_first_request_s": 0.179,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 89,
+        "accuracy_pct": 92.708,
+        "cap_hits": 0,
+        "wall_s": 1026.477,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 666101,
+        "tokens_per_answer": 6938.55,
+        "correct_answers_per_gpu_hour": 312.136,
+        "decomposition": {
+          "correct_per_answer": 0.927083,
+          "answers_per_token": 0.00014412,
+          "generated_tokens_per_gpu_second": 648.92,
+          "product_times_3600": 312.136
+        },
+        "server_view": {
+          "server_mean_batch_size": 9.997,
+          "server_mean_queue_time_s": 0.0266,
+          "server_prefill_time_share": 0.0028,
+          "server_decode_time_share": 0.9972,
+          "running_samples_n": 513
+        },
+        "launch_cmd": [
+          "/tmp/cocoon_r49/cocoon-serve-ent-r49",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--port",
+          "18991",
+          "--host",
+          "127.0.0.1",
+          "--max-batch",
+          "24",
+          "--max-seq",
+          "73728"
+        ]
+      },
+      "vllm": {
+        "engine_kind": "vllm",
+        "cold_first_request_s": 0.3823,
+        "cold_first_request_toks": 16,
+        "n_requests": 96,
+        "n_correct": 87,
+        "accuracy_pct": 90.625,
+        "cap_hits": 0,
+        "wall_s": 978.633,
+        "total_prompt_tokens": 27060,
+        "total_generated_tokens": 629948,
+        "tokens_per_answer": 6561.96,
+        "correct_answers_per_gpu_hour": 320.038,
+        "decomposition": {
+          "correct_per_answer": 0.90625,
+          "answers_per_token": 0.00015239,
+          "generated_tokens_per_gpu_second": 643.702,
+          "product_times_3600": 320.038
+        },
+        "server_view": {
+          "server_mean_batch_size": 10.115,
+          "server_mean_queue_time_s": 0.0,
+          "server_prefill_time_share": 0.0012,
+          "server_decode_time_share": 0.9988,
+          "running_samples_n": 488
+        },
+        "launch_cmd": [
+          "docker",
+          "run",
+          "--rm",
+          "--name",
+          "cocoon_capv2_vllm_gpu0",
+          "--gpus",
+          "device=0",
+          "--ipc=host",
+          "-p",
+          "127.0.0.1:18992:18992",
+          "-v",
+          "/models/kvark-sparkle-1.0-27b-fp8:/models/kvark-sparkle-1.0-27b-fp8:ro",
+          "vllm/vllm-openai:nightly",
+          "--model",
+          "/models/kvark-sparkle-1.0-27b-fp8",
+          "--served-model-name",
+          "kvark-sparkle-1.0-27b-fp8",
+          "--host",
+          "0.0.0.0",
+          "--port",
+          "18992",
+          "--max-model-len",
+          "73728",
+          "--gpu-memory-utilization",
+          "0.92",
+          "--language-model-only",
+          "--trust-remote-code",
+          "--max-num-seqs",
+          "24"
+        ]
+      },
+      "ratio_ours_over_theirs": 0.9753
+    }
+  ],
+  "status": "provisional",
+  "evidence_signature": null
+}

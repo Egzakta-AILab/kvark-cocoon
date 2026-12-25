@@ -1,0 +1,9 @@
+[package]
+name = "cocoon-verify"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Apache-2.0 zero-dependency offline verifier & GDPR Art. 17 crypto-shredding CLI for Kvark Cocoon Decision Records"
+
+[dependencies]
+cocoon-format = { workspace = true }

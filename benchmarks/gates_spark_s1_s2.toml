@@ -1,0 +1,58 @@
+# Kvark Cocoon — Registered Gates for DGX Spark Bench S1 (1 Node) & Bench S2 (2 Nodes)
+# Work Order #3 Amendment 1 (Bench S1 & S2), Amendment 5 (Section D Spark opponents),
+# Amendment 7 (bands-2), and Amendment 9 (Section C4: diagnostic unless promoted by owner).
+# Committed BEFORE the first Bench S1 or Bench S2 run (Standing Rule R1).
+# Existing gate files (gates.toml, gates_v3.toml, gates_v4.toml, gates_bands.toml,
+# gates_bands_v2.toml, gates_rented_a4_a5_a6.toml) remain byte-identical.
+
+schema = "cocoon-gates/spark-s1-s2-v1"
+registered_utc = "2026-12-14T11:50:00Z"
+bands_gate_file = "benchmarks/gates_bands_v2.toml"
+tier_scope = "diagnostic_measurement_bench (Amendment 1 A4/S1-S2 & Amendment 9 C4; never carried to RTX 50 or RTX PRO 6000)"
+
+[determinism.dgx_spark_sm121.qwen4_35b_a3b_nvfp4]
+prompt_sets = [
+    "benchmarks/inputs/frozen/invariance_logits_100_t0_c3.jsonl",
+    "benchmarks/inputs/frozen/invariance_logits_100_t08_c3.jsonl",
+]
+hash_scope = "f32_logits_every_position"
+reference_devices = ["rtx5090_linux_x86_64_sm120", "rtx5070_laptop_win11_x86_64_sm120"]
+max_text_mismatches = 0
+max_token_mismatches = 0
+max_logits_sha_mismatches_same_profile = 0
+
+[bench_s1.dgx_spark_single.qwen4_35b_a3b_nvfp4]
+hardware = "NVIDIA GB10 (sm_121, Arm64, 128 GB unified memory)"
+model = "Qwen4-35B-A3B-NVFP4"
+quant_class = "4-bit"
+opponents = ["vllm_prod_config", "sglang", "llama.cpp", "basalt", "dgpp", "ninfer", "hyperflare"]
+workloads = ["prose", "code", "structured"]
+batches = [1, 8]
+speculation_modes = ["off_vs_off", "best_vs_best"]
+rounds = 9
+reps_per_round = 3
+verdict_rule = "cocoon-gates/bands-2"
+vram_headroom_mib = 14336
+
+[bench_s1.dgx_spark_single.qwen38_flash_next_nvfp4]
+hardware = "NVIDIA GB10 (sm_121, Arm64, 128 GB unified memory)"
+model = "Qwen3.8-Flash-Next-NVFP4"
+quant_class = "4-bit"
+opponents = ["vllm", "sglang", "llama.cpp", "basalt", "dgpp", "ninfer", "hyperflare"]
+workloads = ["prose", "code", "structured"]
+batches = [1, 8]
+speculation_modes = ["off_vs_off", "best_vs_best"]
+rounds = 9
+reps_per_round = 3
+verdict_rule = "cocoon-gates/bands-2"
+vram_headroom_mib = 14336
+
+[bench_s2.dgx_spark_dual.node_count_invariance]
+hardware = "2x NVIDIA GB10 (sm_121, Arm64, RoCE/LAN)"
+models = ["Qwen3.8-Flash-Next-NVFP4", "GLM-5.3-Flash"]
+invariance_axis = "node_count (1 node vs 2 nodes)"
+max_mismatches = 0
+opponents = ["dgpp", "vllm_multi_node"]
+rounds = 9
+reps_per_round = 3
+verdict_rule = "cocoon-gates/bands-2"

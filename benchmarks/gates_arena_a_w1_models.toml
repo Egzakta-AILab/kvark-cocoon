@@ -1,0 +1,44 @@
+# Kvark Cocoon — Work Order #3 Arena A W1 Models Pre-Registered Gates
+# Committed strictly BEFORE any H200 Arena A H2H run for Qwen3.8-27B-FP8 or Inkling-2-Mini (Rule R1).
+# Built directly from Work Order #3 Section 6 templates; gates_v4.toml stays byte-identical.
+schema = "cocoon-gates/arena-a-w1-1"
+registered_by = "controller-template-wo3-sec6"
+
+[speed.arena_a.h200.qwen38_27b_fp8]
+comparator = "vllm/vllm-openai:nightly@sha256:a1773c2269541e59501b576d7c1b38f0e1726166b8b1620a68bd62dc41457abb"
+tpot_ratio_max = 1.00                     # B=1, B=8, B=32, B=64 (spec off-off)
+h2h_best_best_ratio_max = 1.00            # B=1, B=8 (Amendment 2 B1 best-best win mode)
+ttft_http_ratio_max = 1.00                # 2K, 8K, 32K
+burst_wall_ratio_max = 1.00               # 64x2K cold burst
+
+[invariance.h200.qwen38_27b_fp8]
+min_pairs = 10000
+max_mismatches = 0
+axes = [
+    "batch_composition",
+    "arrival_timing",
+    "prefill_segmentation",
+    "prefix_cache",
+    "warm_multiturn_vs_cold",
+    "sampling_seeded",
+    "cancellation_slot_reuse",
+]
+
+[speed.arena_a.h200.inkling_2_mini]
+comparator = "vllm/vllm-openai:nightly@sha256:a1773c2269541e59501b576d7c1b38f0e1726166b8b1620a68bd62dc41457abb"
+tpot_ratio_max = 1.00                     # B=1, B=8, B=32, B=64 (no drafter exists; off-off == best-best)
+ttft_http_ratio_max = 1.00                # 2K, 8K, 32K
+burst_wall_ratio_max = 1.00               # 64x2K cold burst
+
+[invariance.h200.inkling_2_mini]
+min_pairs = 10000
+max_mismatches = 0
+axes = [
+    "batch_composition",
+    "arrival_timing",
+    "prefill_segmentation",
+    "prefix_cache",
+    "warm_multiturn_vs_cold",
+    "sampling_seeded",
+    "cancellation_slot_reuse",
+]

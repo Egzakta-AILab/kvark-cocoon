@@ -1,0 +1,88 @@
+# Kvark Cocoon Pre-Registered Gate Thresholds (Rule 3)
+#
+# All pass/fail criteria in this file are committed BEFORE the runs that test them.
+# The agent reports measured results against these bounds; the operator decides pass/fail (Rule 2).
+
+schema = "cocoon-gates/1"
+registered_utc = "2026-12-08T01:30:00Z"
+
+[fidelity.tokenizer]
+exact_match_pct_min = 100.0
+min_prompts = 500
+
+[fidelity.sparkle2_fp8_vs_vllm_bf16]
+reference = "vLLM Qwen4Exp unquantized BF16 (enforce_eager=True)"
+min_prompts = 500
+top1_exact_match_pct_min = 90.0
+ref_top1_in_top5_pct_min = 99.0
+mean_cosine_sim_min = 0.970
+mean_kl_div_max = 0.120
+
+[fidelity.sparkle2_fp8_vs_vllm_fp8]
+reference = "vLLM Qwen4Exp FP8 W8A8 (enforce_eager=True)"
+min_prompts = 500
+top1_exact_match_pct_min = 92.0
+ref_top1_in_top5_pct_min = 99.0
+mean_cosine_sim_min = 0.975
+mean_kl_div_max = 0.110
+
+[fidelity.sparkle2_fp8_engine_only_vs_dequant_fp8]
+# WP-4 item 1: isolates engine error from FP8 weight quantization error
+reference = "HF/vLLM dequantized FP8 weights (F32/BF16 unquantized activations)"
+min_prompts = 500
+top1_exact_match_pct_min = 98.0
+ref_top1_in_top5_pct_min = 99.8
+mean_cosine_sim_min = 0.998
+mean_kl_div_max = 0.010
+
+[fidelity.sparkle15_fp8_vs_hf_dequant]
+reference = "HF transformers FineGrainedFP8Config dequantized BF16"
+min_prompts = 500
+top1_exact_match_pct_min = 98.5
+ref_top1_in_top5_pct_min = 99.9
+mean_cosine_sim_min = 0.999
+mean_kl_div_max = 0.005
+
+[fidelity.gemma4_bf16_vs_hf_f32]
+reference = "HF transformers float32 eager"
+min_prompts = 500
+top1_exact_match_pct_min = 97.0
+ref_top1_in_top5_pct_min = 99.8
+mean_cosine_sim_min = 0.998
+mean_kl_div_max = 0.020
+
+[fidelity.inkling2_nvfp4_mxfp8_vs_hf]
+reference = "HF transformers native ModelOpt checkpoint"
+min_prompts = 500
+top1_exact_match_pct_min = 97.5
+ref_top1_in_top5_pct_min = 99.8
+mean_cosine_sim_min = 0.998
+mean_kl_div_max = 0.015
+
+[invariance.live_http_b1_vs_b64]
+# Section 5 Exit Criterion 8 / WP-5 baseline check (reports sample size N and 3/N 95% upper bound)
+required_batches = [8, 32, 64]
+max_text_mismatches = 0
+max_logprob_mismatches = 0
+require_derived_batch_invariant_true = true
+
+[invariance.wp5_v2_raw_logits]
+# WP-5 multi-axis raw-F32 bit-equality target (next cycle after Section 5 exit)
+min_distinct_prompts_per_axis = 300
+max_bit_mismatches = 0
+
+[qsa_indexer.wp2]
+# WP-2 Qwen Sparse Attention indexer pre-registered targets (r=4, budget=2048 -> top 512 blocks)
+context_lengths = [8192, 32768, 131072]
+exact_block_set_match_min = 0.98
+mean_jaccard_min = 0.995
+
+[ledger_v3.wp6]
+schema = "cocoon-record/3"
+appendix_a_subject_matches_max = 0
+appendix_a_request_matches_max = 0
+appendix_a_outcome_matches_max = 0
+plaintext_finish_reason_allowed = false
+strict_verifier_partial_exit_nonzero = true
+truncation_detected = true
+regeneration_detected = true

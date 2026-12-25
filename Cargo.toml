@@ -1,0 +1,46 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/cocoon-format",
+    "crates/cocoon-core",
+    "crates/cocoon-spec",
+    "crates/cocoon-actor",
+    "crates/cocoon-nv",
+    "crates/cocoon-amd",
+    "crates/cocoon-uni",
+    "crates/cocoon-tok",
+    "crates/cocoon-enterprise-ep",
+    "crates/cocoon-engine",
+    "crates/cocoon-pack",
+    "crates/cocoon-serve-core",
+    "crates/cocoon-enterprise",
+    "crates/cocoon-serve",
+    "crates/cocoon-bench",
+    "crates/cocoon-rashomon",
+    "crates/cocoon-verify",
+    "crates/cocoon-horizon-calib",
+]
+
+[workspace.package]
+version = "0.9.0"
+edition = "2021"
+license = "Apache-2.0"
+
+[workspace.dependencies]
+cocoon-format = { path = "crates/cocoon-format" }
+cocoon-core = { path = "crates/cocoon-core" }
+cocoon-spec = { path = "crates/cocoon-spec" }
+cocoon-actor = { path = "crates/cocoon-actor" }
+cocoon-nv = { path = "crates/cocoon-nv" }
+cocoon-amd = { path = "crates/cocoon-amd" }
+cocoon-uni = { path = "crates/cocoon-uni" }
+cocoon-tok = { path = "crates/cocoon-tok" }
+cocoon-enterprise-ep = { path = "crates/cocoon-enterprise-ep" }
+cocoon-engine = { path = "crates/cocoon-engine", default-features = false }
+cocoon-serve-core = { path = "crates/cocoon-serve-core" }
+cocoon-enterprise = { path = "crates/cocoon-enterprise" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

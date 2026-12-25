@@ -1,0 +1,12 @@
+[package]
+name = "cocoon-pack"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "cocoon-pack"
+path = "src/main.rs"
+
+[dependencies]
+cocoon-format.workspace = true

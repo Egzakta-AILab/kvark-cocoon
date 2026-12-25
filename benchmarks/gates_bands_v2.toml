@@ -1,0 +1,29 @@
+schema = "cocoon-gates/bands-2"
+registered_by = "controller-amendment-7"
+
+[round]
+definition = "each engine started fresh on the same GPUs; one warm-up request; then every metric of the row measured three times; round value = median of the three"
+order = "the engine that goes first alternates from round to round"
+rounds = 9
+second_look = "a cell left unresolved may be measured once more, fresh, with 21 rounds; that run stands and the first is kept as superseded"
+
+[verdict]
+paired_ratio = "ours[i] / theirs[i], same round"     # lower-is-better metrics; inverted for throughput
+ratio = "median(paired_ratio)"
+interval = "9 rounds: [2nd smallest, 2nd largest]; 21 rounds: [6th smallest, 6th largest]"
+margin = 0.02
+ahead = "interval upper < 1.00"
+tie = "not ahead, and interval inside [1 - margin, 1 + margin]"
+behind = "not tie, and interval lower > 1.00"
+unresolved = "none of the above"
+
+[stability]
+unstable = "max / min of one engine's round values > 1.10"
+action = "diagnose before the cell is judged"
+
+[row]
+not_slower = "every cell has interval upper <= 1 + margin"
+won = "not_slower, at least one cell ahead, and every in-scope opponent measured"
+lost = "at least one cell behind"
+open = "neither lost nor not_slower"
+report = ["ratio", "interval", "state", "rounds"]

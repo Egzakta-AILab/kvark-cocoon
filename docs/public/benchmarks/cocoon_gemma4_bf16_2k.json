@@ -1,0 +1,39 @@
+{
+  "engine": "cocoon-bf16-gemma4",
+  "model": "gemma-4-31b-it",
+  "quant_class": "BF16",
+  "mtp": "0",
+  "target_context_tokens": 2048,
+  "verified_prompt_tokens": 1981,
+  "max_tokens": 128,
+  "results": {
+    "B=1": {
+      "batch": 1,
+      "prompt_tokens_mean": 1977.0,
+      "gen_tokens_total": 128,
+      "wall_s": 20.582,
+      "decode_window_s": 14.582,
+      "ttft_p50_ms": 5999.24,
+      "ttft_p95_ms": 5999.24,
+      "tpot_p50_ms": 114.82,
+      "per_user_decode_tok_s": 8.71,
+      "agg_decode_tok_s": 8.78,
+      "total_tok_s": 102.27
+    },
+    "B=8": {
+      "batch": 8,
+      "prompt_tokens_mean": 1983.2,
+      "gen_tokens_total": 1024,
+      "wall_s": 74.556,
+      "decode_window_s": 28.933,
+      "ttft_p50_ms": 48754.49,
+      "ttft_p95_ms": 49462.11,
+      "tpot_p50_ms": 199.56,
+      "per_user_decode_tok_s": 5.01,
+      "agg_decode_tok_s": 35.39,
+      "total_tok_s": 226.54
+    }
+  },
+  "timestamp_utc": "2026-12-07T04:35:12Z",
+  "report_sha256": "f086cde48603494f9ad024d6c5428c45701fa2acd06cf5274ad428f11a752e23"
+}

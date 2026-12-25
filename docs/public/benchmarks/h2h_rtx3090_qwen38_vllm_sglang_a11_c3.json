@@ -1,0 +1,2813 @@
+{
+  "schema": "cocoon-evidence/3",
+  "experiment": "h2h_rtx3090_qwen38_vllm_sglang_a11_c3",
+  "gate_file": "benchmarks/gates_arena_b_v3.toml",
+  "gate_key": "speed.arena_b_v3.rtx3090_x16.qwen38_27b_q4",
+  "bands_gate_file": "benchmarks/gates_bands_v2.toml",
+  "quality_gate_file": "benchmarks/gates_equal_bits_quality.toml",
+  "protocol_revision": "evaluation protocolSection A",
+  "model_name": "Qwen3.8-27B",
+  "card_label": "RTX 3090 (24 GB, x16)",
+  "hardware_source": "rented",
+  "d2_machine_record": {
+    "utc_captured": "2026-12-19T04:54:37Z",
+    "country": "Oklahoma, US",
+    "datacenter": false,
+    "owner_approved_non_datacenter": true,
+    "verified": true,
+    "gpu_model": "NVIDIA GeForce RTX 3090",
+    "gpu_count": 1,
+    "gpu_frac": 1.0,
+    "driver_version": "615.71.10",
+    "pcie_gen": 1,
+    "pcie_gen_max": 4,
+    "pcie_width": 16,
+    "power_limit_w": 420.0,
+    "default_power_limit_w": 420.0,
+    "vram_mib": 24576,
+    "cpu_model": "AMD Ryzen 9 5900XT 16-Core Processor",
+    "vcpus": 32,
+    "ram_gib": 62.72,
+    "dph_total_usd": 0.4667,
+    "gpus": [
+      {
+        "name": "NVIDIA GeForce RTX 3090",
+        "driver_version": "615.71.10",
+        "pcie_gen": 1,
+        "pcie_gen_max": 4,
+        "pcie_width": 16,
+        "power_limit_w": 420.0,
+        "default_power_limit_w": 420.0,
+        "vram_mib": 24576
+      }
+    ],
+    "gpu_compute_apps_before": [],
+    "install_method": "native_venv_pinned_public_releases (protocol revision)"
+  },
+  "d3_session_drift_check": {
+    "start_tpot_ms": 25.0705,
+    "end_tpot_ms": 25.1081,
+    "drift_pct": 0.15,
+    "pass_le_3pct": true
+  },
+  "gpu_model": "NVIDIA GeForce RTX 3090",
+  "driver_version": "615.71.10",
+  "gpu_pcie_link_gen": 1,
+  "gpu_pcie_link_width": 16,
+  "gpu_power_limit_w": 420.0,
+  "gpu_default_power_limit_w": 420.0,
+  "power_limited": false,
+  "other_gpu_processes": [],
+  "scoreboard_eligible": true,
+  "git_commit": "e47db4418ea9d97589f94eb1772fc25fedad7800",
+  "runner_git_commit": "186c19c140074ed18d8dafe2b9f3006ef5c5ebb3",
+  "engine_build_id": "f5956f35ec2f1adb234c9fab46f5f6490ce8f6716208f02a166063ab60145ca8",
+  "dirty": false,
+  "binary_sha256": "6d3051a4e1b0fc2efd5d54d5af32c6e66ea818811088633338d64c30c893fe7e",
+  "numeric_profile_sha256": "0cdff26e2ed7d94aa6e9afab869a83670b3c6cd0f10de4d0ab6179c0825210b6",
+  "ptx_module_hashes": {
+    "ptx": "9e43aaf3477d4ea5ea88b3cc3b372b5692b8c46f85dca88d867531980e274a04",
+    "ptx_ada_prefill": "513b1f145c702f48bccd45262a314ca12e6f39b58bbd9344487cbe5322138606",
+    "ptx_ada_prefill_v2": "30e19e0f0979e94aa23d21fb68cbf89c0d54f309f22137241e442ddda00143ab",
+    "ptx_blocks_fast": "87b48a434093542927b9775afc305cfe18e0734e6b427bda9bc96a5ccfc7b480",
+    "ptx_blocks_moe": "f5b4572d0752d3e7676eba8d796008dade6efc52e94729c751263171442a7cdc",
+    "ptx_blocks_moe_fast": "07a1dcbeb737d45ad274d309de3b0d6f0593719d13bdf72017d2db3c8b2142b9",
+    "ptx_decode_hmma": "577ac0f4c5b6186bf0eaf2a3a4f0c05bccd6c0e873c853cbd1ed995cd8ff1423",
+    "ptx_dflash2": "65051c3beb491dd97f33ad0852d00944c077eebc292a70f066776b83cbad515d",
+    "ptx_dflash2_fast": "27f3aae097dce9b523b9861558bc0514366a1b4572a2302a73ef29c7b97135bc",
+    "ptx_dflash2_gen": "6dde582d092bcfeefb90e2f2212d07bf4faf7425cb2aca52928f124bb5d47729",
+    "ptx_dflash2_verify": "65adacaee33826d8891511c7d9bf358153937163f4aba55de66d4ed9ed9847a1",
+    "ptx_dsv41_ep": "34505e296242afbc332ba991f6df5325dab3ae06c77a4d7a9ed3473fa009d581",
+    "ptx_exl3": "ec6053884edb5c538ba721867140d1a5fef41cfe9a16af4c207308e1a892e430",
+    "ptx_gdn_wy": "ef1814731553202cd1d390079b857643b8083d378a7817d3e1e5122833dde9fb",
+    "ptx_gdn_wy64": "853a18cf4e30a7f3d5f912cef71e1ee13d8ce6d574383dd1cfa5fd1de56d1d1e",
+    "ptx_gemma4": "060c6038e5906df124c80276374c6e2b20b96a91f7a6a4c3e8c6217c649b0d5e",
+    "ptx_gemma4_fast": "eca204d0e83433e352325c3d934242c2d85900019b5361e3c76a41d0efae4bc5",
+    "ptx_hopper_q38_f32": "9546101fbeb336171af5a5ff3f5b2d8d793060f249883dffcfc4cdedc494ede7",
+    "ptx_inkling2": "ce7c1be535fbc66bd64739bb19023193182c4504c9c5520a4d3f340f30c37a99",
+    "ptx_nvfp4_dense": "e93a5c773860222b9d99c39e068c0d0aa221b8e9b8831dcb44de4b9643629958",
+    "ptx_nvfp4_fast": "9650b2568559c941ab22c03ba73d730bc2b4cb435566b69e941aa7fe00344fca",
+    "ptx_ops": "d6a30cd8dc6c03cf92d3aa682b5edab3261c2d5eb3fed49ee8d1363ae4dc6f99",
+    "ptx_qsa": "ef30cb5191d062bf4fa7cc58f2abc214ae9f6155412bbb2f3c4ce28a6968756b",
+    "ptx_qwen4": "89ea6ee72327724f740739d435a2eb917b4652fe60f67d913248b1d68ff169ce",
+    "ptx_sm120_bf16_fast": "ab373d1daed42e555ab86c688661364ca4112780e91001fb683d6a8b81e5a5c0",
+    "ptx_sm120_decode": "edf4c02874805f7f2f82d481ae75159ffd828d7c817b3903225fa66d75e5fb5d",
+    "ptx_sm120_fast10": "82623c3cd3cef4d9e7fad30edf8709a2b3f5d4f8b8d0d91888a5453cb7bb6d63",
+    "ptx_sm120_fast11": "a87145e84086c7eed9cadab7fd0062803ce0be4c6facbffc9ea65012c1c105af",
+    "ptx_sm120_fast12": "0134af591b751fa5fea7cf974b0e1d761eb7c0c1966e9c19c25813173eb002f1",
+    "ptx_sm120_fast13": "dc06f75a0d2e90edfff5a4c26780bb7701b4946b4bdbe8550925e2ef0b4ae380",
+    "ptx_sm120_fast14": "8c470c36ab5969fb86bfe652ccab938b36048a5e5b60717794fa8f77dbe32bab",
+    "ptx_sm120_fast15": "b7ff008848882e56f6df617ef44ee026a41b4d63dd5e3ce5c0c2b8e881fda379",
+    "ptx_sm120_fast16": "abf2b74a29f22c61afc90012add49e96c04a7b9e3af178441d81288627e4aaf5",
+    "ptx_sm120_fast17": "fa00e9877abc3e0de84928ccbc20bef3da9df34d3aaddd8ae0dc77889a318d00",
+    "ptx_sm120_fast18": "2167e48ed329327a3dec5eb0f5d371ba2b6f1d765e1625c719ef5f2f0e63ba0f",
+    "ptx_sm120_fast19": "4964cd889a38e2f097dcc973fbffaf9690bd72b3e762a52738429e8a53adc688",
+    "ptx_sm120_fast2": "31444ca2d55130ff6496bd118731e07506eb8896881b000320ef19f655faa8e4",
+    "ptx_sm120_fast20": "b9149fdf7ff4a0bb9c6c8e08a7b041ce5274d4380446f3a6426a30bd6ff6f2c9",
+    "ptx_sm120_fast25": "524bf5f1cc8133b27410a48aa90ef92fd34046f005e26ba283ef8bf8f872c043",
+    "ptx_sm120_fast26": "c136d95ebd179ca4ba3cc0f4740b816aa65ffc1ef9e0703a540a23eeaa43514c",
+    "ptx_sm120_fast27": "f0762ac8429d669586e6b30672ca4f4d12cccee8374002b63f606cf6592e52ad",
+    "ptx_sm120_fast3": "c25f08c9cbbf04d0b8be227fce18e7d5d27df3b1ecd25ae5815685286fd87f00",
+    "ptx_sm120_fast4": "8b68035538810479dde8322bf22d46d572ac6017d4d37b413b2ec08e98c66034",
+    "ptx_sm120_fast5": "7c7a42a6f47b2e00190c2d18dbb28c455c5b708585345187ef2e8e5dc88923eb",
+    "ptx_sm120_fast6": "9b47c705522c8d9a642d654001f396d764faa6e809efb8e7d4f0aac3c0e3d8ff",
+    "ptx_sm120_fast7": "65e065ba852e259e5b18ae4e9d9b403e113112d79c86662b6cd0fc6be6f08e2c",
+    "ptx_sm120_fast8": "6a25747cd35fe1001a2b37852755278d8e83c8cb81db898eb06e98c7eff29843",
+    "ptx_sm120_fast9": "7eb1e2843fe7279ffe95edef99bb763e4cda9e1ccdc1505fd34b0194ed8d84e1",
+    "ptx_sm120_fp4": "24e0c401c676e1dc6c6b8483c5ac7ee6dd12fa0dd2d3f506469b42ae072b4982",
+    "ptx_sm120_tp_fast": "61161cf3f55a3d67cfb00cd4a054bc8590ae8dd3f4d3ad41d75548b989af58a0",
+    "ptx_sm120_tp_fp8": "3c5d55d383753af31c865801c024e18172fb4e61ddeff826c1b2820383b6b814"
+  },
+  "cocoon_env": {
+    "COCOON_DFLASH2_DIR": "/tmp/models/qwen38-27b-dflash2",
+    "COCOON_DFLASH2_GOVERNOR": "1"
+  },
+  "batch_invariant": false,
+  "weights_manifest": {
+    "model_name": "Qwen3.8-27B",
+    "repo_id": "nvidia/Qwen3.8-27B-NVFP4",
+    "revision": "482ca0f3832238542f8f5295dde86b5f22711d80",
+    "license": "Apache-2.0",
+    "files": [
+      {
+        "path": ".cache/huggingface/CACHEDIR.TAG",
+        "size_bytes": 191,
+        "sha256": "f6572428f6d5e1575e73a1502895a8731f10757dfbb634909c6e154b849af91d"
+      },
+      {
+        "path": ".cache/huggingface/download/LICENSE.lock",
+        "size_bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": ".cache/huggingface/download/LICENSE.metadata",
+        "size_bytes": 101,
+        "sha256": "a99f8e066ab5545f54c0fb04d34522c4753f33ab04e0222a4850251e6a8950bb"
+      },
+      {
+        "path": ".cache/huggingface/download/README.md.lock",
+        "size_bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": ".cache/huggingface/download/README.md.metadata",
+        "size_bytes": 101,
+        "sha256": "2253045f56847ba0d06d842c724e48fb572a455087d38e3bf61fc8243993cdda"
+      },
+      {
+        "path": ".cache/huggingface/download/chat_template.jinja.lock",
+        "size_bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": ".cache/huggingface/download/chat_template.jinja.metadata",
+        "size_bytes": 101,
+        "sha256": "ad630e4f2c6c484b69d8462fc5c6b6f82d79f6db6c798fe4ab873dca6b5ea21d"
+      },
+      {
+        "path": ".cache/huggingface/download/config.json.lock",
+        "size_bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": ".cache/huggingface/download/config.json.metadata",
+        "size_bytes": 101,
+        "sha256": "13adb3ccf427fd8c5d0cbb13db758d00befeb8e8a789ac5bd8ac984b7fca9cac"
+      },
+      {
+        "path": ".cache/huggingface/download/generation_config.json.lock",
+        "size_bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": ".cache/huggingface/download/generation_config.json.metadata",
+        "size_bytes": 101,
+        "sha256": "abe214e01ea2eb19991538d448e8643e70558ad6b2c5121cdb9d656cda39e61b"
+      },
+      {
+        "path": ".cache/huggingface/download/hf_quant_config.json.lock",
+        "size_bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": ".cache/huggingface/download/hf_quant_config.json.metadata",
+        "size_bytes": 101,
+        "sha256": "ba824b9b883e1dfffab7dec0ffe093b93ef3cc8d2965bb0d22c9dfd21de90dbf"
+      },
+      {
+        "path": ".cache/huggingface/download/merges.txt.lock",
+        "size_bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": ".cache/huggingface/download/merges.txt.metadata",
+        "size_bytes": 101,
+        "sha256": "5c5f91c540ac14e3291be362b91b4350f2fd00e89c22a6d2f60e2afaaa875417"
+      },
+      {
+        "path": ".cache/huggingface/download/model-00001-of-00003.safetensors.lock",
+        "size_bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": ".cache/huggingface/download/model-00001-of-00003.safetensors.metadata",
+        "size_bytes": 125,
+        "sha256": "d515ac46cc1d96275cb9f352d043d5ffbd0cc1139f508b8a100acf0a4b9185b4"
+      },
+      {
+        "path": ".cache/huggingface/download/model-00002-of-00003.safetensors.lock",
+        "size_bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": ".cache/huggingface/download/model-00002-of-00003.safetensors.metadata",
+        "size_bytes": 125,
+        "sha256": "5c986023eb5be1fcc734d8b81d6dcbb9ef7b10bf3b2270657f8d4c9e628dff56"
+      },
+      {
+        "path": ".cache/huggingface/download/model-00003-of-00003.safetensors.lock",
+        "size_bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": ".cache/huggingface/download/model-00003-of-00003.safetensors.metadata",
+        "size_bytes": 125,
+        "sha256": "540ab080bbc303764a78c88547ae1b248ddddf8aa105eaed6c08cf3d2d7a34a5"
+      },
+      {
+        "path": ".cache/huggingface/download/model.safetensors.index.json.lock",
+        "size_bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": ".cache/huggingface/download/model.safetensors.index.json.metadata",
+        "size_bytes": 101,
+        "sha256": "e75d238b1ba6ed8993b3c3e4233582de1824749550cee3367f92bf4b0a23b061"
+      },
+      {
+        "path": ".cache/huggingface/download/preprocessor_config.json.lock",
+        "size_bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": ".cache/huggingface/download/preprocessor_config.json.metadata",
+        "size_bytes": 100,
+        "sha256": "6381e2549607bf12623b51f9dc6453c635e158b0f27d9a2279fcf96ee44c44ca"
+      },
+      {
+        "path": ".cache/huggingface/download/processor_config.json.lock",
+        "size_bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": ".cache/huggingface/download/processor_config.json.metadata",
+        "size_bytes": 101,
+        "sha256": "a3910460841c54a2c4d7a3375619288e4e2b4a3966ceba4c2ff2caeadfe3f0b6"
+      },
+      {
+        "path": ".cache/huggingface/download/tokenizer.json.lock",
+        "size_bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": ".cache/huggingface/download/tokenizer.json.metadata",
+        "size_bytes": 122,
+        "sha256": "baedcfa25aa6f766bd8d736bf83f3b14d2ecfb92bd4f9b95e1a96b04e1fbeccf"
+      },
+      {
+        "path": ".cache/huggingface/download/tokenizer_config.json.lock",
+        "size_bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": ".cache/huggingface/download/tokenizer_config.json.metadata",
+        "size_bytes": 101,
+        "sha256": "eca51f707fbd4ffc3f087db92afdad284b9bb040ff8c9928d1a7b90b68daa07f"
+      },
+      {
+        "path": ".cache/huggingface/download/video_preprocessor_config.json.lock",
+        "size_bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": ".cache/huggingface/download/video_preprocessor_config.json.metadata",
+        "size_bytes": 101,
+        "sha256": "669553ed0edddbbfcc751912d1b9c26fde2dfbc37db531b427e7161536e893a6"
+      },
+      {
+        "path": ".cache/huggingface/download/vocab.json.lock",
+        "size_bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": ".cache/huggingface/download/vocab.json.metadata",
+        "size_bytes": 101,
+        "sha256": "0fea13639b861e48488b50867ffcadf6260cc3222525efdcd031ff50c78c09d9"
+      },
+      {
+        "path": ".cache/huggingface/trees/482ca0f3832238542f8f5295dde86b5f22711d80.json",
+        "size_bytes": 2876,
+        "sha256": "358537af46f5e8aa42ac6a48f14dd84a1f526b87677b040d494450b788b75113"
+      },
+      {
+        "path": "LICENSE",
+        "size_bytes": 11544,
+        "sha256": "bbedc3fda3305820b977265f01b8619d87570a6739de3a5582c3464840f1e57a"
+      },
+      {
+        "path": "README.md",
+        "size_bytes": 9578,
+        "sha256": "2dc5368ce2dda4393818fc3c6e587d588ec7b7f599b1f3a326d97dc271e3866d"
+      },
+      {
+        "path": "chat_template.jinja",
+        "size_bytes": 8952,
+        "sha256": "c3cf9e34abf4f9e36c2d72165aa9c132d3e2a725b6c2586aaa3a8af9d7a81041"
+      },
+      {
+        "path": "config.json",
+        "size_bytes": 87506,
+        "sha256": "71fa01bb64de20971045cd82a82c0ebb25a54e1b0a3f09ef23cf5479e9c54df8"
+      },
+      {
+        "path": "generation_config.json",
+        "size_bytes": 214,
+        "sha256": "8a3a817a9d330f6f9e62f048fe62a48594946c4a5c4cb314a8011316d5094986"
+      },
+      {
+        "path": "hf_quant_config.json",
+        "size_bytes": 53760,
+        "sha256": "5f4aaa9e462ddb26a9790ab459eee69d100b9ade7541f0c86038e925c013f80b"
+      },
+      {
+        "path": "merges.txt",
+        "size_bytes": 3353259,
+        "sha256": "a9d356d7bdf1ef4949e3e748e95b8e10ad9d4e2e838eddc38a0a7b6b94d1db8d"
+      },
+      {
+        "path": "model-00001-of-00003.safetensors",
+        "size_bytes": 9965652544,
+        "sha256": "7d0fd155118901373eb0fd13ed3aae68f95be747bc205be72ebc41739c25ee80"
+      },
+      {
+        "path": "model-00002-of-00003.safetensors",
+        "size_bytes": 9985757064,
+        "sha256": "98a7e9486baa860c792c9463a770cb9d017696bdd17606300a5b9334149f4c27"
+      },
+      {
+        "path": "model-00003-of-00003.safetensors",
+        "size_bytes": 1970287672,
+        "sha256": "0506ad35dc21469708e7813bd76c592cef08bd0317b4a1fe899745ebe2435271"
+      },
+      {
+        "path": "model.safetensors.index.json",
+        "size_bytes": 214866,
+        "sha256": "7aa103a2582b7d26631988de33dea19e8a308ee9c239e8e14feb374af30905e2"
+      },
+      {
+        "path": "preprocessor_config.json",
+        "size_bytes": 390,
+        "sha256": "27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516"
+      },
+      {
+        "path": "processor_config.json",
+        "size_bytes": 1191,
+        "sha256": "d89ef49ce9cd37fbf510158e13c1ef063d9286411c1ec9049932dbe0487143b1"
+      },
+      {
+        "path": "tokenizer.json",
+        "size_bytes": 12809320,
+        "sha256": "0997f410c57a1f4e53b09e4be8f4a172d90edd9564368fb0847030937229b9f3"
+      },
+      {
+        "path": "tokenizer_config.json",
+        "size_bytes": 1121,
+        "sha256": "e5d078b00e6c1223b32444db8c1001dc71d86ceef8ee706b5bf084c3a43a1f9c"
+      },
+      {
+        "path": "video_preprocessor_config.json",
+        "size_bytes": 385,
+        "sha256": "7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13"
+      },
+      {
+        "path": "vocab.json",
+        "size_bytes": 6722759,
+        "sha256": "ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003"
+      }
+    ],
+    "weights_manifest_sha256": "b786dcbb7a4a06bf66cdb0142e8517727213f763660f103703b5e29def7fad5f"
+  },
+  "weights_manifest_sha256": "b786dcbb7a4a06bf66cdb0142e8517727213f763660f103703b5e29def7fad5f",
+  "manifest_verified": true,
+  "input_set": "benchmarks/repro/rented/run_amendment11_vllm_sglang.py",
+  "input_set_sha256": "dfd11a32ca17ea48c7ad887301269574b4b1e666ef02c90587aef586a149ea1c",
+  "rounds": 9,
+  "reps_per_round": 3,
+  "batches": [
+    1,
+    8,
+    32,
+    64
+  ],
+  "command_line": "python3 benchmarks/repro/rented/run_amendment11_vllm_sglang.py --config-json /tmp/work/a11_3090_qwen38_cfg.json --d2-record /tmp/out/d2_machine_record.json --gate-key speed.arena_b_v3.rtx3090_x16.qwen38_27b_q4 --runner-git-commit 186c19c140074ed18d8dafe2b9f3006ef5c5ebb3 --rounds 9 --reps-per-round 3 --work-dir /tmp/out/a11_3090_qwen38 --out /tmp/out/a11_3090_qwen38/h2h_rtx3090_qwen38_vllm_sglang_a11_c3.json",
+  "engine_records": {
+    "cocoon_core_off": {
+      "engine": "cocoon",
+      "mode": "off",
+      "edition": "core",
+      "version": "0.9.0-beta",
+      "image": "",
+      "image_digest": "",
+      "binary_sha256": "6d3051a4e1b0fc2efd5d54d5af32c6e66ea818811088633338d64c30c893fe7e",
+      "launch_command": "/tmp/work/infer-bin-core-r100 --model /tmp/models/qwen38-27b-nvfp4 --profile attested --max-seq 8192 --host 127.0.0.1 --port {PORT} --no-ledger",
+      "weights_path": "/tmp/models/qwen38-27b-nvfp4",
+      "weights_bytes": 21921912622,
+      "bits_per_weight": 6.495,
+      "quant": "NVFP4-g16",
+      "load_report": "vram_used_mib=17724; tail=nical_64) | mtp=0 | pdl=false | gpu=NVIDIA GeForce RTX 3090 (sm_86) | driver=615.71.10 | cuda=cuda-13.4-sm_86\n[kvark-cocoon] Listening on http://127.0.0.1:18701 | Kvark Cocoon v0.9.0-beta Core (Apache-2.0) | model=qwen38-27b-nvfp4 | mode=SpeculativeK8 | auth=off | admin_key=disabled | cors=disabled\n",
+      "gpu_util_pct": 100.0,
+      "status": "ok",
+      "vram_used_mib": 17724
+    },
+    "cocoon_ent_off": {
+      "engine": "cocoon",
+      "mode": "off",
+      "edition": "enterprise",
+      "version": "0.9.0-beta",
+      "image": "",
+      "image_digest": "",
+      "binary_sha256": "47ad509b618cf4736946336c646988a1b88e10782ca446e051acfd2877db25a6",
+      "launch_command": "/tmp/work/infer-bin-ent-r100 --model /tmp/models/qwen38-27b-nvfp4 --profile attested --max-batch 64 --max-seq 8192 --host 127.0.0.1 --port {PORT} --no-ledger",
+      "weights_path": "/tmp/models/qwen38-27b-nvfp4",
+      "weights_bytes": 21921912622,
+      "bits_per_weight": 6.495,
+      "quant": "NVFP4-g16",
+      "load_report": "vram_used_mib=23168; tail=umeric_profile_sha256=70c54ad6bf67f47c36f5924dec03c31960e567677760f23d8fe5488cc8c94590, driver=615.71.10, cuda=cuda-13.4-sm_86, quant=nvfp4_g16/W4A8_s8row_prefill+W4A16_decode, kv=bf16, indexer=none, segmentation=canonical_64, max_batch=21, max_seq=8192, prefill_chunk=2560, kv_blocks=541, wait=1ms)\n",
+      "gpu_util_pct": 3.0,
+      "status": "ok",
+      "vram_used_mib": 23168
+    },
+    "cocoon_core_best": {
+      "engine": "cocoon",
+      "mode": "best",
+      "edition": "core",
+      "version": "0.9.0-beta",
+      "image": "",
+      "image_digest": "",
+      "binary_sha256": "6d3051a4e1b0fc2efd5d54d5af32c6e66ea818811088633338d64c30c893fe7e",
+      "launch_command": "/tmp/work/infer-bin-core-r100 --model /tmp/models/qwen38-27b-nvfp4 --profile attested --max-seq 8192 --host 127.0.0.1 --port {PORT} --no-ledger",
+      "weights_path": "/tmp/models/qwen38-27b-nvfp4",
+      "weights_bytes": 21921912622,
+      "bits_per_weight": 6.495,
+      "quant": "NVFP4-g16 + DFlash2",
+      "load_report": "vram_used_mib=19590; tail=nical_64) | mtp=0 | pdl=false | gpu=NVIDIA GeForce RTX 3090 (sm_86) | driver=615.71.10 | cuda=cuda-13.4-sm_86\n[kvark-cocoon] Listening on http://127.0.0.1:18701 | Kvark Cocoon v0.9.0-beta Core (Apache-2.0) | model=qwen38-27b-nvfp4 | mode=SpeculativeK8 | auth=off | admin_key=disabled | cors=disabled\n",
+      "gpu_util_pct": 100.0,
+      "status": "ok",
+      "vram_used_mib": 19590
+    },
+    "cocoon_ent_best": {
+      "engine": "cocoon",
+      "mode": "best",
+      "edition": "enterprise",
+      "version": "0.9.0-beta",
+      "image": "",
+      "image_digest": "",
+      "binary_sha256": "47ad509b618cf4736946336c646988a1b88e10782ca446e051acfd2877db25a6",
+      "launch_command": "/tmp/work/infer-bin-ent-r100 --model /tmp/models/qwen38-27b-nvfp4 --profile attested --max-batch 64 --max-seq 8192 --host 127.0.0.1 --port {PORT} --no-ledger",
+      "weights_path": "/tmp/models/qwen38-27b-nvfp4",
+      "weights_bytes": 21921912622,
+      "bits_per_weight": 6.495,
+      "quant": "NVFP4-g16 + DFlash2",
+      "load_report": "vram_used_mib=23192; tail=umeric_profile_sha256=0cdff26e2ed7d94aa6e9afab869a83670b3c6cd0f10de4d0ab6179c0825210b6, driver=615.71.10, cuda=cuda-13.4-sm_86, quant=nvfp4_g16/W4A8_s8row_prefill+W4A16_decode, kv=bf16, indexer=none, segmentation=canonical_64, max_batch=15, max_seq=8192, prefill_chunk=2560, kv_blocks=151, wait=1ms)\n",
+      "gpu_util_pct": 3.0,
+      "status": "ok",
+      "vram_used_mib": 23192
+    },
+    "vllm_stable_off": {
+      "engine": "vllm_stable",
+      "mode": "off",
+      "edition": "vllm_stable",
+      "version": "vllm_stable: 0.35.0 2.14.0+cu130 tf=5.27.1",
+      "image": "",
+      "image_digest": "",
+      "binary_sha256": "416dcd47da80f36535ee01b35babd4be5585e5f737a56cd39849d47cce8a98ab",
+      "launch_command": "/opt/vllm-stable/bin/vllm serve /tmp/models/qwen38-27b-awq --served-model-name qwen38 --trust-remote-code --tensor-parallel-size 1 --max-model-len 8192 --max-num-seqs 64 --kv-cache-dtype auto --gpu-memory-utilization 0.90 --host 127.0.0.1 --port {PORT}",
+      "weights_path": "/tmp/models/qwen38-27b-awq",
+      "weights_bytes": 21018243138,
+      "bits_per_weight": 6.228,
+      "quant": "AWQ-INT4",
+      "load_report": "boot_failed: exited rc=1: (\n  File \"/usr/lib/python3.12/contextlib.py\", line 210, in __aenter__\n    return await anext(self.gen)\n           ^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/vllm-stable/lib/python3.12/site-packages/vllm/entrypoints/launchers/api_server/entry.py\", line 94, in build_async_engine_client_from_engin",
+      "gpu_util_pct": 0.0,
+      "status": "boot_failed",
+      "boot_error": "exited rc=1: (\n  File \"/usr/lib/python3.12/contextlib.py\", line 210, in __aenter__\n    return await anext(self.gen)\n           ^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/vllm-stable/lib/python3.12/site-packages/vllm/entrypoints/launchers/api_server/entry.py\", line 94, in build_async_engine_client_from_engine_args\n    async_llm = AsyncLLM.from_vllm_config(\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/vllm-stable/lib/python3.12/site-packages/vllm/v1/engine/async_llm.py\", line 278, in from_vllm_config\n    return cls(\n           ^^^^\n  File \"/opt/vllm-stable/lib/python3.12/site-packages/vllm/v1/engine/async_llm.py\", line 206, in __init__\n    self.engine_core = EngineCoreClient.make_async_mp_client(\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/vllm-stable/lib/python3.12/site-packages/vllm/tracing/otel.py\", line 175, in sync_wrapper\n    return func(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/vllm-stable/lib/python3.12/site-packages/vllm/v1/engine/core_client.py\", line 184, in make_async_mp_client\n    return AsyncMPClient(\n           ^^^^^^^^^^^^^^\n  File \"/opt/vllm-stable/lib/python3.12/site-packages/vllm/tracing/otel.py\", line 175, in sync_wrapper\n    return func(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/vllm-stable/lib/python3.12/site-packages/vllm/v1/engine/core_client.py\", line 1205, in __init__\n    super().__init__(\n  File \"/opt/vllm-stable/lib/python3.12/site-packages/vllm/v1/engine/core_client.py\", line 738, in __init__\n    with launch_core_engines(\n  File \"/usr/lib/python3.12/contextlib.py\", line 144, in __exit__\n    next(self.gen)\n  File \"/opt/vllm-stable/lib/python3.12/site-packages/vllm/v1/engine/utils.py\", line 1410, in launch_core_engines\n    wait_for_engine_startup(\n  File \"/opt/vllm-stable/lib/python3.12/site-packages/vllm/v1/engine/utils.py\", line 1494, in wait_for_engine_startup\n    raise RuntimeError(\nRuntimeError: Engine core initialization failed. See root cause above. Failed core proc(s): {}\n"
+    },
+    "vllm_nightly_off": {
+      "engine": "vllm_nightly",
+      "mode": "off",
+      "edition": "vllm_nightly",
+      "version": "vllm_nightly: 0.36.0rc1.dev408+g28813522c 2.14.0+cu130 tf=5.27.1",
+      "image": "",
+      "image_digest": "",
+      "binary_sha256": "6425ea8d9793aadf328f8147f696e15d380ab64554133007dd4310240c8b55f9",
+      "launch_command": "/opt/vllm-nightly/bin/vllm serve /tmp/models/qwen38-27b-awq --served-model-name qwen38 --trust-remote-code --tensor-parallel-size 1 --max-model-len 8192 --max-num-seqs 64 --kv-cache-dtype auto --gpu-memory-utilization 0.90 --host 127.0.0.1 --port {PORT}",
+      "weights_path": "/tmp/models/qwen38-27b-awq",
+      "weights_bytes": 21018243138,
+      "bits_per_weight": 6.228,
+      "quant": "AWQ-INT4",
+      "load_report": "boot_failed: exited rc=1: async_engine_client_from_engine_args\n    async_llm = AsyncLLM.from_vllm_config(\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/v1/engine/async_llm.py\", line 289, in from_vllm_config\n    return cls(\n           ^^^^\n  File \"/opt/vllm",
+      "gpu_util_pct": 0.0,
+      "status": "boot_failed",
+      "boot_error": "exited rc=1: async_engine_client_from_engine_args\n    async_llm = AsyncLLM.from_vllm_config(\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/v1/engine/async_llm.py\", line 289, in from_vllm_config\n    return cls(\n           ^^^^\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/v1/engine/async_llm.py\", line 212, in __init__\n    self.engine_core = EngineCoreClient.make_async_mp_client(\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.12/contextlib.py\", line 81, in inner\n    return func(*args, **kwds)\n           ^^^^^^^^^^^^^^^^^^^\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/tracing/otel.py\", line 172, in sync_wrapper\n    return func(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/v1/engine/core_client.py\", line 185, in make_async_mp_client\n    return AsyncMPClient(\n           ^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.12/contextlib.py\", line 81, in inner\n    return func(*args, **kwds)\n           ^^^^^^^^^^^^^^^^^^^\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/tracing/otel.py\", line 172, in sync_wrapper\n    return func(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/v1/engine/core_client.py\", line 1233, in __init__\n    super().__init__(\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/v1/engine/core_client.py\", line 751, in __init__\n    with launch_core_engines(\n  File \"/usr/lib/python3.12/contextlib.py\", line 144, in __exit__\n    next(self.gen)\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/v1/engine/utils.py\", line 1427, in launch_core_engines\n    wait_for_engine_startup(\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/v1/engine/utils.py\", line 1511, in wait_for_engine_startup\n    raise RuntimeError(\nRuntimeError: Engine core initialization failed. See root cause above. Failed core proc(s): {}\n"
+    },
+    "vllm_nightly_det": {
+      "engine": "vllm_nightly",
+      "mode": "det",
+      "edition": "vllm_nightly",
+      "version": "vllm_nightly: 0.36.0rc1.dev408+g28813522c 2.14.0+cu130 tf=5.27.1",
+      "image": "",
+      "image_digest": "",
+      "binary_sha256": "6425ea8d9793aadf328f8147f696e15d380ab64554133007dd4310240c8b55f9",
+      "launch_command": "/opt/vllm-nightly/bin/vllm serve /tmp/models/qwen38-27b-awq --served-model-name qwen38 --trust-remote-code --tensor-parallel-size 1 --max-model-len 8192 --max-num-seqs 64 --kv-cache-dtype auto --gpu-memory-utilization 0.90 --host 127.0.0.1 --port {PORT}",
+      "weights_path": "/tmp/models/qwen38-27b-awq",
+      "weights_bytes": 21018243138,
+      "bits_per_weight": 6.228,
+      "quant": "AWQ-INT4 (VLLM_BATCH_INVARIANT=1)",
+      "load_report": "boot_failed: exited rc=1: async_engine_client_from_engine_args\n    async_llm = AsyncLLM.from_vllm_config(\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/v1/engine/async_llm.py\", line 289, in from_vllm_config\n    return cls(\n           ^^^^\n  File \"/opt/vllm",
+      "gpu_util_pct": 0.0,
+      "status": "boot_failed",
+      "boot_error": "exited rc=1: async_engine_client_from_engine_args\n    async_llm = AsyncLLM.from_vllm_config(\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/v1/engine/async_llm.py\", line 289, in from_vllm_config\n    return cls(\n           ^^^^\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/v1/engine/async_llm.py\", line 212, in __init__\n    self.engine_core = EngineCoreClient.make_async_mp_client(\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.12/contextlib.py\", line 81, in inner\n    return func(*args, **kwds)\n           ^^^^^^^^^^^^^^^^^^^\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/tracing/otel.py\", line 172, in sync_wrapper\n    return func(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/v1/engine/core_client.py\", line 185, in make_async_mp_client\n    return AsyncMPClient(\n           ^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.12/contextlib.py\", line 81, in inner\n    return func(*args, **kwds)\n           ^^^^^^^^^^^^^^^^^^^\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/tracing/otel.py\", line 172, in sync_wrapper\n    return func(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/v1/engine/core_client.py\", line 1233, in __init__\n    super().__init__(\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/v1/engine/core_client.py\", line 751, in __init__\n    with launch_core_engines(\n  File \"/usr/lib/python3.12/contextlib.py\", line 144, in __exit__\n    next(self.gen)\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/v1/engine/utils.py\", line 1427, in launch_core_engines\n    wait_for_engine_startup(\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/v1/engine/utils.py\", line 1511, in wait_for_engine_startup\n    raise RuntimeError(\nRuntimeError: Engine core initialization failed. See root cause above. Failed core proc(s): {}\n"
+    },
+    "sglang_stable_off": {
+      "engine": "sglang_stable",
+      "mode": "off",
+      "edition": "sglang_stable",
+      "version": "sglang_stable: 1.0.1 2.15.0+cu132 tf=5.27.1",
+      "image": "",
+      "image_digest": "",
+      "binary_sha256": "665275d9e92ca17f6d04903b20c235ff1071d121c0a920ce1e08b6f234c7091a",
+      "launch_command": "/opt/sglang/bin/python -m sglang.launch_server --model-path /tmp/models/qwen38-27b-awq --served-model-name qwen38 --trust-remote-code --tp-size 1 --context-length 8192 --max-running-requests 64 --mem-fraction-static 0.88 --host 127.0.0.1 --port {PORT}",
+      "weights_path": "/tmp/models/qwen38-27b-awq",
+      "weights_bytes": 21018243138,
+      "bits_per_weight": 6.228,
+      "quant": "AWQ-INT4",
+      "load_report": "boot_failed: exited rc=-9: nit_model_worker()\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/managers/scheduler.py\", line 1340, in init_model_worker\n    self.init_memory_pools()\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/managers/scheduler.py\", line 1275, in init_memory_pools\n    se",
+      "gpu_util_pct": 0.0,
+      "status": "boot_failed",
+      "boot_error": "exited rc=-9: nit_model_worker()\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/managers/scheduler.py\", line 1340, in init_model_worker\n    self.init_memory_pools()\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/managers/scheduler.py\", line 1275, in init_memory_pools\n    self.init_target_memory_pool()\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/managers/scheduler.py\", line 1265, in init_target_memory_pool\n    self.tp_worker.alloc_memory_pool(\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/managers/tp_worker.py\", line 437, in alloc_memory_pool\n    self.model_runner.alloc_memory_pool(\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/model_executor/model_runner.py\", line 1191, in alloc_memory_pool\n    result = self.kv_cache_configurator.configure(\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/mem_cache/kv_cache_configurator.py\", line 671, in configure\n    config, sparse_kv_hbm_sizing = self._resolve_memory_pool_config(\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/mem_cache/kv_cache_configurator.py\", line 3908, in _resolve_memory_pool_config\n    config.max_running_requests = self.resolve_max_num_reqs(\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/mem_cache/kv_cache_configurator.py\", line 3867, in resolve_max_num_reqs\n    raise RuntimeError(\nRuntimeError: Hybrid (mamba/linear-attention) state cache is too small to serve any requests. max_mamba_cache_size=3, mamba_ratio=5, resulting max_num_reqs=0. Try: (1) reduce --max-running-requests, (2) increase --mem-fraction-static, or (3) use GPUs with more memory.\n\n[2026-12-19 09:12:46] Received sigquit from a child process. It usually means the child failed.\n[2026-12-19 09:12:46] kill_process_tree called: parent_pid=1406246, include_parent=True, pid=1406246\n"
+    },
+    "sglang_stable_best": {
+      "engine": "sglang_stable",
+      "mode": "best",
+      "edition": "sglang_stable",
+      "version": "sglang_stable: 1.0.1 2.15.0+cu132 tf=5.27.1",
+      "image": "",
+      "image_digest": "",
+      "binary_sha256": "665275d9e92ca17f6d04903b20c235ff1071d121c0a920ce1e08b6f234c7091a",
+      "launch_command": "/opt/sglang/bin/python -m sglang.launch_server --model-path /tmp/models/qwen38-27b-awq --served-model-name qwen38 --trust-remote-code --tp-size 1 --context-length 8192 --max-running-requests 64 --mem-fraction-static 0.88 --host 127.0.0.1 --port {PORT} --speculative-algorithm DFLASH --speculative-draft-model-path /tmp/models/qwen38-27b-dflash2 --speculative-num-draft-tokens 16",
+      "weights_path": "/tmp/models/qwen38-27b-awq",
+      "weights_bytes": 21018243138,
+      "bits_per_weight": 6.228,
+      "quant": "AWQ-INT4 + DFlash2",
+      "load_report": "boot_failed: exited rc=-9: site-packages/sglang/srt/managers/scheduler.py\", line 1265, in init_target_memory_pool\n    self.tp_worker.alloc_memory_pool(\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/managers/tp_worker.py\", line 437, in alloc_memory_pool\n    self.model_runner.alloc_memory_pool(\n  Fil",
+      "gpu_util_pct": 0.0,
+      "status": "boot_failed",
+      "boot_error": "exited rc=-9: site-packages/sglang/srt/managers/scheduler.py\", line 1265, in init_target_memory_pool\n    self.tp_worker.alloc_memory_pool(\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/managers/tp_worker.py\", line 437, in alloc_memory_pool\n    self.model_runner.alloc_memory_pool(\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/model_executor/model_runner.py\", line 1191, in alloc_memory_pool\n    result = self.kv_cache_configurator.configure(\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/mem_cache/kv_cache_configurator.py\", line 671, in configure\n    config, sparse_kv_hbm_sizing = self._resolve_memory_pool_config(\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/mem_cache/kv_cache_configurator.py\", line 3902, in _resolve_memory_pool_config\n    available_bytes = self._profile_available_bytes(pre_model_load_memory)\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/mem_cache/kv_cache_configurator.py\", line 3709, in _profile_available_bytes\n    rest_memory = self._handle_max_mamba_cache(rest_memory)\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/mem_cache/kv_cache_configurator.py\", line 4459, in _handle_max_mamba_cache\n    raise RuntimeError(\nRuntimeError: Not enough GPU memory for hybrid (mamba/linear-attention) state cache. Computed max_mamba_cache_size=-7 (total_rest_memory=-2.48 GB, mamba_cache_per_req=146.81 MB). Try: (1) reduce --max-running-requests, (2) increase --mem-fraction-static, (3) reduce --speculative-num-draft-tokens, or (4) use GPUs with more memory.\n\n[2026-12-19 09:13:14] Received sigquit from a child process. It usually means the child failed.\n[2026-12-19 09:13:14] kill_process_tree called: parent_pid=1406595, include_parent=True, pid=1406595\n"
+    },
+    "sglang_stable_det": {
+      "engine": "sglang_stable",
+      "mode": "det",
+      "edition": "sglang_stable",
+      "version": "sglang_stable: 1.0.1 2.15.0+cu132 tf=5.27.1",
+      "image": "",
+      "image_digest": "",
+      "binary_sha256": "665275d9e92ca17f6d04903b20c235ff1071d121c0a920ce1e08b6f234c7091a",
+      "launch_command": "/opt/sglang/bin/python -m sglang.launch_server --model-path /tmp/models/qwen38-27b-awq --served-model-name qwen38 --trust-remote-code --tp-size 1 --context-length 8192 --max-running-requests 64 --mem-fraction-static 0.88 --host 127.0.0.1 --port {PORT} --enable-deterministic-inference",
+      "weights_path": "/tmp/models/qwen38-27b-awq",
+      "weights_bytes": 21018243138,
+      "bits_per_weight": 6.228,
+      "quant": "AWQ-INT4 (--enable-deterministic-inference)",
+      "load_report": "boot_failed: exited rc=-9: nit_model_worker()\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/managers/scheduler.py\", line 1340, in init_model_worker\n    self.init_memory_pools()\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/managers/scheduler.py\", line 1275, in init_memory_pools\n    se",
+      "gpu_util_pct": 0.0,
+      "status": "boot_failed",
+      "boot_error": "exited rc=-9: nit_model_worker()\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/managers/scheduler.py\", line 1340, in init_model_worker\n    self.init_memory_pools()\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/managers/scheduler.py\", line 1275, in init_memory_pools\n    self.init_target_memory_pool()\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/managers/scheduler.py\", line 1265, in init_target_memory_pool\n    self.tp_worker.alloc_memory_pool(\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/managers/tp_worker.py\", line 437, in alloc_memory_pool\n    self.model_runner.alloc_memory_pool(\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/model_executor/model_runner.py\", line 1191, in alloc_memory_pool\n    result = self.kv_cache_configurator.configure(\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/mem_cache/kv_cache_configurator.py\", line 671, in configure\n    config, sparse_kv_hbm_sizing = self._resolve_memory_pool_config(\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/mem_cache/kv_cache_configurator.py\", line 3908, in _resolve_memory_pool_config\n    config.max_running_requests = self.resolve_max_num_reqs(\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/mem_cache/kv_cache_configurator.py\", line 3867, in resolve_max_num_reqs\n    raise RuntimeError(\nRuntimeError: Hybrid (mamba/linear-attention) state cache is too small to serve any requests. max_mamba_cache_size=3, mamba_ratio=5, resulting max_num_reqs=0. Try: (1) reduce --max-running-requests, (2) increase --mem-fraction-static, or (3) use GPUs with more memory.\n\n[2026-12-19 09:13:42] Received sigquit from a child process. It usually means the child failed.\n[2026-12-19 09:13:42] kill_process_tree called: parent_pid=1406913, include_parent=True, pid=1406913\n"
+    }
+  },
+  "boot_failures": {
+    "vllm_stable_off": {
+      "engine": "vllm_stable",
+      "mode": "off",
+      "launch_command": "/opt/vllm-stable/bin/vllm serve /tmp/models/qwen38-27b-awq --served-model-name qwen38 --trust-remote-code --tensor-parallel-size 1 --max-model-len 8192 --max-num-seqs 64 --kv-cache-dtype auto --gpu-memory-utilization 0.90 --host 127.0.0.1 --port {PORT}",
+      "error": "exited rc=1: (\n  File \"/usr/lib/python3.12/contextlib.py\", line 210, in __aenter__\n    return await anext(self.gen)\n           ^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/vllm-stable/lib/python3.12/site-packages/vllm/entrypoints/launchers/api_server/entry.py\", line 94, in build_async_engine_client_from_engine_args\n    async_llm = AsyncLLM.from_vllm_config(\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/vllm-stable/lib/python3.12/site-packages/vllm/v1/engine/async_llm.py\", line 278, in from_vllm_config\n    return cls(\n           ^^^^\n  File \"/opt/vllm-stable/lib/python3.12/site-packages/vllm/v1/engine/async_llm.py\", line 206, in __init__\n    self.engine_core = EngineCoreClient.make_async_mp_client(\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/vllm-stable/lib/python3.12/site-packages/vllm/tracing/otel.py\", line 175, in sync_wrapper\n    return func(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/vllm-stable/lib/python3.12/site-packages/vllm/v1/engine/core_client.py\", line 184, in make_async_mp_client\n    return AsyncMPClient(\n           ^^^^^^^^^^^^^^\n  File \"/opt/vllm-stable/lib/python3.12/site-packages/vllm/tracing/otel.py\", line 175, in sync_wrapper\n    return func(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/vllm-stable/lib/python3.12/site-packages/vllm/v1/engine/core_client.py\", line 1205, in __init__\n    super().__init__(\n  File \"/opt/vllm-stable/lib/python3.12/site-packages/vllm/v1/engine/core_client.py\", line 738, in __init__\n    with launch_core_engines(\n  File \"/usr/lib/python3.12/contextlib.py\", line 144, in __exit__\n    next(self.gen)\n  File \"/opt/vllm-stable/lib/python3.12/site-packages/vllm/v1/engine/utils.py\", line 1410, in launch_core_engines\n    wait_for_engine_startup(\n  File \"/opt/vllm-stable/lib/python3.12/site-packages/vllm/v1/engine/utils.py\", line 1494, in wait_for_engine_startup\n    raise RuntimeError(\nRuntimeError: Engine core initialization failed. See root cause above. Failed core proc(s): {}\n"
+    },
+    "vllm_nightly_off": {
+      "engine": "vllm_nightly",
+      "mode": "off",
+      "launch_command": "/opt/vllm-nightly/bin/vllm serve /tmp/models/qwen38-27b-awq --served-model-name qwen38 --trust-remote-code --tensor-parallel-size 1 --max-model-len 8192 --max-num-seqs 64 --kv-cache-dtype auto --gpu-memory-utilization 0.90 --host 127.0.0.1 --port {PORT}",
+      "error": "exited rc=1: async_engine_client_from_engine_args\n    async_llm = AsyncLLM.from_vllm_config(\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/v1/engine/async_llm.py\", line 289, in from_vllm_config\n    return cls(\n           ^^^^\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/v1/engine/async_llm.py\", line 212, in __init__\n    self.engine_core = EngineCoreClient.make_async_mp_client(\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.12/contextlib.py\", line 81, in inner\n    return func(*args, **kwds)\n           ^^^^^^^^^^^^^^^^^^^\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/tracing/otel.py\", line 172, in sync_wrapper\n    return func(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/v1/engine/core_client.py\", line 185, in make_async_mp_client\n    return AsyncMPClient(\n           ^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.12/contextlib.py\", line 81, in inner\n    return func(*args, **kwds)\n           ^^^^^^^^^^^^^^^^^^^\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/tracing/otel.py\", line 172, in sync_wrapper\n    return func(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/v1/engine/core_client.py\", line 1233, in __init__\n    super().__init__(\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/v1/engine/core_client.py\", line 751, in __init__\n    with launch_core_engines(\n  File \"/usr/lib/python3.12/contextlib.py\", line 144, in __exit__\n    next(self.gen)\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/v1/engine/utils.py\", line 1427, in launch_core_engines\n    wait_for_engine_startup(\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/v1/engine/utils.py\", line 1511, in wait_for_engine_startup\n    raise RuntimeError(\nRuntimeError: Engine core initialization failed. See root cause above. Failed core proc(s): {}\n"
+    },
+    "vllm_nightly_det": {
+      "engine": "vllm_nightly",
+      "mode": "det",
+      "launch_command": "/opt/vllm-nightly/bin/vllm serve /tmp/models/qwen38-27b-awq --served-model-name qwen38 --trust-remote-code --tensor-parallel-size 1 --max-model-len 8192 --max-num-seqs 64 --kv-cache-dtype auto --gpu-memory-utilization 0.90 --host 127.0.0.1 --port {PORT}",
+      "error": "exited rc=1: async_engine_client_from_engine_args\n    async_llm = AsyncLLM.from_vllm_config(\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/v1/engine/async_llm.py\", line 289, in from_vllm_config\n    return cls(\n           ^^^^\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/v1/engine/async_llm.py\", line 212, in __init__\n    self.engine_core = EngineCoreClient.make_async_mp_client(\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.12/contextlib.py\", line 81, in inner\n    return func(*args, **kwds)\n           ^^^^^^^^^^^^^^^^^^^\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/tracing/otel.py\", line 172, in sync_wrapper\n    return func(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/v1/engine/core_client.py\", line 185, in make_async_mp_client\n    return AsyncMPClient(\n           ^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.12/contextlib.py\", line 81, in inner\n    return func(*args, **kwds)\n           ^^^^^^^^^^^^^^^^^^^\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/tracing/otel.py\", line 172, in sync_wrapper\n    return func(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/v1/engine/core_client.py\", line 1233, in __init__\n    super().__init__(\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/v1/engine/core_client.py\", line 751, in __init__\n    with launch_core_engines(\n  File \"/usr/lib/python3.12/contextlib.py\", line 144, in __exit__\n    next(self.gen)\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/v1/engine/utils.py\", line 1427, in launch_core_engines\n    wait_for_engine_startup(\n  File \"/opt/vllm-nightly/lib/python3.12/site-packages/vllm/v1/engine/utils.py\", line 1511, in wait_for_engine_startup\n    raise RuntimeError(\nRuntimeError: Engine core initialization failed. See root cause above. Failed core proc(s): {}\n"
+    },
+    "sglang_stable_off": {
+      "engine": "sglang_stable",
+      "mode": "off",
+      "launch_command": "/opt/sglang/bin/python -m sglang.launch_server --model-path /tmp/models/qwen38-27b-awq --served-model-name qwen38 --trust-remote-code --tp-size 1 --context-length 8192 --max-running-requests 64 --mem-fraction-static 0.88 --host 127.0.0.1 --port {PORT}",
+      "error": "exited rc=-9: nit_model_worker()\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/managers/scheduler.py\", line 1340, in init_model_worker\n    self.init_memory_pools()\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/managers/scheduler.py\", line 1275, in init_memory_pools\n    self.init_target_memory_pool()\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/managers/scheduler.py\", line 1265, in init_target_memory_pool\n    self.tp_worker.alloc_memory_pool(\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/managers/tp_worker.py\", line 437, in alloc_memory_pool\n    self.model_runner.alloc_memory_pool(\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/model_executor/model_runner.py\", line 1191, in alloc_memory_pool\n    result = self.kv_cache_configurator.configure(\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/mem_cache/kv_cache_configurator.py\", line 671, in configure\n    config, sparse_kv_hbm_sizing = self._resolve_memory_pool_config(\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/mem_cache/kv_cache_configurator.py\", line 3908, in _resolve_memory_pool_config\n    config.max_running_requests = self.resolve_max_num_reqs(\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/mem_cache/kv_cache_configurator.py\", line 3867, in resolve_max_num_reqs\n    raise RuntimeError(\nRuntimeError: Hybrid (mamba/linear-attention) state cache is too small to serve any requests. max_mamba_cache_size=3, mamba_ratio=5, resulting max_num_reqs=0. Try: (1) reduce --max-running-requests, (2) increase --mem-fraction-static, or (3) use GPUs with more memory.\n\n[2026-12-19 09:12:46] Received sigquit from a child process. It usually means the child failed.\n[2026-12-19 09:12:46] kill_process_tree called: parent_pid=1406246, include_parent=True, pid=1406246\n"
+    },
+    "sglang_stable_best": {
+      "engine": "sglang_stable",
+      "mode": "best",
+      "launch_command": "/opt/sglang/bin/python -m sglang.launch_server --model-path /tmp/models/qwen38-27b-awq --served-model-name qwen38 --trust-remote-code --tp-size 1 --context-length 8192 --max-running-requests 64 --mem-fraction-static 0.88 --host 127.0.0.1 --port {PORT} --speculative-algorithm DFLASH --speculative-draft-model-path /tmp/models/qwen38-27b-dflash2 --speculative-num-draft-tokens 16",
+      "error": "exited rc=-9: site-packages/sglang/srt/managers/scheduler.py\", line 1265, in init_target_memory_pool\n    self.tp_worker.alloc_memory_pool(\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/managers/tp_worker.py\", line 437, in alloc_memory_pool\n    self.model_runner.alloc_memory_pool(\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/model_executor/model_runner.py\", line 1191, in alloc_memory_pool\n    result = self.kv_cache_configurator.configure(\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/mem_cache/kv_cache_configurator.py\", line 671, in configure\n    config, sparse_kv_hbm_sizing = self._resolve_memory_pool_config(\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/mem_cache/kv_cache_configurator.py\", line 3902, in _resolve_memory_pool_config\n    available_bytes = self._profile_available_bytes(pre_model_load_memory)\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/mem_cache/kv_cache_configurator.py\", line 3709, in _profile_available_bytes\n    rest_memory = self._handle_max_mamba_cache(rest_memory)\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/mem_cache/kv_cache_configurator.py\", line 4459, in _handle_max_mamba_cache\n    raise RuntimeError(\nRuntimeError: Not enough GPU memory for hybrid (mamba/linear-attention) state cache. Computed max_mamba_cache_size=-7 (total_rest_memory=-2.48 GB, mamba_cache_per_req=146.81 MB). Try: (1) reduce --max-running-requests, (2) increase --mem-fraction-static, (3) reduce --speculative-num-draft-tokens, or (4) use GPUs with more memory.\n\n[2026-12-19 09:13:14] Received sigquit from a child process. It usually means the child failed.\n[2026-12-19 09:13:14] kill_process_tree called: parent_pid=1406595, include_parent=True, pid=1406595\n"
+    },
+    "sglang_stable_det": {
+      "engine": "sglang_stable",
+      "mode": "det",
+      "launch_command": "/opt/sglang/bin/python -m sglang.launch_server --model-path /tmp/models/qwen38-27b-awq --served-model-name qwen38 --trust-remote-code --tp-size 1 --context-length 8192 --max-running-requests 64 --mem-fraction-static 0.88 --host 127.0.0.1 --port {PORT} --enable-deterministic-inference",
+      "error": "exited rc=-9: nit_model_worker()\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/managers/scheduler.py\", line 1340, in init_model_worker\n    self.init_memory_pools()\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/managers/scheduler.py\", line 1275, in init_memory_pools\n    self.init_target_memory_pool()\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/managers/scheduler.py\", line 1265, in init_target_memory_pool\n    self.tp_worker.alloc_memory_pool(\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/managers/tp_worker.py\", line 437, in alloc_memory_pool\n    self.model_runner.alloc_memory_pool(\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/model_executor/model_runner.py\", line 1191, in alloc_memory_pool\n    result = self.kv_cache_configurator.configure(\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/mem_cache/kv_cache_configurator.py\", line 671, in configure\n    config, sparse_kv_hbm_sizing = self._resolve_memory_pool_config(\n                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/mem_cache/kv_cache_configurator.py\", line 3908, in _resolve_memory_pool_config\n    config.max_running_requests = self.resolve_max_num_reqs(\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/sglang/lib/python3.12/site-packages/sglang/srt/mem_cache/kv_cache_configurator.py\", line 3867, in resolve_max_num_reqs\n    raise RuntimeError(\nRuntimeError: Hybrid (mamba/linear-attention) state cache is too small to serve any requests. max_mamba_cache_size=3, mamba_ratio=5, resulting max_num_reqs=0. Try: (1) reduce --max-running-requests, (2) increase --mem-fraction-static, or (3) use GPUs with more memory.\n\n[2026-12-19 09:13:42] Received sigquit from a child process. It usually means the child failed.\n[2026-12-19 09:13:42] kill_process_tree called: parent_pid=1406913, include_parent=True, pid=1406913\n"
+    }
+  },
+  "c2_equal_bits_quality_500": {
+    "cocoon_core_off": {
+      "correct": null,
+      "total": null,
+      "accuracy_pct": null,
+      "truncated": null,
+      "bits_per_weight": 6.495
+    }
+  },
+  "rashomon_k1_k8": {
+    "cocoon_ent_off": {
+      "n_prompts": 8,
+      "max_tokens": 64,
+      "k1_vs_k8_mismatches": 3,
+      "k1_vs_k8_drift_pct": 37.5,
+      "k1_shas": [
+        "bbe5bc862c4ba1f5b686ebcadec617e03cf2ada29baa47c5ea6e31f6ac7f97de",
+        "6fac677633d68f7a7f26e67aefa06f4288d491f97400bec92faaf5103cd7112b",
+        "fef44254ab684f2b99f09efb3afe8209993907250ba3b83bde70c2e75b1da4f3",
+        "57633b8e4e332ae6c861ff6e22818afe46202fcea01e7f95690a88af75845814",
+        "e9c1c9c833edd0467f906c8f3e153b6384e3e59dedd69f1b48fa1d7f1a2ab750",
+        "3eb4c7d668a19fe50914a21e956cfd66808e92a5f9e9c781a1ddf6b5e2b01879",
+        "ae54fa77ce587d8f80697ac32f9a1d386243d97e02f8e0cf02ede233b083921d",
+        "3e4be4c63965049508e2889e9f64192e0c7d47fc67b329c43b1cccef255103c6"
+      ],
+      "k8_shas": [
+        "bbe5bc862c4ba1f5b686ebcadec617e03cf2ada29baa47c5ea6e31f6ac7f97de",
+        "6fac677633d68f7a7f26e67aefa06f4288d491f97400bec92faaf5103cd7112b",
+        "b370b3e95cf8b0446e9599a1d69ecce1ca97a2cc87c666efde3208e4af18f579",
+        "ded0553e5424cdcd3c29c934de1f3ad6058f7d359a38f37bb991bba48e9f1c25",
+        "e9c1c9c833edd0467f906c8f3e153b6384e3e59dedd69f1b48fa1d7f1a2ab750",
+        "249ebf9ecc4ad40121e7609466cbb4c8051937afff60f9cc6e43b5f9e75a44bf",
+        "ae54fa77ce587d8f80697ac32f9a1d386243d97e02f8e0cf02ede233b083921d",
+        "3e4be4c63965049508e2889e9f64192e0c7d47fc67b329c43b1cccef255103c6"
+      ]
+    }
+  },
+  "banded_comparisons": {
+    "off_vs_off": {},
+    "best_vs_best": {},
+    "determinism_arms": {}
+  },
+  "bands_v2_state_counts": {
+    "ahead": 0,
+    "tie": 0,
+    "behind": 0,
+    "unresolved": 0,
+    "unstable": 0
+  },
+  "per_round": {
+    "cocoon_core_off": [
+      {
+        "cold_first_request_ms": 126.987,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 25.0705,
+              "per_user_tok_s": 39.89,
+              "agg_tok_s": 38.66,
+              "reps_tpot_ms": [
+                25.0485,
+                25.0705,
+                25.0902
+              ],
+              "reps_agg_tok_s": [
+                38.69,
+                38.66,
+                38.63
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 25.1167,
+              "per_user_tok_s": 39.81,
+              "agg_tok_s": 38.6,
+              "reps_tpot_ms": [
+                25.0942,
+                25.1167,
+                25.1346
+              ],
+              "reps_agg_tok_s": [
+                38.63,
+                38.6,
+                38.56
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1542.312,
+        "ttft_2k_reps_ms": [
+          1542.312,
+          1540.991,
+          1542.589
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 0
+      },
+      {
+        "cold_first_request_ms": 126.796,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 25.0942,
+              "per_user_tok_s": 39.85,
+              "agg_tok_s": 38.63,
+              "reps_tpot_ms": [
+                25.0841,
+                25.0942,
+                25.1385
+              ],
+              "reps_agg_tok_s": [
+                38.64,
+                38.63,
+                38.55
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 25.1331,
+              "per_user_tok_s": 39.79,
+              "agg_tok_s": 38.57,
+              "reps_tpot_ms": [
+                25.1331,
+                25.1336,
+                25.1331
+              ],
+              "reps_agg_tok_s": [
+                38.57,
+                38.57,
+                38.57
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1550.931,
+        "ttft_2k_reps_ms": [
+          1550.799,
+          1551.491,
+          1550.931
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 1
+      },
+      {
+        "cold_first_request_ms": 126.88,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 25.1183,
+              "per_user_tok_s": 39.81,
+              "agg_tok_s": 38.59,
+              "reps_tpot_ms": [
+                25.0993,
+                25.1183,
+                25.1507
+              ],
+              "reps_agg_tok_s": [
+                38.63,
+                38.59,
+                38.53
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 25.1452,
+              "per_user_tok_s": 39.77,
+              "agg_tok_s": 38.55,
+              "reps_tpot_ms": [
+                25.1468,
+                25.1447,
+                25.1452
+              ],
+              "reps_agg_tok_s": [
+                38.55,
+                38.55,
+                38.55
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1550.169,
+        "ttft_2k_reps_ms": [
+          1548.97,
+          1550.558,
+          1550.169
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 2
+      },
+      {
+        "cold_first_request_ms": 126.899,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 25.1066,
+              "per_user_tok_s": 39.83,
+              "agg_tok_s": 38.6,
+              "reps_tpot_ms": [
+                25.0754,
+                25.1066,
+                25.1147
+              ],
+              "reps_agg_tok_s": [
+                38.66,
+                38.6,
+                38.59
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 25.1424,
+              "per_user_tok_s": 39.77,
+              "agg_tok_s": 38.56,
+              "reps_tpot_ms": [
+                25.1312,
+                25.1424,
+                25.1435
+              ],
+              "reps_agg_tok_s": [
+                38.57,
+                38.56,
+                38.55
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1543.338,
+        "ttft_2k_reps_ms": [
+          1543.338,
+          1542.599,
+          1546.116
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 3
+      },
+      {
+        "cold_first_request_ms": 127.017,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 25.0993,
+              "per_user_tok_s": 39.84,
+              "agg_tok_s": 38.61,
+              "reps_tpot_ms": [
+                25.0745,
+                25.0993,
+                25.113
+              ],
+              "reps_agg_tok_s": [
+                38.65,
+                38.61,
+                38.59
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 25.1476,
+              "per_user_tok_s": 39.77,
+              "agg_tok_s": 38.55,
+              "reps_tpot_ms": [
+                25.1378,
+                25.1476,
+                25.1491
+              ],
+              "reps_agg_tok_s": [
+                38.56,
+                38.55,
+                38.54
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1542.566,
+        "ttft_2k_reps_ms": [
+          1543.11,
+          1542.566,
+          1542.134
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 4
+      },
+      {
+        "cold_first_request_ms": 126.802,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 25.0982,
+              "per_user_tok_s": 39.84,
+              "agg_tok_s": 38.62,
+              "reps_tpot_ms": [
+                25.0742,
+                25.0982,
+                25.1212
+              ],
+              "reps_agg_tok_s": [
+                38.66,
+                38.62,
+                38.58
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 25.1452,
+              "per_user_tok_s": 39.77,
+              "agg_tok_s": 38.55,
+              "reps_tpot_ms": [
+                25.1388,
+                25.1452,
+                25.1458
+              ],
+              "reps_agg_tok_s": [
+                38.56,
+                38.55,
+                38.55
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1543.868,
+        "ttft_2k_reps_ms": [
+          1543.868,
+          1543.266,
+          1544.28
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 5
+      },
+      {
+        "cold_first_request_ms": 125.812,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 25.1,
+              "per_user_tok_s": 39.84,
+              "agg_tok_s": 38.62,
+              "reps_tpot_ms": [
+                25.0789,
+                25.1,
+                25.1208
+              ],
+              "reps_agg_tok_s": [
+                38.65,
+                38.62,
+                38.58
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 25.1455,
+              "per_user_tok_s": 39.77,
+              "agg_tok_s": 38.55,
+              "reps_tpot_ms": [
+                25.1435,
+                25.1455,
+                25.1502
+              ],
+              "reps_agg_tok_s": [
+                38.55,
+                38.55,
+                38.54
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1543.844,
+        "ttft_2k_reps_ms": [
+          1545.21,
+          1543.844,
+          1543.138
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 6
+      },
+      {
+        "cold_first_request_ms": 127.69,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 25.1024,
+              "per_user_tok_s": 39.84,
+              "agg_tok_s": 38.61,
+              "reps_tpot_ms": [
+                25.0763,
+                25.1024,
+                25.1223
+              ],
+              "reps_agg_tok_s": [
+                38.64,
+                38.61,
+                38.58
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 25.1495,
+              "per_user_tok_s": 39.76,
+              "agg_tok_s": 38.55,
+              "reps_tpot_ms": [
+                25.1299,
+                25.1495,
+                25.1658
+              ],
+              "reps_agg_tok_s": [
+                38.57,
+                38.55,
+                38.51
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1548.708,
+        "ttft_2k_reps_ms": [
+          1548.708,
+          1550.203,
+          1548.536
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 7
+      },
+      {
+        "cold_first_request_ms": 126.491,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 25.1081,
+              "per_user_tok_s": 39.83,
+              "agg_tok_s": 38.61,
+              "reps_tpot_ms": [
+                25.0772,
+                25.1081,
+                25.1276
+              ],
+              "reps_agg_tok_s": [
+                38.64,
+                38.61,
+                38.57
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 25.1501,
+              "per_user_tok_s": 39.76,
+              "agg_tok_s": 38.54,
+              "reps_tpot_ms": [
+                25.1333,
+                25.1501,
+                25.1656
+              ],
+              "reps_agg_tok_s": [
+                38.57,
+                38.54,
+                38.52
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1548.185,
+        "ttft_2k_reps_ms": [
+          1548.185,
+          1547.903,
+          1548.489
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 8
+      }
+    ],
+    "cocoon_ent_off": [
+      {
+        "round": 0,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      },
+      {
+        "round": 1,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      },
+      {
+        "round": 2,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      },
+      {
+        "round": 3,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      },
+      {
+        "round": 4,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      },
+      {
+        "round": 5,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      },
+      {
+        "round": 6,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      },
+      {
+        "round": 7,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      },
+      {
+        "round": 8,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      }
+    ],
+    "cocoon_core_best": [
+      {
+        "cold_first_request_ms": 133.103,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 12.1928,
+              "per_user_tok_s": 82.02,
+              "agg_tok_s": 76.21,
+              "reps_tpot_ms": [
+                12.1261,
+                12.1928,
+                12.1966
+              ],
+              "reps_agg_tok_s": [
+                76.63,
+                76.21,
+                76.19
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 14.2592,
+              "per_user_tok_s": 70.13,
+              "agg_tok_s": 65.94,
+              "reps_tpot_ms": [
+                14.2518,
+                14.2592,
+                14.3377
+              ],
+              "reps_agg_tok_s": [
+                66.03,
+                65.94,
+                65.6
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1562.568,
+        "ttft_2k_reps_ms": [
+          1562.568,
+          1561.984,
+          1563.413
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 0
+      },
+      {
+        "cold_first_request_ms": 132.865,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 12.1872,
+              "per_user_tok_s": 82.05,
+              "agg_tok_s": 76.22,
+              "reps_tpot_ms": [
+                12.1327,
+                12.1872,
+                12.1989
+              ],
+              "reps_agg_tok_s": [
+                76.61,
+                76.22,
+                76.16
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 14.256,
+              "per_user_tok_s": 70.15,
+              "agg_tok_s": 65.96,
+              "reps_tpot_ms": [
+                14.256,
+                14.2553,
+                14.3699
+              ],
+              "reps_agg_tok_s": [
+                65.99,
+                65.96,
+                65.46
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1568.551,
+        "ttft_2k_reps_ms": [
+          1567.74,
+          1568.551,
+          1568.766
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 1
+      },
+      {
+        "cold_first_request_ms": 133.045,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 12.1541,
+              "per_user_tok_s": 82.28,
+              "agg_tok_s": 76.44,
+              "reps_tpot_ms": [
+                12.1461,
+                12.1541,
+                12.1596
+              ],
+              "reps_agg_tok_s": [
+                76.56,
+                76.44,
+                76.4
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 14.2711,
+              "per_user_tok_s": 70.07,
+              "agg_tok_s": 65.89,
+              "reps_tpot_ms": [
+                14.239,
+                14.2713,
+                14.2711
+              ],
+              "reps_agg_tok_s": [
+                66.07,
+                65.89,
+                65.89
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1561.733,
+        "ttft_2k_reps_ms": [
+          1561.733,
+          1561.666,
+          1562.922
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 2
+      },
+      {
+        "cold_first_request_ms": 133.327,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 12.1592,
+              "per_user_tok_s": 82.24,
+              "agg_tok_s": 76.41,
+              "reps_tpot_ms": [
+                12.1585,
+                12.1592,
+                12.1711
+              ],
+              "reps_agg_tok_s": [
+                76.48,
+                76.41,
+                76.33
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 14.2574,
+              "per_user_tok_s": 70.14,
+              "agg_tok_s": 65.93,
+              "reps_tpot_ms": [
+                14.2506,
+                14.2574,
+                14.2975
+              ],
+              "reps_agg_tok_s": [
+                66.04,
+                65.93,
+                65.77
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1562.111,
+        "ttft_2k_reps_ms": [
+          1562.111,
+          1562.925,
+          1562.069
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 3
+      },
+      {
+        "cold_first_request_ms": 133.961,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 12.1644,
+              "per_user_tok_s": 82.21,
+              "agg_tok_s": 76.37,
+              "reps_tpot_ms": [
+                12.132,
+                12.1644,
+                12.2046
+              ],
+              "reps_agg_tok_s": [
+                76.58,
+                76.37,
+                76.11
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 14.2542,
+              "per_user_tok_s": 70.15,
+              "agg_tok_s": 65.96,
+              "reps_tpot_ms": [
+                14.243,
+                14.2542,
+                14.2948
+              ],
+              "reps_agg_tok_s": [
+                66.05,
+                65.96,
+                65.78
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1564.934,
+        "ttft_2k_reps_ms": [
+          1564.934,
+          1563.669,
+          1566.437
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 4
+      },
+      {
+        "cold_first_request_ms": 132.87,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 12.1466,
+              "per_user_tok_s": 82.33,
+              "agg_tok_s": 76.48,
+              "reps_tpot_ms": [
+                12.1232,
+                12.1466,
+                12.1792
+              ],
+              "reps_agg_tok_s": [
+                76.69,
+                76.48,
+                76.29
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 14.2705,
+              "per_user_tok_s": 70.07,
+              "agg_tok_s": 65.89,
+              "reps_tpot_ms": [
+                14.2577,
+                14.2705,
+                14.2999
+              ],
+              "reps_agg_tok_s": [
+                65.97,
+                65.89,
+                65.77
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1564.302,
+        "ttft_2k_reps_ms": [
+          1562.689,
+          1564.302,
+          1567.245
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 5
+      },
+      {
+        "cold_first_request_ms": 132.824,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 12.1832,
+              "per_user_tok_s": 82.08,
+              "agg_tok_s": 76.26,
+              "reps_tpot_ms": [
+                12.1226,
+                12.1832,
+                12.199
+              ],
+              "reps_agg_tok_s": [
+                76.67,
+                76.26,
+                76.16
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 14.273,
+              "per_user_tok_s": 70.06,
+              "agg_tok_s": 65.89,
+              "reps_tpot_ms": [
+                14.2405,
+                14.273,
+                14.3138
+              ],
+              "reps_agg_tok_s": [
+                66.07,
+                65.89,
+                65.7
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1562.279,
+        "ttft_2k_reps_ms": [
+          1562.481,
+          1562.167,
+          1562.279
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 6
+      },
+      {
+        "cold_first_request_ms": 133.078,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 12.1932,
+              "per_user_tok_s": 82.01,
+              "agg_tok_s": 76.2,
+              "reps_tpot_ms": [
+                12.1364,
+                12.1951,
+                12.1932
+              ],
+              "reps_agg_tok_s": [
+                76.59,
+                76.18,
+                76.2
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 14.2981,
+              "per_user_tok_s": 69.94,
+              "agg_tok_s": 65.77,
+              "reps_tpot_ms": [
+                14.2263,
+                14.2981,
+                14.358
+              ],
+              "reps_agg_tok_s": [
+                66.12,
+                65.77,
+                65.51
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1563.16,
+        "ttft_2k_reps_ms": [
+          1563.16,
+          1562.636,
+          1565.429
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 7
+      },
+      {
+        "cold_first_request_ms": 132.544,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 12.1511,
+              "per_user_tok_s": 82.3,
+              "agg_tok_s": 76.45,
+              "reps_tpot_ms": [
+                12.1409,
+                12.1511,
+                12.201
+              ],
+              "reps_agg_tok_s": [
+                76.52,
+                76.45,
+                76.18
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 14.2675,
+              "per_user_tok_s": 70.09,
+              "agg_tok_s": 65.91,
+              "reps_tpot_ms": [
+                14.2535,
+                14.2675,
+                14.273
+              ],
+              "reps_agg_tok_s": [
+                66.02,
+                65.91,
+                65.87
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1566.285,
+        "ttft_2k_reps_ms": [
+          1565.433,
+          1566.285,
+          1567.927
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 8
+      }
+    ],
+    "cocoon_ent_best": [
+      {
+        "round": 0,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      },
+      {
+        "round": 1,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      },
+      {
+        "round": 2,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      },
+      {
+        "round": 3,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      },
+      {
+        "round": 4,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      },
+      {
+        "round": 5,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      },
+      {
+        "round": 6,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      },
+      {
+        "round": 7,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      },
+      {
+        "round": 8,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      }
+    ]
+  },
+  "per_item": {
+    "cocoon_core_off": [
+      {
+        "cold_first_request_ms": 126.987,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 25.0705,
+              "per_user_tok_s": 39.89,
+              "agg_tok_s": 38.66,
+              "reps_tpot_ms": [
+                25.0485,
+                25.0705,
+                25.0902
+              ],
+              "reps_agg_tok_s": [
+                38.69,
+                38.66,
+                38.63
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 25.1167,
+              "per_user_tok_s": 39.81,
+              "agg_tok_s": 38.6,
+              "reps_tpot_ms": [
+                25.0942,
+                25.1167,
+                25.1346
+              ],
+              "reps_agg_tok_s": [
+                38.63,
+                38.6,
+                38.56
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1542.312,
+        "ttft_2k_reps_ms": [
+          1542.312,
+          1540.991,
+          1542.589
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 0
+      },
+      {
+        "cold_first_request_ms": 126.796,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 25.0942,
+              "per_user_tok_s": 39.85,
+              "agg_tok_s": 38.63,
+              "reps_tpot_ms": [
+                25.0841,
+                25.0942,
+                25.1385
+              ],
+              "reps_agg_tok_s": [
+                38.64,
+                38.63,
+                38.55
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 25.1331,
+              "per_user_tok_s": 39.79,
+              "agg_tok_s": 38.57,
+              "reps_tpot_ms": [
+                25.1331,
+                25.1336,
+                25.1331
+              ],
+              "reps_agg_tok_s": [
+                38.57,
+                38.57,
+                38.57
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1550.931,
+        "ttft_2k_reps_ms": [
+          1550.799,
+          1551.491,
+          1550.931
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 1
+      },
+      {
+        "cold_first_request_ms": 126.88,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 25.1183,
+              "per_user_tok_s": 39.81,
+              "agg_tok_s": 38.59,
+              "reps_tpot_ms": [
+                25.0993,
+                25.1183,
+                25.1507
+              ],
+              "reps_agg_tok_s": [
+                38.63,
+                38.59,
+                38.53
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 25.1452,
+              "per_user_tok_s": 39.77,
+              "agg_tok_s": 38.55,
+              "reps_tpot_ms": [
+                25.1468,
+                25.1447,
+                25.1452
+              ],
+              "reps_agg_tok_s": [
+                38.55,
+                38.55,
+                38.55
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1550.169,
+        "ttft_2k_reps_ms": [
+          1548.97,
+          1550.558,
+          1550.169
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 2
+      },
+      {
+        "cold_first_request_ms": 126.899,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 25.1066,
+              "per_user_tok_s": 39.83,
+              "agg_tok_s": 38.6,
+              "reps_tpot_ms": [
+                25.0754,
+                25.1066,
+                25.1147
+              ],
+              "reps_agg_tok_s": [
+                38.66,
+                38.6,
+                38.59
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 25.1424,
+              "per_user_tok_s": 39.77,
+              "agg_tok_s": 38.56,
+              "reps_tpot_ms": [
+                25.1312,
+                25.1424,
+                25.1435
+              ],
+              "reps_agg_tok_s": [
+                38.57,
+                38.56,
+                38.55
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1543.338,
+        "ttft_2k_reps_ms": [
+          1543.338,
+          1542.599,
+          1546.116
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 3
+      },
+      {
+        "cold_first_request_ms": 127.017,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 25.0993,
+              "per_user_tok_s": 39.84,
+              "agg_tok_s": 38.61,
+              "reps_tpot_ms": [
+                25.0745,
+                25.0993,
+                25.113
+              ],
+              "reps_agg_tok_s": [
+                38.65,
+                38.61,
+                38.59
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 25.1476,
+              "per_user_tok_s": 39.77,
+              "agg_tok_s": 38.55,
+              "reps_tpot_ms": [
+                25.1378,
+                25.1476,
+                25.1491
+              ],
+              "reps_agg_tok_s": [
+                38.56,
+                38.55,
+                38.54
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1542.566,
+        "ttft_2k_reps_ms": [
+          1543.11,
+          1542.566,
+          1542.134
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 4
+      },
+      {
+        "cold_first_request_ms": 126.802,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 25.0982,
+              "per_user_tok_s": 39.84,
+              "agg_tok_s": 38.62,
+              "reps_tpot_ms": [
+                25.0742,
+                25.0982,
+                25.1212
+              ],
+              "reps_agg_tok_s": [
+                38.66,
+                38.62,
+                38.58
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 25.1452,
+              "per_user_tok_s": 39.77,
+              "agg_tok_s": 38.55,
+              "reps_tpot_ms": [
+                25.1388,
+                25.1452,
+                25.1458
+              ],
+              "reps_agg_tok_s": [
+                38.56,
+                38.55,
+                38.55
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1543.868,
+        "ttft_2k_reps_ms": [
+          1543.868,
+          1543.266,
+          1544.28
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 5
+      },
+      {
+        "cold_first_request_ms": 125.812,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 25.1,
+              "per_user_tok_s": 39.84,
+              "agg_tok_s": 38.62,
+              "reps_tpot_ms": [
+                25.0789,
+                25.1,
+                25.1208
+              ],
+              "reps_agg_tok_s": [
+                38.65,
+                38.62,
+                38.58
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 25.1455,
+              "per_user_tok_s": 39.77,
+              "agg_tok_s": 38.55,
+              "reps_tpot_ms": [
+                25.1435,
+                25.1455,
+                25.1502
+              ],
+              "reps_agg_tok_s": [
+                38.55,
+                38.55,
+                38.54
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1543.844,
+        "ttft_2k_reps_ms": [
+          1545.21,
+          1543.844,
+          1543.138
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 6
+      },
+      {
+        "cold_first_request_ms": 127.69,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 25.1024,
+              "per_user_tok_s": 39.84,
+              "agg_tok_s": 38.61,
+              "reps_tpot_ms": [
+                25.0763,
+                25.1024,
+                25.1223
+              ],
+              "reps_agg_tok_s": [
+                38.64,
+                38.61,
+                38.58
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 25.1495,
+              "per_user_tok_s": 39.76,
+              "agg_tok_s": 38.55,
+              "reps_tpot_ms": [
+                25.1299,
+                25.1495,
+                25.1658
+              ],
+              "reps_agg_tok_s": [
+                38.57,
+                38.55,
+                38.51
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1548.708,
+        "ttft_2k_reps_ms": [
+          1548.708,
+          1550.203,
+          1548.536
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 7
+      },
+      {
+        "cold_first_request_ms": 126.491,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 25.1081,
+              "per_user_tok_s": 39.83,
+              "agg_tok_s": 38.61,
+              "reps_tpot_ms": [
+                25.0772,
+                25.1081,
+                25.1276
+              ],
+              "reps_agg_tok_s": [
+                38.64,
+                38.61,
+                38.57
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 25.1501,
+              "per_user_tok_s": 39.76,
+              "agg_tok_s": 38.54,
+              "reps_tpot_ms": [
+                25.1333,
+                25.1501,
+                25.1656
+              ],
+              "reps_agg_tok_s": [
+                38.57,
+                38.54,
+                38.52
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1548.185,
+        "ttft_2k_reps_ms": [
+          1548.185,
+          1547.903,
+          1548.489
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 8
+      }
+    ],
+    "cocoon_ent_off": [
+      {
+        "round": 0,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      },
+      {
+        "round": 1,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      },
+      {
+        "round": 2,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      },
+      {
+        "round": 3,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      },
+      {
+        "round": 4,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      },
+      {
+        "round": 5,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      },
+      {
+        "round": 6,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      },
+      {
+        "round": 7,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      },
+      {
+        "round": 8,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      }
+    ],
+    "cocoon_core_best": [
+      {
+        "cold_first_request_ms": 133.103,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 12.1928,
+              "per_user_tok_s": 82.02,
+              "agg_tok_s": 76.21,
+              "reps_tpot_ms": [
+                12.1261,
+                12.1928,
+                12.1966
+              ],
+              "reps_agg_tok_s": [
+                76.63,
+                76.21,
+                76.19
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 14.2592,
+              "per_user_tok_s": 70.13,
+              "agg_tok_s": 65.94,
+              "reps_tpot_ms": [
+                14.2518,
+                14.2592,
+                14.3377
+              ],
+              "reps_agg_tok_s": [
+                66.03,
+                65.94,
+                65.6
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1562.568,
+        "ttft_2k_reps_ms": [
+          1562.568,
+          1561.984,
+          1563.413
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 0
+      },
+      {
+        "cold_first_request_ms": 132.865,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 12.1872,
+              "per_user_tok_s": 82.05,
+              "agg_tok_s": 76.22,
+              "reps_tpot_ms": [
+                12.1327,
+                12.1872,
+                12.1989
+              ],
+              "reps_agg_tok_s": [
+                76.61,
+                76.22,
+                76.16
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 14.256,
+              "per_user_tok_s": 70.15,
+              "agg_tok_s": 65.96,
+              "reps_tpot_ms": [
+                14.256,
+                14.2553,
+                14.3699
+              ],
+              "reps_agg_tok_s": [
+                65.99,
+                65.96,
+                65.46
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1568.551,
+        "ttft_2k_reps_ms": [
+          1567.74,
+          1568.551,
+          1568.766
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 1
+      },
+      {
+        "cold_first_request_ms": 133.045,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 12.1541,
+              "per_user_tok_s": 82.28,
+              "agg_tok_s": 76.44,
+              "reps_tpot_ms": [
+                12.1461,
+                12.1541,
+                12.1596
+              ],
+              "reps_agg_tok_s": [
+                76.56,
+                76.44,
+                76.4
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 14.2711,
+              "per_user_tok_s": 70.07,
+              "agg_tok_s": 65.89,
+              "reps_tpot_ms": [
+                14.239,
+                14.2713,
+                14.2711
+              ],
+              "reps_agg_tok_s": [
+                66.07,
+                65.89,
+                65.89
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1561.733,
+        "ttft_2k_reps_ms": [
+          1561.733,
+          1561.666,
+          1562.922
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 2
+      },
+      {
+        "cold_first_request_ms": 133.327,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 12.1592,
+              "per_user_tok_s": 82.24,
+              "agg_tok_s": 76.41,
+              "reps_tpot_ms": [
+                12.1585,
+                12.1592,
+                12.1711
+              ],
+              "reps_agg_tok_s": [
+                76.48,
+                76.41,
+                76.33
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 14.2574,
+              "per_user_tok_s": 70.14,
+              "agg_tok_s": 65.93,
+              "reps_tpot_ms": [
+                14.2506,
+                14.2574,
+                14.2975
+              ],
+              "reps_agg_tok_s": [
+                66.04,
+                65.93,
+                65.77
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1562.111,
+        "ttft_2k_reps_ms": [
+          1562.111,
+          1562.925,
+          1562.069
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 3
+      },
+      {
+        "cold_first_request_ms": 133.961,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 12.1644,
+              "per_user_tok_s": 82.21,
+              "agg_tok_s": 76.37,
+              "reps_tpot_ms": [
+                12.132,
+                12.1644,
+                12.2046
+              ],
+              "reps_agg_tok_s": [
+                76.58,
+                76.37,
+                76.11
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 14.2542,
+              "per_user_tok_s": 70.15,
+              "agg_tok_s": 65.96,
+              "reps_tpot_ms": [
+                14.243,
+                14.2542,
+                14.2948
+              ],
+              "reps_agg_tok_s": [
+                66.05,
+                65.96,
+                65.78
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1564.934,
+        "ttft_2k_reps_ms": [
+          1564.934,
+          1563.669,
+          1566.437
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 4
+      },
+      {
+        "cold_first_request_ms": 132.87,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 12.1466,
+              "per_user_tok_s": 82.33,
+              "agg_tok_s": 76.48,
+              "reps_tpot_ms": [
+                12.1232,
+                12.1466,
+                12.1792
+              ],
+              "reps_agg_tok_s": [
+                76.69,
+                76.48,
+                76.29
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 14.2705,
+              "per_user_tok_s": 70.07,
+              "agg_tok_s": 65.89,
+              "reps_tpot_ms": [
+                14.2577,
+                14.2705,
+                14.2999
+              ],
+              "reps_agg_tok_s": [
+                65.97,
+                65.89,
+                65.77
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1564.302,
+        "ttft_2k_reps_ms": [
+          1562.689,
+          1564.302,
+          1567.245
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 5
+      },
+      {
+        "cold_first_request_ms": 132.824,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 12.1832,
+              "per_user_tok_s": 82.08,
+              "agg_tok_s": 76.26,
+              "reps_tpot_ms": [
+                12.1226,
+                12.1832,
+                12.199
+              ],
+              "reps_agg_tok_s": [
+                76.67,
+                76.26,
+                76.16
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 14.273,
+              "per_user_tok_s": 70.06,
+              "agg_tok_s": 65.89,
+              "reps_tpot_ms": [
+                14.2405,
+                14.273,
+                14.3138
+              ],
+              "reps_agg_tok_s": [
+                66.07,
+                65.89,
+                65.7
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1562.279,
+        "ttft_2k_reps_ms": [
+          1562.481,
+          1562.167,
+          1562.279
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 6
+      },
+      {
+        "cold_first_request_ms": 133.078,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 12.1932,
+              "per_user_tok_s": 82.01,
+              "agg_tok_s": 76.2,
+              "reps_tpot_ms": [
+                12.1364,
+                12.1951,
+                12.1932
+              ],
+              "reps_agg_tok_s": [
+                76.59,
+                76.18,
+                76.2
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 14.2981,
+              "per_user_tok_s": 69.94,
+              "agg_tok_s": 65.77,
+              "reps_tpot_ms": [
+                14.2263,
+                14.2981,
+                14.358
+              ],
+              "reps_agg_tok_s": [
+                66.12,
+                65.77,
+                65.51
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1563.16,
+        "ttft_2k_reps_ms": [
+          1563.16,
+          1562.636,
+          1565.429
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 7
+      },
+      {
+        "cold_first_request_ms": 132.544,
+        "decode": {
+          "prose": {
+            "B=1": {
+              "tpot_ms": 12.1511,
+              "per_user_tok_s": 82.3,
+              "agg_tok_s": 76.45,
+              "reps_tpot_ms": [
+                12.1409,
+                12.1511,
+                12.201
+              ],
+              "reps_agg_tok_s": [
+                76.52,
+                76.45,
+                76.18
+              ]
+            }
+          },
+          "code": {
+            "B=1": {
+              "tpot_ms": 14.2675,
+              "per_user_tok_s": 70.09,
+              "agg_tok_s": 65.91,
+              "reps_tpot_ms": [
+                14.2535,
+                14.2675,
+                14.273
+              ],
+              "reps_agg_tok_s": [
+                66.02,
+                65.91,
+                65.87
+              ]
+            }
+          }
+        },
+        "ttft_2k_ms": 1566.285,
+        "ttft_2k_reps_ms": [
+          1565.433,
+          1566.285,
+          1567.927
+        ],
+        "gpu_util_pct_median": 100.0,
+        "round": 8
+      }
+    ],
+    "cocoon_ent_best": [
+      {
+        "round": 0,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      },
+      {
+        "round": 1,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      },
+      {
+        "round": 2,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      },
+      {
+        "round": 3,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      },
+      {
+        "round": 4,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      },
+      {
+        "round": 5,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      },
+      {
+        "round": 6,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      },
+      {
+        "round": 7,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      },
+      {
+        "round": 8,
+        "error": "HTTP 429: {\"error\":{\"message\":\"KV block pool above high-water mark (90%); retry after 1s\",\"type\":\"rate_limit_error\",\"code\":\"kv_pool_saturated\"}}"
+      }
+    ]
+  },
+  "host_telemetry": [
+    {
+      "round": 0,
+      "phase": "start",
+      "utc": "2026-12-19T09:13:44Z",
+      "gpu_util_pct": 0.0,
+      "vram_used_mib": 1,
+      "power_draw_w": 135.94,
+      "power_limit_w": 420.0,
+      "temp_c": 44.0,
+      "load_avg": [
+        1.15,
+        1.36,
+        1.31
+      ]
+    },
+    {
+      "round": 0,
+      "phase": "end",
+      "utc": "2026-12-19T09:34:14Z",
+      "gpu_util_pct": 0.0,
+      "vram_used_mib": 1,
+      "power_draw_w": 148.61,
+      "power_limit_w": 420.0,
+      "temp_c": 55.0,
+      "load_avg": [
+        1.06,
+        1.17,
+        1.32
+      ]
+    },
+    {
+      "round": 1,
+      "phase": "start",
+      "utc": "2026-12-19T09:34:14Z",
+      "gpu_util_pct": 0.0,
+      "vram_used_mib": 1,
+      "power_draw_w": 148.61,
+      "power_limit_w": 420.0,
+      "temp_c": 55.0,
+      "load_avg": [
+        1.06,
+        1.17,
+        1.32
+      ]
+    },
+    {
+      "round": 1,
+      "phase": "end",
+      "utc": "2026-12-19T09:54:48Z",
+      "gpu_util_pct": 0.0,
+      "vram_used_mib": 1,
+      "power_draw_w": 147.42,
+      "power_limit_w": 420.0,
+      "temp_c": 58.0,
+      "load_avg": [
+        1.88,
+        1.67,
+        1.46
+      ]
+    },
+    {
+      "round": 2,
+      "phase": "start",
+      "utc": "2026-12-19T09:54:48Z",
+      "gpu_util_pct": 0.0,
+      "vram_used_mib": 1,
+      "power_draw_w": 147.42,
+      "power_limit_w": 420.0,
+      "temp_c": 58.0,
+      "load_avg": [
+        1.88,
+        1.67,
+        1.46
+      ]
+    },
+    {
+      "round": 2,
+      "phase": "end",
+      "utc": "2026-12-19T10:15:22Z",
+      "gpu_util_pct": 0.0,
+      "vram_used_mib": 1,
+      "power_draw_w": 143.84,
+      "power_limit_w": 420.0,
+      "temp_c": 56.0,
+      "load_avg": [
+        1.16,
+        1.16,
+        1.34
+      ]
+    },
+    {
+      "round": 3,
+      "phase": "start",
+      "utc": "2026-12-19T10:15:22Z",
+      "gpu_util_pct": 0.0,
+      "vram_used_mib": 1,
+      "power_draw_w": 143.84,
+      "power_limit_w": 420.0,
+      "temp_c": 56.0,
+      "load_avg": [
+        1.16,
+        1.16,
+        1.34
+      ]
+    },
+    {
+      "round": 3,
+      "phase": "end",
+      "utc": "2026-12-19T10:35:53Z",
+      "gpu_util_pct": 0.0,
+      "vram_used_mib": 1,
+      "power_draw_w": 146.82,
+      "power_limit_w": 420.0,
+      "temp_c": 58.0,
+      "load_avg": [
+        1.08,
+        1.2,
+        1.34
+      ]
+    },
+    {
+      "round": 4,
+      "phase": "start",
+      "utc": "2026-12-19T10:35:53Z",
+      "gpu_util_pct": 0.0,
+      "vram_used_mib": 1,
+      "power_draw_w": 146.82,
+      "power_limit_w": 420.0,
+      "temp_c": 58.0,
+      "load_avg": [
+        1.08,
+        1.2,
+        1.34
+      ]
+    },
+    {
+      "round": 4,
+      "phase": "end",
+      "utc": "2026-12-19T10:56:25Z",
+      "gpu_util_pct": 0.0,
+      "vram_used_mib": 1,
+      "power_draw_w": 146.27,
+      "power_limit_w": 420.0,
+      "temp_c": 55.0,
+      "load_avg": [
+        0.98,
+        1.27,
+        1.43
+      ]
+    },
+    {
+      "round": 5,
+      "phase": "start",
+      "utc": "2026-12-19T10:56:25Z",
+      "gpu_util_pct": 0.0,
+      "vram_used_mib": 1,
+      "power_draw_w": 146.27,
+      "power_limit_w": 420.0,
+      "temp_c": 55.0,
+      "load_avg": [
+        0.98,
+        1.27,
+        1.43
+      ]
+    },
+    {
+      "round": 5,
+      "phase": "end",
+      "utc": "2026-12-19T11:16:57Z",
+      "gpu_util_pct": 0.0,
+      "vram_used_mib": 1,
+      "power_draw_w": 145.14,
+      "power_limit_w": 420.0,
+      "temp_c": 58.0,
+      "load_avg": [
+        1.13,
+        1.21,
+        1.36
+      ]
+    },
+    {
+      "round": 6,
+      "phase": "start",
+      "utc": "2026-12-19T11:16:57Z",
+      "gpu_util_pct": 0.0,
+      "vram_used_mib": 1,
+      "power_draw_w": 145.14,
+      "power_limit_w": 420.0,
+      "temp_c": 58.0,
+      "load_avg": [
+        1.13,
+        1.21,
+        1.36
+      ]
+    },
+    {
+      "round": 6,
+      "phase": "end",
+      "utc": "2026-12-19T11:37:27Z",
+      "gpu_util_pct": 0.0,
+      "vram_used_mib": 1,
+      "power_draw_w": 143.62,
+      "power_limit_w": 420.0,
+      "temp_c": 55.0,
+      "load_avg": [
+        1.39,
+        1.27,
+        1.27
+      ]
+    },
+    {
+      "round": 7,
+      "phase": "start",
+      "utc": "2026-12-19T11:37:27Z",
+      "gpu_util_pct": 0.0,
+      "vram_used_mib": 1,
+      "power_draw_w": 143.62,
+      "power_limit_w": 420.0,
+      "temp_c": 55.0,
+      "load_avg": [
+        1.39,
+        1.27,
+        1.27
+      ]
+    },
+    {
+      "round": 7,
+      "phase": "end",
+      "utc": "2026-12-19T11:57:58Z",
+      "gpu_util_pct": 0.0,
+      "vram_used_mib": 1,
+      "power_draw_w": 147.41,
+      "power_limit_w": 420.0,
+      "temp_c": 58.0,
+      "load_avg": [
+        3.2,
+        1.97,
+        1.54
+      ]
+    },
+    {
+      "round": 8,
+      "phase": "start",
+      "utc": "2026-12-19T11:57:58Z",
+      "gpu_util_pct": 0.0,
+      "vram_used_mib": 1,
+      "power_draw_w": 147.41,
+      "power_limit_w": 420.0,
+      "temp_c": 58.0,
+      "load_avg": [
+        3.2,
+        1.97,
+        1.54
+      ]
+    },
+    {
+      "round": 8,
+      "phase": "end",
+      "utc": "2026-12-19T12:18:28Z",
+      "gpu_util_pct": 0.0,
+      "vram_used_mib": 1,
+      "power_draw_w": 146.6,
+      "power_limit_w": 420.0,
+      "temp_c": 56.0,
+      "load_avg": [
+        1.07,
+        1.23,
+        1.4
+      ]
+    }
+  ],
+  "utc_timestamp": "2026-12-19T12:18:28Z",
+  "evidence_signature": null,
+  "status": "provisional"
+}

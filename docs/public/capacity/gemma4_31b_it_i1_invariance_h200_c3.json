@@ -1,0 +1,1282 @@
+{
+  "schema": "cocoon-evidence/v3",
+  "kind": "i1_invariance_runs_tier_c3",
+  "status": "provisional",
+  "evidence_signature": null,
+  "utc_time": "2026-12-13T08:25:22.112600+00:00",
+  "git_commit": "b4e6456463a7231232d541917d622096ef6496bb",
+  "dirty": false,
+  "engine_build_id": "fde033bb354dc2036ee169ddc627245dc0934aaa2bd7f39a864a1ef26bff8f83",
+  "binary_sha256": "d5879b64763e2088301ef79f89c98d7a25bcfeb07dff699e32781f8d352c23be",
+  "numeric_profile_sha256": "f8a9a020acbf817547b1338507753453d8b9d7a66b400fd613c5142ab230dba4",
+  "ptx_module_hashes": {
+    "ptx": "9e43aaf3477d4ea5ea88b3cc3b372b5692b8c46f85dca88d867531980e274a04",
+    "ptx_blocks_fast": "87b48a434093542927b9775afc305cfe18e0734e6b427bda9bc96a5ccfc7b480",
+    "ptx_decode_hmma": "577ac0f4c5b6186bf0eaf2a3a4f0c05bccd6c0e873c853cbd1ed995cd8ff1423",
+    "ptx_dflash2": "65051c3beb491dd97f33ad0852d00944c077eebc292a70f066776b83cbad515d",
+    "ptx_dflash2_fast": "27f3aae097dce9b523b9861558bc0514366a1b4572a2302a73ef29c7b97135bc",
+    "ptx_dflash2_verify": "65adacaee33826d8891511c7d9bf358153937163f4aba55de66d4ed9ed9847a1",
+    "ptx_dsv41_ep": "34505e296242afbc332ba991f6df5325dab3ae06c77a4d7a9ed3473fa009d581",
+    "ptx_exl3": "ec6053884edb5c538ba721867140d1a5fef41cfe9a16af4c207308e1a892e430",
+    "ptx_fp8_tc": "cfb54550a5d4c204060d8faebbd9e2b0a40a4e776c75d672b6364317b3e995a4",
+    "ptx_gdn_wy": "ef1814731553202cd1d390079b857643b8083d378a7817d3e1e5122833dde9fb",
+    "ptx_gdn_wy64": "853a18cf4e30a7f3d5f912cef71e1ee13d8ce6d574383dd1cfa5fd1de56d1d1e",
+    "ptx_gemma4": "060c6038e5906df124c80276374c6e2b20b96a91f7a6a4c3e8c6217c649b0d5e",
+    "ptx_hopper_b32_decode": "06c7d9316ad6441b22928da05bb570f2d11147f625c61bb8e946f8a178192c65",
+    "ptx_hopper_b32_fast": "e66eda16c04fb754d022cb317bcbf71aeb521a5db8aeaa52c63231b1b0fed340",
+    "ptx_hopper_b32_opt": "144b056591e13771ad0f5e0674b6c619f81c94a63dbc26898d5ece7c0f479d8e",
+    "ptx_hopper_b32_prefill": "667c576ccb602091dedf72beeaa2ef2e033716cd0a613d348d9db4cce6831d5c",
+    "ptx_hopper_blocks": "cbc7d6751d4cc9850c16ee38b78722491fab7083939905110a9d90cff0a84aaa",
+    "ptx_hopper_fp8_pp": "335eb8b0f1ac19dcc8b8f5af8a7586475bf08a92e6798adf4c0c0886b3724e2f",
+    "ptx_hopper_i2_attn": "bf1002c4967fb32387c12a5637e243cdf61082d815e3526effa1d4b6bbbbad6d",
+    "ptx_hopper_i2_fast": "51762ead82bfe3c81943608808613c77127a2192060ce70b92919e9c5d0a8e5c",
+    "ptx_hopper_i2_fast2": "5902b2cf72076b9782da5e73fe91a65be538b3df54737ce9cb8f423449cc57a4",
+    "ptx_hopper_i2_moe": "f1b2ea97f6c5006a68a1dc42d83dc4326baec81d933947a3ce83a2ae24acfefa",
+    "ptx_hopper_q38_fast": "d6012fbf26e1827acfb68d4d6a6aea2076ecbc93f6ef7714a82d0d716209457d",
+    "ptx_hopper_q38_fast2": "d5774cff7bb8766db8b2ef6031132310dbcd1b5e05910cbe2c3657733f086e95",
+    "ptx_hopper_q38_tma": "b6ba8468340900b8b6dea44319281ff297dbaebec39c283e395b1becc1afda6a",
+    "ptx_hopper_w8a8_fine": "65d330e8d23e16a9ff1e6a4a0f407b9a1d4aeb3d275d3793389c31f1fc827bf0",
+    "ptx_hopper_wgmma": "5e5e7fcef5affd427948bbbb40639c5bdb30eae6018ce0ba2689ffa27219db5b",
+    "ptx_inkling2": "6004d6832260e7e6a178aa841e95e4c9360b50875656644a23ef1da4c438403d",
+    "ptx_ops": "d6a30cd8dc6c03cf92d3aa682b5edab3261c2d5eb3fed49ee8d1363ae4dc6f99",
+    "ptx_qsa": "ef30cb5191d062bf4fa7cc58f2abc214ae9f6155412bbb2f3c4ce28a6968756b",
+    "ptx_qwen4": "e234daaad342c42194df0d7a9e3d6f4b2eb016f93f61a57b7c5d51cfe92a60dd",
+    "ptx_v115_fast": "eb52480e4bfa0eee83c3ba994cf45daab468ecb4e16e7abe8ce3cd3ef442c03b"
+  },
+  "batch_invariant": true,
+  "command_line": "/tmp/cocoon-serve-r26-stripped --model /models/gemma-4-31b-it --profile attested --host 127.0.0.1 --port 18931 --max-batch 8 --max-seq 4096 --no-ledger",
+  "cocoon_env": {},
+  "model": "Gemma-4-31B-IT",
+  "quant_mode": "bf16/BF16",
+  "gpu_model": "NVIDIA H200 NVL",
+  "driver_version": "580.178.04",
+  "gpu_pcie_link_width": "Gen5 x8",
+  "power_limit": "600.00 W",
+  "power_default_limit": "600.00 W",
+  "other_gpu_processes": [
+    "3033437, /tmp/cocoon-serve-r26-stripped, 92060 MiB"
+  ],
+  "input_set": "benchmarks/inputs/frozen/f2_heldout_1000.jsonl[:200]",
+  "input_set_sha256": "aca62f57959af5ec77082f4672cd638b6f7541715f7820ed0780289d6b2b8f4d",
+  "summary": {
+    "total_request_pairs": 600,
+    "total_mismatches": 0,
+    "exact_pass": true,
+    "axes": {
+      "batch_composition_b8": {
+        "pairs": 200,
+        "mismatches": 0
+      },
+      "arrival_order_reversed_b8": {
+        "pairs": 200,
+        "mismatches": 0
+      },
+      "restart_persistence_b8": {
+        "pairs": 200,
+        "mismatches": 0
+      }
+    }
+  },
+  "per_item": [
+    {
+      "i": 0,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 1,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 2,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 3,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 4,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 5,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 6,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 7,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 8,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 9,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 10,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 11,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 12,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 13,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 14,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 15,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 16,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 17,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 18,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 19,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 20,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 21,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 22,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 23,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 24,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 25,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 26,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 27,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 28,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 29,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 30,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 31,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 32,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 33,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 34,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 35,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 36,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 37,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 38,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 39,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 40,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 41,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 42,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 43,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 44,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 45,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 46,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 47,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 48,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 49,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 50,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 51,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 52,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 53,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 54,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 55,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 56,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 57,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 58,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 59,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 60,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 61,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 62,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 63,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 64,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 65,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 66,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 67,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 68,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 69,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 70,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 71,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 72,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 73,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 74,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 75,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 76,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 77,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 78,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 79,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 80,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 81,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 82,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 83,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 84,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 85,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 86,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 87,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 88,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 89,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 90,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 91,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 92,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 93,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 94,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 95,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 96,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 97,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 98,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 99,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 100,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 101,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 102,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 103,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 104,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 105,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 106,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 107,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 108,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 109,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 110,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 111,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 112,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 113,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 114,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 115,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 116,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 117,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 118,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 119,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 120,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 121,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 122,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 123,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 124,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 125,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 126,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 127,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 128,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 129,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 130,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 131,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 132,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 133,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 134,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 135,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 136,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 137,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 138,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 139,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 140,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 141,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 142,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 143,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 144,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 145,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 146,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 147,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 148,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 149,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 150,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 151,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 152,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 153,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 154,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 155,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 156,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 157,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 158,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 159,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 160,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 161,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 162,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 163,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 164,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 165,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 166,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 167,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 168,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 169,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 170,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 171,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 172,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 173,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 174,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 175,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 176,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 177,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 178,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 179,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 180,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 181,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 182,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 183,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 184,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 185,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 186,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 187,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 188,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 189,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 190,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 191,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 192,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 193,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 194,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 195,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 196,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 197,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 198,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    },
+    {
+      "i": 199,
+      "comp_eq": true,
+      "arr_eq": true,
+      "rst_eq": true
+    }
+  ]
+}

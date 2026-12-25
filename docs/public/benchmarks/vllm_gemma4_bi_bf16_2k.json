@@ -1,0 +1,39 @@
+{
+  "engine": "vllm-bi-bf16-gemma4",
+  "model": "gemma-4-31b-it",
+  "quant_class": "BF16-batch-invariant",
+  "mtp": "0",
+  "target_context_tokens": 2048,
+  "verified_prompt_tokens": 1981,
+  "max_tokens": 128,
+  "results": {
+    "B=1": {
+      "batch": 1,
+      "prompt_tokens_mean": 1977.0,
+      "gen_tokens_total": 128,
+      "wall_s": 8.716,
+      "decode_window_s": 8.384,
+      "ttft_p50_ms": 329.76,
+      "ttft_p95_ms": 329.76,
+      "tpot_p50_ms": 66.02,
+      "per_user_decode_tok_s": 15.15,
+      "agg_decode_tok_s": 15.27,
+      "total_tok_s": 241.52
+    },
+    "B=8": {
+      "batch": 8,
+      "prompt_tokens_mean": 1983.2,
+      "gen_tokens_total": 1024,
+      "wall_s": 10.912,
+      "decode_window_s": 10.607,
+      "ttft_p50_ms": 1524.54,
+      "ttft_p95_ms": 2408.49,
+      "tpot_p50_ms": 73.39,
+      "per_user_decode_tok_s": 13.62,
+      "agg_decode_tok_s": 96.54,
+      "total_tok_s": 1547.81
+    }
+  },
+  "timestamp_utc": "2026-12-07T04:37:46Z",
+  "report_sha256": "95d2150690848d3ddc347b8f53d3136a221d0a17a4c6f5a81baa05b8a52b7f27"
+}

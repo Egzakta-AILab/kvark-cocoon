@@ -1,0 +1,264 @@
+{
+  "schema": "cocoon-evidence/3",
+  "experiment": "raw_f32_logits_invariance_sm89_rtx6000ada_qwen38_r99",
+  "hardware_source": "rented",
+  "generated_utc": "2026-12-19T02:55:33Z",
+  "utc_timestamp": "2026-12-19T02:55:33Z",
+  "model_name": "Qwen3.8-27B-NVFP4",
+  "scope_of_invariance": "within one GPU architecture family (Ada sm_89: RTX 6000 Ada Generation 48 GB driver 620.70.06, cycle3-r99; baseline raw f32 logits hash across 60842 positions / 15,108,285,440 raw f32 logits)",
+  "hash_scope": "raw_f32_logits_every_position",
+  "invariance_axes": [
+    "temperature_greedy_and_seeded",
+    "within_gpu_family_sm89"
+  ],
+  "edition": "core",
+  "cargo_features": [],
+  "git_commit": "e428c11931e93646d6df9d434989113f5ac3bc22",
+  "engine_build_id": "0e188aac7d823a2673a52c72162dcdfde5747dee63175afba2bb9e5e9f008b9d",
+  "dirty": false,
+  "binary_sha256": "60ffb8bf1f6fe16f0baab27a132dc16cbfd098606045f6a56bf16ea7c98e466b",
+  "numeric_profile_sha256": "899cfefa9781890a4d33394b0107e8fa712b56c95186bcd38e592321c960eb20",
+  "batch_invariant": true,
+  "ptx_module_hashes": {
+    "ptx": "9e43aaf3477d4ea5ea88b3cc3b372b5692b8c46f85dca88d867531980e274a04",
+    "ptx_ada_prefill": "513b1f145c702f48bccd45262a314ca12e6f39b58bbd9344487cbe5322138606",
+    "ptx_ada_prefill_v2": "30e19e0f0979e94aa23d21fb68cbf89c0d54f309f22137241e442ddda00143ab",
+    "ptx_blocks_fast": "87b48a434093542927b9775afc305cfe18e0734e6b427bda9bc96a5ccfc7b480",
+    "ptx_blocks_moe": "f5b4572d0752d3e7676eba8d796008dade6efc52e94729c751263171442a7cdc",
+    "ptx_blocks_moe_fast": "07a1dcbeb737d45ad274d309de3b0d6f0593719d13bdf72017d2db3c8b2142b9",
+    "ptx_decode_hmma": "577ac0f4c5b6186bf0eaf2a3a4f0c05bccd6c0e873c853cbd1ed995cd8ff1423",
+    "ptx_dflash2": "65051c3beb491dd97f33ad0852d00944c077eebc292a70f066776b83cbad515d",
+    "ptx_dflash2_fast": "27f3aae097dce9b523b9861558bc0514366a1b4572a2302a73ef29c7b97135bc",
+    "ptx_dflash2_gen": "6dde582d092bcfeefb90e2f2212d07bf4faf7425cb2aca52928f124bb5d47729",
+    "ptx_dflash2_verify": "65adacaee33826d8891511c7d9bf358153937163f4aba55de66d4ed9ed9847a1",
+    "ptx_dsv41_ep": "34505e296242afbc332ba991f6df5325dab3ae06c77a4d7a9ed3473fa009d581",
+    "ptx_exl3": "ec6053884edb5c538ba721867140d1a5fef41cfe9a16af4c207308e1a892e430",
+    "ptx_fp8_tc": "cfb54550a5d4c204060d8faebbd9e2b0a40a4e776c75d672b6364317b3e995a4",
+    "ptx_gdn_wy": "ef1814731553202cd1d390079b857643b8083d378a7817d3e1e5122833dde9fb",
+    "ptx_gdn_wy64": "853a18cf4e30a7f3d5f912cef71e1ee13d8ce6d574383dd1cfa5fd1de56d1d1e",
+    "ptx_gemma4": "060c6038e5906df124c80276374c6e2b20b96a91f7a6a4c3e8c6217c649b0d5e",
+    "ptx_gemma4_fast": "eca204d0e83433e352325c3d934242c2d85900019b5361e3c76a41d0efae4bc5",
+    "ptx_hopper_q38_f32": "9546101fbeb336171af5a5ff3f5b2d8d793060f249883dffcfc4cdedc494ede7",
+    "ptx_inkling2": "6004d6832260e7e6a178aa841e95e4c9360b50875656644a23ef1da4c438403d",
+    "ptx_nvfp4_dense": "e93a5c773860222b9d99c39e068c0d0aa221b8e9b8831dcb44de4b9643629958",
+    "ptx_nvfp4_fast": "9650b2568559c941ab22c03ba73d730bc2b4cb435566b69e941aa7fe00344fca",
+    "ptx_ops": "d6a30cd8dc6c03cf92d3aa682b5edab3261c2d5eb3fed49ee8d1363ae4dc6f99",
+    "ptx_qsa": "ef30cb5191d062bf4fa7cc58f2abc214ae9f6155412bbb2f3c4ce28a6968756b",
+    "ptx_qwen4": "e234daaad342c42194df0d7a9e3d6f4b2eb016f93f61a57b7c5d51cfe92a60dd",
+    "ptx_sm120_bf16_fast": "ab373d1daed42e555ab86c688661364ca4112780e91001fb683d6a8b81e5a5c0",
+    "ptx_sm120_decode": "edf4c02874805f7f2f82d481ae75159ffd828d7c817b3903225fa66d75e5fb5d",
+    "ptx_sm120_fast10": "82623c3cd3cef4d9e7fad30edf8709a2b3f5d4f8b8d0d91888a5453cb7bb6d63",
+    "ptx_sm120_fast11": "a87145e84086c7eed9cadab7fd0062803ce0be4c6facbffc9ea65012c1c105af",
+    "ptx_sm120_fast12": "0134af591b751fa5fea7cf974b0e1d761eb7c0c1966e9c19c25813173eb002f1",
+    "ptx_sm120_fast13": "dc06f75a0d2e90edfff5a4c26780bb7701b4946b4bdbe8550925e2ef0b4ae380",
+    "ptx_sm120_fast14": "8c470c36ab5969fb86bfe652ccab938b36048a5e5b60717794fa8f77dbe32bab",
+    "ptx_sm120_fast15": "b7ff008848882e56f6df617ef44ee026a41b4d63dd5e3ce5c0c2b8e881fda379",
+    "ptx_sm120_fast16": "abf2b74a29f22c61afc90012add49e96c04a7b9e3af178441d81288627e4aaf5",
+    "ptx_sm120_fast17": "fa00e9877abc3e0de84928ccbc20bef3da9df34d3aaddd8ae0dc77889a318d00",
+    "ptx_sm120_fast18": "2167e48ed329327a3dec5eb0f5d371ba2b6f1d765e1625c719ef5f2f0e63ba0f",
+    "ptx_sm120_fast19": "4964cd889a38e2f097dcc973fbffaf9690bd72b3e762a52738429e8a53adc688",
+    "ptx_sm120_fast2": "31444ca2d55130ff6496bd118731e07506eb8896881b000320ef19f655faa8e4",
+    "ptx_sm120_fast20": "b9149fdf7ff4a0bb9c6c8e08a7b041ce5274d4380446f3a6426a30bd6ff6f2c9",
+    "ptx_sm120_fast25": "524bf5f1cc8133b27410a48aa90ef92fd34046f005e26ba283ef8bf8f872c043",
+    "ptx_sm120_fast26": "c136d95ebd179ca4ba3cc0f4740b816aa65ffc1ef9e0703a540a23eeaa43514c",
+    "ptx_sm120_fast27": "f0762ac8429d669586e6b30672ca4f4d12cccee8374002b63f606cf6592e52ad",
+    "ptx_sm120_fast3": "c25f08c9cbbf04d0b8be227fce18e7d5d27df3b1ecd25ae5815685286fd87f00",
+    "ptx_sm120_fast4": "8b68035538810479dde8322bf22d46d572ac6017d4d37b413b2ec08e98c66034",
+    "ptx_sm120_fast5": "7c7a42a6f47b2e00190c2d18dbb28c455c5b708585345187ef2e8e5dc88923eb",
+    "ptx_sm120_fast6": "9b47c705522c8d9a642d654001f396d764faa6e809efb8e7d4f0aac3c0e3d8ff",
+    "ptx_sm120_fast7": "65e065ba852e259e5b18ae4e9d9b403e113112d79c86662b6cd0fc6be6f08e2c",
+    "ptx_sm120_fast8": "6a25747cd35fe1001a2b37852755278d8e83c8cb81db898eb06e98c7eff29843",
+    "ptx_sm120_fast9": "7eb1e2843fe7279ffe95edef99bb763e4cda9e1ccdc1505fd34b0194ed8d84e1",
+    "ptx_sm120_fp4": "24e0c401c676e1dc6c6b8483c5ac7ee6dd12fa0dd2d3f506469b42ae072b4982",
+    "ptx_sm120_tp_fast": "61161cf3f55a3d67cfb00cd4a054bc8590ae8dd3f4d3ad41d75548b989af58a0",
+    "ptx_sm120_tp_fp8": "3c5d55d383753af31c865801c024e18172fb4e61ddeff826c1b2820383b6b814",
+    "ptx_sm120_tp_prefill": "c45321897da10f9482a84336450212830cecbfe3db7b9305550d0cbb99b3a083",
+    "ptx_v115_fast": "4e4e15ff1fbb97af3bd4f9146dd31f4a171364772953e3dfc7193b8a500c7410"
+  },
+  "command_line": "infer-bin-core --model qwen38-27b-nvfp4 --profile attested --max-seq 2048 --eval-trajectory-batch 1 --eval-gen-logits-sha invariance_logits_100_{t0,t08}_c3.jsonl (RTX 6000 Ada #<redacted-instance>, cycle3-r99)",
+  "cocoon_env": {},
+  "input_set_sha256": "3b357c2a734f1774068360ea6e2c751d0fc521904bb8bc116c5d934a4399f4cf",
+  "gpu_model": "NVIDIA RTX 6000 Ada Generation",
+  "driver_version": "620.70.06",
+  "gpu_pcie_link_gen": 4,
+  "gpu_pcie_link_width": 16,
+  "gpu_power_limit_w": 300.0,
+  "gpu_default_power_limit_w": 300.0,
+  "power_limited": false,
+  "other_gpu_processes": [],
+  "scoreboard_eligible": true,
+  "eligibility_labels": [],
+  "d2_machine_record": {
+    "hardware_source": "rented",
+    "country": "US",
+    "datacenter": false,
+    "verified": true,
+    "gpu_frac": 1.0,
+    "dph_total_usd": 0.6259,
+    "gpu_count": 1,
+    "gpus": [
+      {
+        "index": 0,
+        "name": "NVIDIA RTX 6000 Ada Generation",
+        "driver_version": "620.70.06",
+        "pcie_gen": 1,
+        "pcie_gen_max": 4,
+        "pcie_width": 16,
+        "pcie_width_max": 16,
+        "power_limit_w": 300.0,
+        "default_power_limit_w": 300.0,
+        "vram_mib": 49140
+      }
+    ],
+    "gpu_model": "NVIDIA RTX 6000 Ada Generation",
+    "driver_version": "620.70.06",
+    "gpu_pcie_link_gen": 1,
+    "gpu_pcie_link_width": 16,
+    "gpu_power_limit_w": 300.0,
+    "gpu_default_power_limit_w": 300.0,
+    "power_limited": false,
+    "x1_link": false,
+    "pcie_topology_type": "nvlink_present",
+    "gpu_compute_apps_before": [],
+    "other_gpu_processes": [],
+    "nvlink_status": "GPU 0: NVIDIA RTX 6000 Ada Generation (UUID: GPU-875dae26-a9bc-f0a9-236b-cb8228bed3ed)\nDevice does not have or support Nvlink",
+    "pcie_topology_matrix": "\u001b[4mGPU0\tCPU Affinity\tNUMA Affinity\tGPU NUMA ID\u001b[0m\nGPU0\t X \t0-19\t0\t\tN/A\n\nLegend:\n\n  X    = Self\n  SYS  = Connection traversing PCIe as well as the SMP interconnect between NUMA nodes (e.g., QPI/UPI)\n  NODE = Connection traversing PCIe as well as the interconnect between PCIe Host Bridges within a NUMA node\n  PHB  = Connection traversing PCIe as well as a PCIe Host Bridge (typically the CPU)\n  PXB  = Connection traversing multiple PCIe bridges (without traversing the PCIe Host Bridge)\n  PIX  = Connection traversing at most a single PCIe bridge\n  NV#  = Connection traversing a bonded set of # NVLinks",
+    "cpu_model": "Intel(R) Core(TM) Ultra 7 265K",
+    "vcpus": 20,
+    "ram_gib": 93.57,
+    "disk_lsblk": "NAME    MODEL                                    TRAN   ROTA  SIZE\nnvme0n1 Sabrent SB-RKT5-2TB                      nvme      0  1.8T",
+    "disk_read_mb_s_cached_probe": 11923.1,
+    "kernel": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "recorded_utc": "2026-12-18T22:37:18Z"
+  },
+  "weights_manifest": {
+    "repo": "nvidia/Qwen3.8-27B-NVFP4",
+    "revision": "482ca0f3832238542f8f5295dde86b5f22711d80",
+    "license": "Apache-2.0",
+    "weights_manifest_sha256": "87b1b1d077ed1e962cf86ede883fbf314ebbb1023cad5a6ed9807dd9ffb7ba86",
+    "files": [
+      {
+        "path": ".quant_summary.txt",
+        "bytes": 318035,
+        "sha256": "0f8818b69fa46381899bdc72833805409e6ca9771f9c34e5f3dcf4674da9a3a1"
+      },
+      {
+        "path": "LICENSE",
+        "bytes": 11544,
+        "sha256": "bbedc3fda3305820b977265f01b8619d87570a6739de3a5582c3464840f1e57a"
+      },
+      {
+        "path": "chat_template.jinja",
+        "bytes": 8952,
+        "sha256": "c3cf9e34abf4f9e36c2d72165aa9c132d3e2a725b6c2586aaa3a8af9d7a81041"
+      },
+      {
+        "path": "config.json",
+        "bytes": 87506,
+        "sha256": "71fa01bb64de20971045cd82a82c0ebb25a54e1b0a3f09ef23cf5479e9c54df8"
+      },
+      {
+        "path": "generation_config.json",
+        "bytes": 214,
+        "sha256": "8a3a817a9d330f6f9e62f048fe62a48594946c4a5c4cb314a8011316d5094986"
+      },
+      {
+        "path": "hf_quant_config.json",
+        "bytes": 53760,
+        "sha256": "5f4aaa9e462ddb26a9790ab459eee69d100b9ade7541f0c86038e925c013f80b"
+      },
+      {
+        "path": "merges.txt",
+        "bytes": 3353259,
+        "sha256": "a9d356d7bdf1ef4949e3e748e95b8e10ad9d4e2e838eddc38a0a7b6b94d1db8d"
+      },
+      {
+        "path": "model-00001-of-00003.safetensors",
+        "bytes": 9965652544,
+        "sha256": "7d0fd155118901373eb0fd13ed3aae68f95be747bc205be72ebc41739c25ee80"
+      },
+      {
+        "path": "model-00002-of-00003.safetensors",
+        "bytes": 9985757064,
+        "sha256": "98a7e9486baa860c792c9463a770cb9d017696bdd17606300a5b9334149f4c27"
+      },
+      {
+        "path": "model-00003-of-00003.safetensors",
+        "bytes": 1970287672,
+        "sha256": "0506ad35dc21469708e7813bd76c592cef08bd0317b4a1fe899745ebe2435271"
+      },
+      {
+        "path": "model.safetensors.index.json",
+        "bytes": 214866,
+        "sha256": "7aa103a2582b7d26631988de33dea19e8a308ee9c239e8e14feb374af30905e2"
+      },
+      {
+        "path": "preprocessor_config.json",
+        "bytes": 390,
+        "sha256": "27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516"
+      },
+      {
+        "path": "processor_config.json",
+        "bytes": 1191,
+        "sha256": "d89ef49ce9cd37fbf510158e13c1ef063d9286411c1ec9049932dbe0487143b1"
+      },
+      {
+        "path": "tokenizer.json",
+        "bytes": 12809320,
+        "sha256": "0997f410c57a1f4e53b09e4be8f4a172d90edd9564368fb0847030937229b9f3"
+      },
+      {
+        "path": "tokenizer_config.json",
+        "bytes": 1121,
+        "sha256": "e5d078b00e6c1223b32444db8c1001dc71d86ceef8ee706b5bf084c3a43a1f9c"
+      },
+      {
+        "path": "video_preprocessor_config.json",
+        "bytes": 385,
+        "sha256": "7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13"
+      },
+      {
+        "path": "vocab.json",
+        "bytes": 6722759,
+        "sha256": "ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003"
+      }
+    ]
+  },
+  "weights_manifest_sha256": "87b1b1d077ed1e962cf86ede883fbf314ebbb1023cad5a6ed9807dd9ffb7ba86",
+  "total_positions_verified": 60842,
+  "total_f32_logits_verified": 15108285440,
+  "passes": {
+    "T0_greedy": {
+      "hash_scope": "raw_f32_logits_every_position",
+      "input_sha256": "3b357c2a734f1774068360ea6e2c751d0fc521904bb8bc116c5d934a4399f4cf",
+      "n_prompts": 100,
+      "total_positions_hashed": 31308,
+      "total_tokens_generated": 31213,
+      "combined_logits_sha256": "fc240fac522f10248feb432065bcec5fca046a3902f012d6fa0d8aaf66d2f528",
+      "combined_text_sha256": "507b2ff73b0408d21f66dc956f11e1307451614589dd0e36b9788ee61f91e415"
+    },
+    "T08_seeded": {
+      "hash_scope": "raw_f32_logits_every_position",
+      "input_sha256": "8feeb811c19dbc5957ea517a3b3cc8de0f2f21d2a1e88b0b025ea43d277bee6a",
+      "n_prompts": 100,
+      "total_positions_hashed": 29534,
+      "total_tokens_generated": 29441,
+      "combined_logits_sha256": "38f28658f0c26d51b40a44b025380c9de10f3473faff95d2986ac0f27e30305d",
+      "combined_text_sha256": "c5525057174da15dff3c0d35863044d30edf269d294a8d651e138d00475697d5"
+    }
+  },
+  "per_item": [
+    {
+      "pass": "T0_greedy",
+      "n_prompts": 100,
+      "positions": 31308
+    },
+    {
+      "pass": "T08_seeded",
+      "n_prompts": 100,
+      "positions": 29534
+    }
+  ],
+  "status": "provisional",
+  "evidence_signature": null
+}

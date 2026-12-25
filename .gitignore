@@ -1,0 +1,22 @@
+/target
+target*/
+target-*/
+/models
+/.licenses
+/records
+*.ccn
+*.cmap
+*.safetensors
+*.bin
+*.gguf
+*.key
+*.tgz
+*.tar.gz
+*.log
+!docs/public/logs/*.log
+tmp_*
+.DS_Store
+Thumbs.db
+Claude outputs/
+__pycache__/
+*.pyc

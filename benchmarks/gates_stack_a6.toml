@@ -1,0 +1,65 @@
+# Kvark Cocoon — Pre-Registered Gate Thresholds: Work Order #3, Amendment 6 (Stack Run)
+#
+# Committed strictly BEFORE the first Amendment 6 stack run (Rule R1).
+# No previously registered gate file is edited. All verdicts remain "Pending controller decision" (Rule R2).
+
+schema = "cocoon-gates/stack-a6-1"
+registered_by = "controller-amendment-6"
+
+[stack_a6.workload]
+suites = ["gpqa_diamond", "aime", "livecodebench_v6", "ifeval", "mmlu_pro"]
+concurrency_in_flight = 24
+max_tokens = 65536
+thinking = true
+seeds = "fixed_per_question"
+arms = [
+  "arm1_vllm_base",
+  "arm2_cocoon_base",
+  "arm3_vllm_recipe",
+  "arm4_cocoon_recipe",
+]
+report = [
+  "correct_answers_per_gpu_hour",
+  "ratio_4_over_1",
+  "product_2_over_1_times_3_over_1",
+  "accuracy_per_suite_paired_bootstrap_ci95",
+  "reasoning_tokens_per_answer",
+  "single_request_time_per_answer_s",
+  "repeat_diff_count_all_arms",
+  "horizon_calib_c1_c4",
+]
+per_request_log_schema = [
+  "id",
+  "suite",
+  "seed",
+  "correct",
+  "thinking_tokens",
+  "completion_tokens",
+  "latency_s",
+]
+
+[stack_a6.pair1_qwen38_sparkle10_h200]
+hardware = "1x NVIDIA H200 NVL (in-house, bridge-group topology)"
+base_model = "Qwen/Qwen3.8-27B-FP8"
+recipe_model = "Egzakta/Kvark-Sparkle-1.0-27B-FP8"
+recipe_revision = "e4a1a3993ee95531b0a37125000132bc469672d4"
+recipe_license = "Apache-2.0"
+prerequisite = "Qwen3.8-27B Arena A fidelity and invariance pass on clean tagged build; Sparkle-1.0 at runs tier"
+accuracy_gate_arm4_vs_arm1 = "horizon_c1_c4"   # C1 ratio>=1.20 & CI_low>=1.00, C2 acc_diff>=-2.0pp & CI_low>=-5.0pp, C3/C4 per cocoon-horizon-calib
+arm2_repeat_diffs_max = 0
+arm4_repeat_diffs_max = 0
+replay_sample_min = 200
+replay_verified_pct_min = 100.0
+capacity_ratio_threshold = "reported_not_thresholded"
+
+[stack_a6.pair2_deepseek_v41_flash_kvark_flash10]
+hardware = "multi-GPU non-NVLink or H200 (matched precision)"
+base_model = "DeepSeek-V4.1-Flash-1017"
+recipe = "KVARK Flash 1.0 proxy (same proxy code in front of vLLM and Cocoon)"
+prerequisite = "DeepSeek-V4.1-Flash-1017 serves at comparator-matched precision with gpu_count invariance"
+accuracy_gate_arm4_vs_arm1 = "horizon_c1_c4"
+arm2_repeat_diffs_max = 0
+arm4_repeat_diffs_max = 0
+replay_sample_min = 200
+replay_verified_pct_min = 100.0
+capacity_ratio_threshold = "reported_not_thresholded"

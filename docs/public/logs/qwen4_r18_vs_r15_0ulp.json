@@ -1,0 +1,10 @@
+{
+  "schema": "cocoon-0ulp-proof/1",
+  "model": "Qwen4-35B-A3B-FP8",
+  "model_path": "/models/kvark-data/2.0/qwen4-35b-a3b/base-fp8",
+  "n_prompts": 32,
+  "r15_sha256": "78e18918df21b88c64119f40717d61d2eaf47ce90c440e274731b5e3c9e89dc5",
+  "r18_sha256": "78e18918df21b88c64119f40717d61d2eaf47ce90c440e274731b5e3c9e89dc5",
+  "byte_count": 31784960,
+  "exact_0ulp_match": true
+}

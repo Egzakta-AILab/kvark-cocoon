@@ -1,0 +1,18 @@
+[package]
+name = "cocoon-bench"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "cocoon-bench"
+path = "src/main.rs"
+
+[dependencies]
+cocoon-actor.workspace = true
+cocoon-core.workspace = true
+cocoon-format.workspace = true
+cocoon-nv.workspace = true
+cocoon-amd.workspace = true
+cocoon-spec.workspace = true
+cocoon-uni.workspace = true

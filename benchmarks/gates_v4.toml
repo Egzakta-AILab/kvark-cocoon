@@ -1,0 +1,173 @@
+# Kvark Cocoon — Pre-Registered Cycle 3 Gate Thresholds (Work Order #3, R1 & Section 6)
+#
+# Committed BEFORE any Cycle 3 or F1b run (Rule R1). Registered thresholds are NEVER edited.
+# All verdicts remain "Pending controller decision" (Rule R2).
+
+schema = "cocoon-gates/4"
+registered_by = "work-order-3-templates"
+# registered_utc = commit timestamp of this file
+
+# ---------------------------------------------------------------------------
+# W0.4 — F1b: Teacher-forced per-layer parity mirroring profile quantization
+# (FP8 E4M3 QSA KV cache + W8A8 block-128 dynamic FP8 MoE)
+# ---------------------------------------------------------------------------
+[fidelity.f1b_quant_mirrored_layer]
+reference = "HF, same weights, FP32 dense/GDN/HC + mirrored W8A8 b128 MoE + mirrored FP8 E4M3 QSA KV"
+min_prompts = 200
+layer_out_cos_mean_min = 0.99995
+layer_out_cos_min_min = 0.9995
+moe_expert_set_match_min_pct = 99.7       # near-ties excluded, exclusions <= 2%, reported
+qsa_block_set_match_min_pct = 99.5        # boundary ties excluded, tie rate reported
+
+# ---------------------------------------------------------------------------
+# Arena A — Datacenter GPU (H200, H100) vs vLLM & SGLang (same box, same day, HTTP, 5 runs)
+# ---------------------------------------------------------------------------
+[speed.arena_a.h200.qwen4_35b_a3b]
+batches = [1, 8, 32, 64]
+prompt_lengths = [2048, 8192, 32768]
+tpot_ratio_max = 1.00
+ttft_http_ratio_max = 1.00
+burst_wall_ratio_max = 1.00
+goodput_ratio_min = 1.00                  # 29 sessions x ~39K multi-turn prod shape, cold & warm
+
+[speed.arena_a.h200.qwen38_27b]
+batches = [1, 8, 32, 64]
+prompt_lengths = [2048, 8192, 32768]
+tpot_ratio_max = 1.00
+ttft_http_ratio_max = 1.00
+burst_wall_ratio_max = 1.00
+
+[speed.arena_a.h200.inkling2_mini]
+batches = [1, 8, 32, 64]
+prompt_lengths = [2048, 8192, 32768]
+tpot_ratio_max = 1.00
+ttft_http_ratio_max = 1.00
+burst_wall_ratio_max = 1.00
+
+[speed.arena_a.h100.qwen4_35b_a3b]
+batches = [1, 8, 32, 64]
+prompt_lengths = [2048, 8192, 32768]
+tpot_ratio_max = 1.00
+ttft_http_ratio_max = 1.00
+burst_wall_ratio_max = 1.00
+goodput_ratio_min = 1.00
+
+[speed.arena_a.h100.qwen38_27b]
+batches = [1, 8, 32, 64]
+prompt_lengths = [2048, 8192, 32768]
+tpot_ratio_max = 1.00
+ttft_http_ratio_max = 1.00
+burst_wall_ratio_max = 1.00
+
+[speed.arena_a.h100.inkling2_mini]
+batches = [1, 8, 32, 64]
+prompt_lengths = [2048, 8192, 32768]
+tpot_ratio_max = 1.00
+ttft_http_ratio_max = 1.00
+burst_wall_ratio_max = 1.00
+
+# ---------------------------------------------------------------------------
+# Arena B — Gaming & Prosumer Cards (RTX 5090, RTX 4090/3090, 8 GB laptop)
+# vs Strata, Basalt, NInfer, llama.cpp at equal bits and equal speculation
+# ---------------------------------------------------------------------------
+[speed.arena_b.rtx5090.qwen4_35b_a3b_q4]
+decode_tok_s_ratio_min = 1.00
+ttft_http_ratio_max = 1.00
+quality_equal_bits = "KLD <= competitor and top-1 >= competitor - 0.5 pp"
+
+[speed.arena_b.rtx5090.qwen38_27b_q4]
+decode_tok_s_ratio_min = 1.00
+ttft_http_ratio_max = 1.00
+quality_equal_bits = "KLD <= competitor and top-1 >= competitor - 0.5 pp"
+
+[speed.arena_b.rtx4090_or_3090.qwen4_35b_a3b_q4]
+decode_tok_s_ratio_min = 1.00
+ttft_http_ratio_max = 1.00
+quality_equal_bits = "KLD <= competitor and top-1 >= competitor - 0.5 pp"
+
+[speed.arena_b.rtx4090_or_3090.qwen38_27b_q4]
+decode_tok_s_ratio_min = 1.00
+ttft_http_ratio_max = 1.00
+quality_equal_bits = "KLD <= competitor and top-1 >= competitor - 0.5 pp"
+
+[speed.arena_b.laptop_8gb.qwen4_35b_a3b_q4]
+decode_tok_s_ratio_min = 1.00
+ttft_http_ratio_max = 1.00
+quality_equal_bits = "KLD <= competitor and top-1 >= competitor - 0.5 pp"
+
+# ---------------------------------------------------------------------------
+# Arena C — Multi-GPU Non-NVLink (4x RTX PRO 6000 96 GB; dev on H200 0-NVLink)
+# ---------------------------------------------------------------------------
+[speed.arena_c.4x_rtx_pro_6000.deepseek_v41_flash]
+batches = [1, 8, 32]
+throughput_ratio_min = 1.00
+nvlink_bytes_delta_max = 0
+
+[speed.arena_c.4x_rtx_pro_6000.qwen38_flash_next]
+batches = [1, 8, 32]
+throughput_ratio_min = 1.00
+nvlink_bytes_delta_max = 0
+
+[speed.arena_c.4x_rtx_pro_6000.glm_53_flash]
+batches = [1, 8, 32]
+throughput_ratio_min = 1.00
+nvlink_bytes_delta_max = 0
+
+# ---------------------------------------------------------------------------
+# Universal Fidelity & Invariance Templates (Section 6)
+# ---------------------------------------------------------------------------
+[fidelity.certified_template]
+f2_min_prompts = 1000
+f2_top1_vs_fp32_max_deficit_pp = 1.0
+f2_kl_vs_fp32_max_ratio = 1.10
+f2_cos_vs_fp32_max_deficit = 0.002
+f3_buckets = [8192, 32768, 131072]
+f3_min_docs_per_bucket = 30
+f3_min_positions_per_bucket = 7680
+f3_min_distinct_ref_top1_per_bucket = 2000
+f3_top1_max_deficit_pp_vs_reference_spread = 1.0
+f4_buckets = [32768, 131072]
+f4_min_needles_per_bucket = 200
+f4_accuracy_max_deficit_pp = 3.0
+f5_min_items_non_saturated = 2500
+f5_equivalence_margin_pp = 2.0            # 95% CI inside [-2, +2] AND per-category deficit <= 2.0 pp
+f5_per_category_max_deficit_pp = 2.0
+
+[fidelity.runs_tier_template]
+tokenizer_parity_pct_min = 100.0
+f2_min_prompts = 200
+invariance_min_pairs = 500
+invariance_max_mismatches = 0
+
+[invariance.datacenter_template]
+min_pairs = 10000
+max_mismatches = 0
+axes = [
+    "batch_composition",
+    "arrival_timing",
+    "prefill_segmentation",
+    "prefix_cache",
+    "warm_multiturn_vs_cold",
+    "sampling_seeded",
+    "cancellation_slot_reuse",
+    "mtp_depth",
+    "gpu_count",
+]
+
+[invariance.consumer_template]
+min_pairs = 2000
+max_mismatches = 0
+axes = [
+    "batch_composition",
+    "arrival_timing",
+    "prefill_segmentation",
+    "prefix_cache",
+    "warm_multiturn_vs_cold",
+    "sampling_seeded",
+    "cancellation_slot_reuse",
+    "mtp_depth",
+    "placement",
+]
+
+[onboarding.clock_schema]
+record = ["t0_weights_on_disk", "t_runs", "t_certified"]

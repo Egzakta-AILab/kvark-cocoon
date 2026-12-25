@@ -1,0 +1,73 @@
+# Kvark Cocoon — Pre-Registered Cycle 2 Gate Thresholds (Work Order #2, Revision B)
+#
+# Committed BEFORE any v3 run (Rule 3). Thresholds are not edited after runs.
+# The controller decides pass/fail (Rule 2).
+
+schema = "cocoon-gates/3"
+registered_by = "controller"
+registered_utc = "2026-12-08T22:30:00Z"
+
+[fidelity.f1_teacher_forced_layer]        # engine-only, default attested profile
+reference = "HF, same dequantized weights, FP32"
+min_prompts = 200
+layer_out_cos_mean_min = 0.9999
+layer_out_cos_min_min = 0.999
+moe_expert_set_match_min_pct = 99.5       # near-ties excluded, exclusions <= 2%, reported
+qsa_block_set_match_min_pct = 99.0        # ties at the selection boundary excluded, tie rate reported
+
+[fidelity.f2_noise_floor_relative]
+min_prompts = 1000                        # new held-out set
+top1_vs_fp32_max_deficit_pp = 1.0         # Cocoon may trail HF BF16 by at most this
+kl_vs_fp32_max_ratio = 1.10
+cos_vs_fp32_max_deficit = 0.002
+
+[fidelity.f3_real_documents]
+buckets = [8192, 32768, 131072]
+min_docs_per_bucket = 30
+min_positions_per_bucket = 7680
+min_distinct_ref_top1_per_bucket = 2000
+top1_max_deficit_pp_vs_reference_spread = 1.0   # spread = vLLM FP8 vs vLLM BF16, same positions
+
+[fidelity.f4_needle]
+buckets = [32768, 131072]
+min_needles_per_bucket = 200
+accuracy_max_deficit_pp = 3.0
+
+[fidelity.f5_task_equivalence]
+min_items_non_saturated = 2500
+equivalence_margin_pp = 2.0               # 95% CI of the paired difference inside [-2, +2]
+
+[invariance.i1_http_open_loop]
+min_pairs = 10000
+max_mismatches = 0
+min_generated_tokens_p50 = 256
+axes = ["batch_composition", "arrival_timing", "prefill_segmentation", "prefix_cache",
+        "warm_multiturn_vs_cold", "sampling_seeded", "thinking_budget",
+        "cancellation_slot_reuse", "mtp_depth"]
+
+[invariance.i2_restart_and_second_gpu]
+min_requests = 1000
+max_mismatches = 0
+
+[speed.h200_attested]                     # vLLM stock FP8 re-measured the same day, same GPU, same prompts
+decode_b1_tpot_vs_vllm_max = 0.80         # pure decode, no concurrent prefill; MTP off on both sides
+decode_b8_tpot_vs_vllm_max = 1.00
+decode_b32_tpot_vs_vllm_max = 1.00
+decode_b64_tpot_vs_vllm_max = 1.00
+marginal_stream_gb_s_min = 2500           # slope of step time against bytes moved, B = 1, 8, 32, 64
+fixed_step_ms_max = 1.0                   # intercept of the same fit
+prefill_tok_s_vs_vllm_min = 1.00          # single request at 2K, 8K, 32K, and packed 64x2K
+burst_64x2k_wall_vs_vllm_max = 1.00
+ttft_p50_b64_vs_vllm_max = 1.00
+mtp_b1_speedup_min = 1.4                  # bit-identical MTP against MTP off
+
+[speed.milestones]                        # reported, not gates; they show the path
+m1_attested_decode_equals_fast = true     # after S1 + S2
+m2_prefill_2k_ms_max = 95                 # after S5 step 1
+m3_prefill_8k_ms_max = 300                # after S5 step 2
+m4_every_kernel_over_64mb_gb_s_min = 2500 # after S3
+
+[ledger.v3_strict]
+pass_requires = ["chain", "asymmetric_signature", "external_anchor_series"]
+forged_history_with_stolen_hmac_key = "rejected"
+truncated_ledger_default_api = "rejected"

@@ -1,0 +1,76 @@
+# Kvark Cocoon — Work Order #3, Amendment 2 (Speculation) Pre-Registered Gates
+# Committed strictly BEFORE any S0 / S1 / S2 / S3 / S4 / S5 run (Rule R1).
+# benchmarks/gates_v4.toml remains byte-identical.
+schema = "cocoon-gates/speculation-1"
+registered_by = "controller-template-amendment2"
+
+[mix.s0_registered]
+generator = "benchmarks/inputs/build_spec_mix_s0.py"
+meta = "benchmarks/inputs/frozen/spec_mix_s0_meta.json"
+full_file_sha256 = "cffac2be736f83230fc6bd65deec5932d60c3c563b0aa48d45aab91b719d6ef1"
+short600_path = "benchmarks/inputs/frozen/spec_mix_s0_short600.jsonl"
+short600_sha256 = "3434a15946dab2c31194ff4df0a24de5a9aebe2bfabbfd49f036cbf8e6783781"
+task_types = ["code", "structured_tool", "prose", "long_context"]
+min_prompts_per_type = 200
+max_tokens = 256
+modes = ["greedy_t0", "seeded_t0.7_seed42"]
+
+[speculation.h200.qwen4_35b_a3b_fp8]
+mix = "spec_mix_s0_800.jsonl:cffac2be736f83230fc6bd65deec5932d60c3c563b0aa48d45aab91b719d6ef1"
+exactness_pairs_min = 10000            # speculation on vs off, raw F32 logits per emitted position
+exactness_mismatches_max = 0
+forced_patterns = "accept 0..7 of 7; switch drafter and depth mid-stream; prefix cache; cancellation; slot reuse"
+drafter_axis = ["off", "mtp1", "mtp2", "mtp3", "block8"]
+default_vs_off_ratio_max = 1.00        # time per emitted token, each task type, each of B=1/8/32/64
+h2h_off_off_ratio_max = 1.00           # each competitor, speculation off on both sides (B=1, B=8)
+h2h_best_best_ratio_max = 1.00         # each competitor in its fastest shipped configuration, each task type, B=1 and B=8
+cross_profile_replay = "identical"
+record = [
+    "accepted_length_histogram",
+    "prefix_acceptance_by_position",
+    "draft_ms",
+    "verify_ms_by_width",
+    "governor_state_share",
+    "vram_mib",
+    "prediction_vs_outcome",
+]
+
+[speculation.rtx5070_8gb.qwen4_35b_a3b_nvfp4]
+mix = "spec_mix_s0_short600.jsonl:3434a15946dab2c31194ff4df0a24de5a9aebe2bfabbfd49f036cbf8e6783781"
+exactness_pairs_min = 2000             # consumer card requirement
+exactness_mismatches_max = 0
+forced_patterns = "accept 0..7 of 7; switch drafter and depth mid-stream; prefix cache; cancellation; slot reuse"
+drafter_axis = ["off", "block8"]
+default_vs_off_ratio_max = 1.00
+h2h_off_off_ratio_max = 1.00
+h2h_best_best_ratio_max = 1.00
+cross_profile_replay = "identical"
+record = [
+    "accepted_length_histogram",
+    "prefix_acceptance_by_position",
+    "draft_ms",
+    "verify_ms_by_width",
+    "governor_state_share",
+    "vram_mib",
+    "prediction_vs_outcome",
+]
+
+[speculation.arena_b.qwen4_35b_a3b_4bit]
+mix = "spec_mix_s0_800.jsonl:cffac2be736f83230fc6bd65deec5932d60c3c563b0aa48d45aab91b719d6ef1"
+comparators = ["strata", "basalt", "ninfer", "flyx", "llama_cpp"]
+exactness_pairs_min = 2000
+exactness_mismatches_max = 0
+forced_patterns = "accept 0..7 of 7; switch drafter and depth mid-stream; prefix cache; cancellation; slot reuse"
+default_vs_off_ratio_max = 1.00
+h2h_off_off_ratio_max = 1.00
+h2h_best_best_ratio_max = 1.00
+cross_profile_replay = "identical"
+record = [
+    "accepted_length_histogram",
+    "prefix_acceptance_by_position",
+    "draft_ms",
+    "verify_ms_by_width",
+    "governor_state_share",
+    "vram_mib",
+    "prediction_vs_outcome",
+]

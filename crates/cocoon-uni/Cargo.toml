@@ -1,0 +1,9 @@
+[package]
+name = "cocoon-uni"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+cocoon-core.workspace = true
+cocoon-format.workspace = true

@@ -1,0 +1,62 @@
+{
+  "schema": "cocoon-spec-mix-s0/1",
+  "seed": 2026121101,
+  "total_prompts": 800,
+  "max_tokens": 256,
+  "modes": [
+    "greedy_t0",
+    "seeded_t0.7_seed42"
+  ],
+  "full_file": "/tmp/spec_mix_s0/spec_mix_s0_800.jsonl",
+  "full_sha256": "cffac2be736f83230fc6bd65deec5932d60c3c563b0aa48d45aab91b719d6ef1",
+  "short600_file": "/tmp/spec_mix_s0/spec_mix_s0_short600.jsonl",
+  "short600_sha256": "3434a15946dab2c31194ff4df0a24de5a9aebe2bfabbfd49f036cbf8e6783781",
+  "by_type": {
+    "code": {
+      "count": 200,
+      "min_prompt_tokens": 56,
+      "median_prompt_tokens": 137,
+      "max_prompt_tokens": 426
+    },
+    "structured_tool": {
+      "count": 200,
+      "min_prompt_tokens": 174,
+      "median_prompt_tokens": 380,
+      "max_prompt_tokens": 813
+    },
+    "prose": {
+      "count": 200,
+      "min_prompt_tokens": 12,
+      "median_prompt_tokens": 39,
+      "max_prompt_tokens": 359
+    },
+    "long_context": {
+      "count": 200,
+      "min_prompt_tokens": 32782,
+      "median_prompt_tokens": 32801,
+      "max_prompt_tokens": 32833
+    }
+  },
+  "source_revisions": {
+    "evalplus/humanevalplus": {
+      "sha": "d32357cf319e50e9c8d8dab5ea876c72b0fd321b",
+      "license": "apache-2.0"
+    },
+    "evalplus/mbppplus": {
+      "sha": "b2d74c91837c3f2a20c1299ae98133cbe7cfa077",
+      "license": "apache-2.0"
+    },
+    "gorilla-llm/Berkeley-Function-Calling-Leaderboard": {
+      "sha": "61fc0608cfd831fcfbbaa676ebdfef0ed963eeda",
+      "license": "apache-2.0"
+    },
+    "HuggingFaceH4/mt_bench_prompts": {
+      "sha": "e3a795c5e9a82ee40611c416b8a7786c73198991",
+      "license": "apache-2.0"
+    },
+    "google/IFEval": {
+      "sha": "966cd89545d6b6acfd7638bc708b98261ca58e84",
+      "license": "apache-2.0"
+    }
+  }
+}

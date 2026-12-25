@@ -1,0 +1,185 @@
+{
+  "schema": "cocoon-evidence/3",
+  "generated_utc": "2026-12-13T09:15:19Z",
+  "task": "evaluation protocol W4 / Arena C: Zero-NVLink Multi-GPU Pipeline Parallelism gpu_count Invariance (Qwen3.8-27B-FP8)",
+  "model": "Qwen3.8-27B-FP8",
+  "model_path": "/models/qwen38-27b-fp8",
+  "git_commit": "48ae0c12a1a7980d6b0d1420fe3b31d22cefec28",
+  "engine_build_id": "579f28c660acf5ee672438cd023fea3acf7807e93ffc3fb03c925cdd6c6bba22",
+  "dirty": false,
+  "binary_sha256": "0a8129d0bf5ee16553a9760b582bb9061c07210cf37f7bc11d1dca64d53481da",
+  "numeric_profile_sha256": "3cd73ce787bd21c42d9ef79c601479c5f1706fdcdeeb23cabece9183831a4fe1",
+  "input_set_path": "/tmp/c3_r27_pp/q38_64_ids.jsonl",
+  "input_set_sha256": "a2aacbe0d31e59206ea0bf8e74d167c8e709f1d43983cc86f20be4d7e2861888",
+  "n_prompts": 64,
+  "decode_steps_per_prompt": 0,
+  "token_positions_per_run": 64,
+  "topology": "H200 NVLink bridge-group host (NVLink explicitly unused via COCOON_PP_ALLOW_P2P=0)",
+  "gpus": [
+    {
+      "gpu_index": 1,
+      "name": "NVIDIA H200 NVL",
+      "driver_version": "580.178.04",
+      "pcie_gen_max": "5",
+      "pcie_width_max": "16",
+      "power_limit_w": "600.00",
+      "power_default_limit_w": "600.00",
+      "memory_total_mib": "143771",
+      "memory_used_mib": "0"
+    },
+    {
+      "gpu_index": 3,
+      "name": "NVIDIA H200 NVL",
+      "driver_version": "580.178.04",
+      "pcie_gen_max": "5",
+      "pcie_width_max": "16",
+      "power_limit_w": "600.00",
+      "power_default_limit_w": "600.00",
+      "memory_total_mib": "143771",
+      "memory_used_mib": "0"
+    }
+  ],
+  "runs": {
+    "gpu_count_1": {
+      "gpu_count": 1,
+      "physical_gpus": [
+        1
+      ],
+      "cuda_visible_devices": "1",
+      "cocoon_pp_gpus": "0",
+      "interconnect": "single_gpu",
+      "wall_s": 22.678,
+      "bytes": 63569920,
+      "n_f32_values": 15892480,
+      "sha256": "fa74b4f0399419f361bd29a3f4109df233ec4482d80c3569c9bf9fa9c15b00a8",
+      "nvlink_delta_kib": {
+        "gpu1_kib": 0
+      },
+      "nvlink_zero_verified": true,
+      "numeric_profile_sha256": "3cd73ce787bd21c42d9ef79c601479c5f1706fdcdeeb23cabece9183831a4fe1",
+      "engine_build_id": "579f28c660acf5ee672438cd023fea3acf7807e93ffc3fb03c925cdd6c6bba22",
+      "git_commit": "48ae0c12a1a7980d6b0d1420fe3b31d22cefec28",
+      "dirty": false,
+      "banner_lines": [
+        "[kvark-cocoon] Resolved NumericProfile: profile=attested | batch_invariant=true | sha256=3cd73ce787bd21c42d9ef79c601479c5f1706fdcdeeb23cabece9183831a4fe1 | engine_build_id=579f28c660acf5ee672438cd023fea3acf7807e93ffc3fb03c925cdd6c6bba22 | git_commit=48ae0c12a1a7980d6b0d1420fe3b31d22cefec28 | dirty=false | arch=qwen38 | quant=fp8_e4m3_b128/W8A8 | kv=bf16 | indexer=none | gdn=step_f32_fixed (C=1) | prefill_chunk=16384 (canonical_64) | mtp=0 | pdl=true | gpu=NVIDIA H200 NVL (sm_90) | driver=580.178.04 | cuda=cuda-13.0-sm_90",
+        "[eval-logits] Evaluated 64 prompts (V=248320) -> /tmp/cocoon_pp_inv_k2vlq78h/logits_pp1.bin in 2.99s (21.4 prompts/s)"
+      ]
+    },
+    "gpu_count_2": {
+      "gpu_count": 2,
+      "physical_gpus": [
+        1,
+        3
+      ],
+      "cuda_visible_devices": "1,3",
+      "cocoon_pp_gpus": "0,1",
+      "interconnect": "pcie_only_host_staged (COCOON_PP_ALLOW_P2P=0, NVLink unused)",
+      "wall_s": 13.98,
+      "bytes": 63569920,
+      "n_f32_values": 15892480,
+      "sha256": "fa74b4f0399419f361bd29a3f4109df233ec4482d80c3569c9bf9fa9c15b00a8",
+      "nvlink_delta_kib": {
+        "gpu1_kib": 0,
+        "gpu3_kib": 0
+      },
+      "nvlink_zero_verified": true,
+      "numeric_profile_sha256": "3cd73ce787bd21c42d9ef79c601479c5f1706fdcdeeb23cabece9183831a4fe1",
+      "engine_build_id": "579f28c660acf5ee672438cd023fea3acf7807e93ffc3fb03c925cdd6c6bba22",
+      "git_commit": "48ae0c12a1a7980d6b0d1420fe3b31d22cefec28",
+      "dirty": false,
+      "banner_lines": [
+        "[kvark-cocoon] Resolved NumericProfile: profile=attested | batch_invariant=true | sha256=3cd73ce787bd21c42d9ef79c601479c5f1706fdcdeeb23cabece9183831a4fe1 | engine_build_id=579f28c660acf5ee672438cd023fea3acf7807e93ffc3fb03c925cdd6c6bba22 | git_commit=48ae0c12a1a7980d6b0d1420fe3b31d22cefec28 | dirty=false | arch=qwen38 | quant=fp8_e4m3_b128/W8A8 | kv=bf16 | indexer=none | gdn=step_f32_fixed (C=1) | prefill_chunk=16384 (canonical_64) | mtp=0 | pdl=true | gpu=NVIDIA H200 NVL (sm_90) | driver=580.178.04 | cuda=cuda-13.0-sm_90",
+        "[eval-logits] Evaluated 64 prompts (V=248320) -> /tmp/cocoon_pp_inv_k2vlq78h/logits_pp2.bin in 3.34s (19.1 prompts/s)",
+        "[cocoon-qwen38] Multi-GPU PP=2 ready (topology=pcie_only_host_staged_pp2 (NVLink unused), ranges=[(0, 32), (32, 64)], total_vram=43.13 GiB, prefill_chunk=16384)"
+      ]
+    }
+  },
+  "comparisons": {
+    "gpu_count_1_vs_2": {
+      "n_f32_compared": 15892480,
+      "bit_mismatches": 0,
+      "max_abs_diff": 0.0,
+      "exact_bit_identical": true,
+      "first_mismatch": null
+    }
+  },
+  "all_zero_bit_mismatches": true,
+  "all_nvlink_zero_verified": true,
+  "status": "provisional",
+  "evidence_signature": null,
+  "ptx_module_hashes": {
+    "ptx": "9e43aaf3477d4ea5ea88b3cc3b372b5692b8c46f85dca88d867531980e274a04",
+    "ptx_blocks_fast": "87b48a434093542927b9775afc305cfe18e0734e6b427bda9bc96a5ccfc7b480",
+    "ptx_decode_hmma": "577ac0f4c5b6186bf0eaf2a3a4f0c05bccd6c0e873c853cbd1ed995cd8ff1423",
+    "ptx_dflash2": "65051c3beb491dd97f33ad0852d00944c077eebc292a70f066776b83cbad515d",
+    "ptx_dflash2_fast": "27f3aae097dce9b523b9861558bc0514366a1b4572a2302a73ef29c7b97135bc",
+    "ptx_dflash2_verify": "65adacaee33826d8891511c7d9bf358153937163f4aba55de66d4ed9ed9847a1",
+    "ptx_dsv41_ep": "34505e296242afbc332ba991f6df5325dab3ae06c77a4d7a9ed3473fa009d581",
+    "ptx_exl3": "ec6053884edb5c538ba721867140d1a5fef41cfe9a16af4c207308e1a892e430",
+    "ptx_fp8_tc": "cfb54550a5d4c204060d8faebbd9e2b0a40a4e776c75d672b6364317b3e995a4",
+    "ptx_gdn_wy": "ef1814731553202cd1d390079b857643b8083d378a7817d3e1e5122833dde9fb",
+    "ptx_gdn_wy64": "853a18cf4e30a7f3d5f912cef71e1ee13d8ce6d574383dd1cfa5fd1de56d1d1e",
+    "ptx_gemma4": "060c6038e5906df124c80276374c6e2b20b96a91f7a6a4c3e8c6217c649b0d5e",
+    "ptx_hopper_b32_decode": "06c7d9316ad6441b22928da05bb570f2d11147f625c61bb8e946f8a178192c65",
+    "ptx_hopper_b32_fast": "e66eda16c04fb754d022cb317bcbf71aeb521a5db8aeaa52c63231b1b0fed340",
+    "ptx_hopper_b32_opt": "144b056591e13771ad0f5e0674b6c619f81c94a63dbc26898d5ece7c0f479d8e",
+    "ptx_hopper_b32_prefill": "667c576ccb602091dedf72beeaa2ef2e033716cd0a613d348d9db4cce6831d5c",
+    "ptx_hopper_blocks": "cbc7d6751d4cc9850c16ee38b78722491fab7083939905110a9d90cff0a84aaa",
+    "ptx_hopper_fp8_pp": "335eb8b0f1ac19dcc8b8f5af8a7586475bf08a92e6798adf4c0c0886b3724e2f",
+    "ptx_hopper_i2_attn": "bf1002c4967fb32387c12a5637e243cdf61082d815e3526effa1d4b6bbbbad6d",
+    "ptx_hopper_i2_fast": "51762ead82bfe3c81943608808613c77127a2192060ce70b92919e9c5d0a8e5c",
+    "ptx_hopper_i2_fast2": "5902b2cf72076b9782da5e73fe91a65be538b3df54737ce9cb8f423449cc57a4",
+    "ptx_hopper_i2_moe": "f1b2ea97f6c5006a68a1dc42d83dc4326baec81d933947a3ce83a2ae24acfefa",
+    "ptx_hopper_q38_fast": "d6012fbf26e1827acfb68d4d6a6aea2076ecbc93f6ef7714a82d0d716209457d",
+    "ptx_hopper_q38_fast2": "d5774cff7bb8766db8b2ef6031132310dbcd1b5e05910cbe2c3657733f086e95",
+    "ptx_hopper_q38_tma": "b6ba8468340900b8b6dea44319281ff297dbaebec39c283e395b1becc1afda6a",
+    "ptx_hopper_w8a8_fine": "65d330e8d23e16a9ff1e6a4a0f407b9a1d4aeb3d275d3793389c31f1fc827bf0",
+    "ptx_hopper_wgmma": "5e5e7fcef5affd427948bbbb40639c5bdb30eae6018ce0ba2689ffa27219db5b",
+    "ptx_inkling2": "6004d6832260e7e6a178aa841e95e4c9360b50875656644a23ef1da4c438403d",
+    "ptx_ops": "d6a30cd8dc6c03cf92d3aa682b5edab3261c2d5eb3fed49ee8d1363ae4dc6f99",
+    "ptx_qsa": "ef30cb5191d062bf4fa7cc58f2abc214ae9f6155412bbb2f3c4ce28a6968756b",
+    "ptx_qwen4": "e234daaad342c42194df0d7a9e3d6f4b2eb016f93f61a57b7c5d51cfe92a60dd",
+    "ptx_v115_fast": "eb52480e4bfa0eee83c3ba994cf45daab468ecb4e16e7abe8ce3cd3ef442c03b"
+  },
+  "command_line": "python3 /tmp/run_pp_invariance_h200.py --bin /tmp/cocoon-serve-r27-stripped --model /models/qwen38-27b-fp8 --prompts /tmp/c3_r27_pp/q38_64_ids.jsonl --gpus 1,3 --counts 1,2 --max-seq 4096 --decode-steps 0",
+  "cocoon_env": {
+    "COCOON_PP_GPUS": "0 vs 0,1",
+    "COCOON_PP_ALLOW_P2P": "0",
+    "NCCL_P2P_DISABLE": "1"
+  },
+  "gpu_model": "NVIDIA H200 NVL",
+  "driver_version": "580.178.04",
+  "gpu_pcie_link_width": 16,
+  "gpu_pcie_link_gen": 5,
+  "other_gpu_processes": "none (GPUs 1 and 3 verified 0 MiB before launch)",
+  "per_item": [
+    {
+      "gpu_count": 1,
+      "physical_gpus": [
+        1
+      ],
+      "n_prompts": 64,
+      "n_f32_values": 15892480,
+      "sha256": "fa74b4f0399419f361bd29a3f4109df233ec4482d80c3569c9bf9fa9c15b00a8",
+      "nvlink_delta_kib": {
+        "gpu1_kib": 0
+      },
+      "wall_s": 22.678
+    },
+    {
+      "gpu_count": 2,
+      "physical_gpus": [
+        1,
+        3
+      ],
+      "n_prompts": 64,
+      "n_f32_values": 15892480,
+      "sha256": "fa74b4f0399419f361bd29a3f4109df233ec4482d80c3569c9bf9fa9c15b00a8",
+      "nvlink_delta_kib": {
+        "gpu1_kib": 0,
+        "gpu3_kib": 0
+      },
+      "wall_s": 13.98
+    }
+  ]
+}

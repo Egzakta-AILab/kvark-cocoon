@@ -1,0 +1,39 @@
+{
+  "engine": "cocoon-nvfp4-mxfp8-inkling2",
+  "model": "inkling-2-mini",
+  "quant_class": "NVFP4+MXFP8",
+  "mtp": "0",
+  "target_context_tokens": 2048,
+  "verified_prompt_tokens": 2002,
+  "max_tokens": 128,
+  "results": {
+    "B=1": {
+      "batch": 1,
+      "prompt_tokens_mean": 2001.0,
+      "gen_tokens_total": 128,
+      "wall_s": 12.48,
+      "decode_window_s": 9.849,
+      "ttft_p50_ms": 2629.62,
+      "ttft_p95_ms": 2629.62,
+      "tpot_p50_ms": 77.55,
+      "per_user_decode_tok_s": 12.89,
+      "agg_decode_tok_s": 13.0,
+      "total_tok_s": 170.59
+    },
+    "B=8": {
+      "batch": 8,
+      "prompt_tokens_mean": 2001.4,
+      "gen_tokens_total": 1024,
+      "wall_s": 32.279,
+      "decode_window_s": 12.858,
+      "ttft_p50_ms": 20033.54,
+      "ttft_p95_ms": 20483.75,
+      "tpot_p50_ms": 94.13,
+      "per_user_decode_tok_s": 10.62,
+      "agg_decode_tok_s": 79.64,
+      "total_tok_s": 527.74
+    }
+  },
+  "timestamp_utc": "2026-12-07T04:38:28Z",
+  "report_sha256": "4952e4ceff179081b36b305bd6c6657a0036d2430bf3b6b08983227aa3713104"
+}

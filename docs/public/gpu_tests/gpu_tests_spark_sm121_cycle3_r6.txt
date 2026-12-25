@@ -1,0 +1,409 @@
+# Cocoon GPU Test Log (DGX Spark GB10 sm_121, cycle3-r6)
+utc=2026-12-11T16:15:01Z
+git_commit=de72f079589b94099364a842cc04e9b58e30398e
+dirty=0
+NVIDIA GB10, 580.173.02
+
+   Compiling cocoon-format v0.9.0-beta (/tmp/cocoon-cycle3-r6/crates/cocoon-format)
+   Compiling cocoon-enterprise-ep v0.9.0-beta (/tmp/cocoon-cycle3-r6/crates/cocoon-enterprise-ep)
+   Compiling cocoon-core v0.9.0-beta (/tmp/cocoon-cycle3-r6/crates/cocoon-core)
+   Compiling cocoon-tok v0.9.0-beta (/tmp/cocoon-cycle3-r6/crates/cocoon-tok)
+   Compiling cocoon-actor v0.9.0-beta (/tmp/cocoon-cycle3-r6/crates/cocoon-actor)
+   Compiling cocoon-spec v0.9.0-beta (/tmp/cocoon-cycle3-r6/crates/cocoon-spec)
+   Compiling cocoon-nv v0.9.0-beta (/tmp/cocoon-cycle3-r6/crates/cocoon-nv)
+   Compiling cocoon-uni v0.9.0-beta (/tmp/cocoon-cycle3-r6/crates/cocoon-uni)
+   Compiling cocoon-amd v0.9.0-beta (/tmp/cocoon-cycle3-r6/crates/cocoon-amd)
+warning: field `has_avx2` is never read
+   --> crates/cocoon-uni/src/lib.rs:186:5
+    |
+184 | pub struct CocoonUniBackend {
+    |            ---------------- field in this struct
+185 |     caps: DeviceCapabilities,
+186 |     has_avx2: bool,
+    |     ^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `cocoon-uni` (lib) generated 1 warning
+   Compiling cocoon-pack v0.9.0-beta (/tmp/cocoon-cycle3-r6/crates/cocoon-pack)
+   Compiling cocoon-rashomon v0.9.0-beta (/tmp/cocoon-cycle3-r6/crates/cocoon-rashomon)
+   Compiling cocoon-horizon-calib v0.9.0-beta (/tmp/cocoon-cycle3-r6/crates/cocoon-horizon-calib)
+   Compiling cocoon-verify v0.9.0-beta (/tmp/cocoon-cycle3-r6/crates/cocoon-verify)
+   Compiling cocoon-engine v0.9.0-beta (/tmp/cocoon-cycle3-r6/crates/cocoon-engine)
+warning: `cocoon-uni` (lib test) generated 1 warning (1 duplicate)
+   Compiling cocoon-bench v0.9.0-beta (/tmp/cocoon-cycle3-r6/crates/cocoon-bench)
+   Compiling cocoon-serve-core v0.9.0-beta (/tmp/cocoon-cycle3-r6/crates/cocoon-serve-core)
+   Compiling cocoon-enterprise v0.9.0-beta (/tmp/cocoon-cycle3-r6/crates/cocoon-enterprise)
+   Compiling cocoon-serve v0.9.0-beta (/tmp/cocoon-cycle3-r6/crates/cocoon-serve)
+warning: unused dependency `cocoon-actor`
+  --> crates/cocoon-engine/Cargo.toml:16:1
+   |
+16 | cocoon-actor.workspace = true
+   | ^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `cocoon-actor`
+warning: `cocoon-engine` (manifest) generated 1 warning
+warning: unused dependency `cocoon-core`
+ --> crates/cocoon-spec/Cargo.toml:8:1
+  |
+8 | cocoon-core.workspace = true
+  | ^^^^^^^^^^^
+  |
+  = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `cocoon-core`
+warning: `cocoon-spec` (manifest) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.54s
+     Running unittests src/lib.rs (/tmp/cocoon-r6-target/debug/build/cocoon-actor/9869b9e0be492aba/out/cocoon_actor-9869b9e0be492aba)
+
+running 2 tests
+test tests::elevator_micro_batcher_coalesces_across_requests ... ok
+test tests::kimi_k3_latent_packet_fits_inside_single_4kb_rdma_mtu ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/tmp/cocoon-r6-target/debug/build/cocoon-amd/7037bf76bd0811af/out/cocoon_amd-7037bf76bd0811af)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (/tmp/cocoon-r6-target/debug/build/cocoon-bench/1eeb387cc5226c49/out/cocoon_bench-1eeb387cc5226c49)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/tmp/cocoon-r6-target/debug/build/cocoon-core/06357f9427be71c4/out/cocoon_core-06357f9427be71c4)
+
+running 2 tests
+test tests::hybrid_cow_state_ring_rolls_back_kda_and_mla_exactly ... ok
+test tests::opword64_is_exact_cache_line ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/tmp/cocoon-r6-target/debug/build/cocoon-engine/91ee5199794848ca/out/cocoon_engine-91ee5199794848ca)
+
+running 23 tests
+test blocks::attention::tests::cpu_f64_attention_row_independence_and_sliding_window ... ok
+test blocks::dflash2::tests::governor_throttles_load_and_cools_down_low_acceptance ... ok
+test blocks::dflash2::tests::mtp_governor_throttles_seeded_b8 ... ok
+test blocks::dflash2::tests::test_s1_dflash2_real_vllm_28of28_parity ... ok
+test blocks::draft::tests::cpu_f64_mtp_norm_cat_row_independence ... ok
+test blocks::draft::tests::drafter_catalog_respects_block_len_cap_and_dflash2_cpu_refs ... ok
+test blocks::embeddings::tests::cpu_f64_embedding_and_ngram_row_independence ... ok
+test blocks::embeddings::tests::gpu_bf16_embed_parity_and_row_independence ... ok
+test blocks::lm_head::tests::cpu_f64_lm_head_softcap_row_independence ... ok
+test blocks::lm_head::tests::gpu_lm_head_parity_and_row_independence ... ok
+test blocks::moe::tests::cpu_f64_router_tie_break_and_row_independence ... ok
+test blocks::norms::tests::cpu_f64_reference_row_independence_fuzz ... ok
+test blocks::norms::tests::gpu_rmsnorm_parity_and_row_independence ... ok
+test blocks::recurrent::tests::cpu_f64_shortconv_and_gdn_row_independence ... ok
+test dsv41::tests::dsv41_end_to_end_3tier_gpu_forward_and_generate_smoke ... ok
+test dsv41::tests::dsv41_mhc_sinkhorn_converges_to_doubly_stochastic_birkhoff_matrix ... ok
+test dsv41::tests::dsv41_real_grouped_moe_parity_and_speed ... ok
+test dsv41::tests::dsv41_real_shards_1_38_39_gpu_benchmark ... ok
+test dsv41::tests::dsv41_yarn_rope_table_is_unit_circle ... ok
+test model_spec::tests::loop_schedule_virtual_layer_count_matches_inkling2 ... ok
+test qwen4::tests::rtx5070_8gb_tiered_pool_dma_and_lfu_lru ... ok
+test sampling::tests::full_logits_fallback_preserves_gpu_lse ... ok
+test sampling::tests::sampling_determinism_and_exact_logprobs ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.67s
+
+     Running unittests src/main.rs (/tmp/cocoon-r6-target/debug/build/cocoon-engine/7ab43c93502cf4e6/out/cocoon_moe_bench-7ab43c93502cf4e6)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/tmp/cocoon-r6-target/debug/build/cocoon-enterprise/d784e8d010bda9e8/out/cocoon_enterprise-d784e8d010bda9e8)
+
+running 5 tests
+test enterprise_server::tests::enterprise_metrics_and_health_derive_profile_invariance ... ok
+test enterprise_server::tests::s7_age_weighted_srpt_prevents_long_prompt_starvation ... ok
+test enterprise_server::tests::s7_kv_admission_returns_429_with_retry_after_above_high_water ... ok
+test enterprise_server::tests::s7_prefix_history_skips_cold_burst_and_detects_shared_prefix ... ok
+test enterprise_server::tests::w03_auto_prefix_snapshot_rules ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/tmp/cocoon-r6-target/debug/build/cocoon-enterprise-ep/dc5e53984f6b5af0/out/cocoon_enterprise_ep-dc5e53984f6b5af0)
+
+running 2 tests
+test tests::ep_tcp_loopback_layer_req_resp_and_oversize_rejection ... ok
+test tests::ep_wire_headers_have_stable_layout_and_size ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/tmp/cocoon-r6-target/debug/build/cocoon-format/a0fec8e3fe5ec8fa/out/cocoon_format-a0fec8e3fe5ec8fa)
+
+running 31 tests
+test crypto::tests::aes256_gcm_nist_kat_vectors ... ok
+test crypto::tests::ecdsa_p256_sign_verify_pem_and_tamper_rejection ... ok
+test crypto::tests::hmac_sha256_rfc4231_vectors_and_ct_eq ... ok
+test crypto::tests::os_crypto_provider_active ... ok
+test crypto::tests::sha256_nist_kat_vectors_and_streaming_clone ... ok
+test crypto::tests::ulid_format_valid ... ok
+test exl3::tests::engram_primes_match_exact_deepseek_v41_table_rows ... ok
+test exl3::tests::exl3_mul1_codebook_has_zero_mean_unit_variance_gaussian_shape ... ok
+test exl3::tests::fp8_e4m3_ue8m0_matches_deepseek_reference ... ok
+test exl3::tests::hadamard_128_is_exact_involution ... ok
+test gguf::tests::gguf_v3_parser_reads_metadata_and_q8_0_weights ... ok
+test gguf::tests::w5_fuzz_gguf_header_parser_std_only_zero_panics ... ok
+test http_client::tests::parse_http_and_https_urls ... ok
+test http_client::tests::plain_http_post_roundtrip_and_chunked ... ok
+test json::tests::json_handles_unicode_escapes_and_nested_objects ... ok
+test json::tests::json_rejects_deeply_nested_dos_payload ... ok
+test json::tests::w5_fuzz_json_parser_std_only_zero_panics ... ok
+test profile::tests::attested_env_validation_and_manifest_gate ... ok
+test profile::tests::batch_invariant_is_derived_across_profiles_and_health_and_metrics ... ok
+test profile::tests::table_driven_every_field_changes_profile_hash ... ok
+test record::tests::a5_ciphertext_bucket_padding_hides_payload_length ... ok
+test record::tests::a5_probes_g1_and_h1_regression ... ok
+test record::tests::appendix_a_erasure_probe_finds_no_match ... ok
+test record::tests::tier1_record_chain_tamper_and_gdpr_shred_end_to_end ... ok
+test record::tests::truncation_and_regeneration_detected ... ok
+test record::tests::wp6_asymmetric_ecdsa_p256_external_anchor_and_regeneration_regression ... ok
+test safetensors::tests::direct_io_unaligned_reads_match_buffered_bit_exactly ... ok
+test safetensors::tests::safetensors_roundtrip_parses_real_format_bit_exactly ... ok
+test safetensors::tests::w5_fuzz_safetensors_header_parser_std_only_zero_panics ... ok
+test tests::stratum_a_roundtrip_and_ccn_mmap_integrity ... ok
+test tests::tca_tbe_is_bit_exact_and_compresses_over_28_percent ... ok
+
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s
+
+     Running unittests src/main.rs (/tmp/cocoon-r6-target/debug/build/cocoon-horizon-calib/334f041a702615b2/out/cocoon_horizon_calib-334f041a702615b2)
+
+running 2 tests
+test tests::calib24_answers_and_schema_are_valid ... ok
+test tests::grid_and_gate_match_horizon_methodology ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/lib.rs (/tmp/cocoon-r6-target/debug/build/cocoon-nv/78574f41fcca6a3a/out/cocoon_nv-78574f41fcca6a3a)
+
+running 72 tests
+test dflash2_launch::tests::test_wp5_dflash2_conv1d_silu_verify_k_0ulp_and_invariance ... ok
+test dflash2_launch::tests::test_wp5_dflash2_gdn_verify_k_f32_0ulp_vs_step_and_row_invariance ... ok
+test dflash2_launch::tests::test_wp5_dflash2_grouped_conv_cpu_ref_and_invariance ... ok
+test dflash2_launch::tests::test_wp5_dflash2_qsa_prep_verify_k_0ulp_and_invariance ... ok
+test dflash2_launch::tests::test_wp5_dflash2_restore_step_state_cpu_ref_and_invariance ... ok
+test dflash2_launch::tests::test_wp5_dflash2_sliding_gqa_cpu_ref_and_invariance ... ok
+test dflash2_launch::tests::test_wp5_dflash2_topk16_and_selector_walk_cpu_ref_and_invariance ... ok
+test tests::c3_w0_inline_gdn_snap_zero_ulp ... ok
+test tests::c3_w0_qsa_bq1_fp8kv_and_scores_gridstride ... ok
+test tests::cycle3_r3_gdn_bf16_state_cpu_ref_and_invariance ... ok
+test tests::cycle3_r3_moe_decode_hybrid_zero_ulp ... ok
+test tests::cycle3_r3_moe_down_n128_m8_zero_ulp_and_invariance ... ok
+test tests::cycle3_r3_nvfp4_decode_phase_row_independent ... ok
+test tests::cycle3_r3_router_sk_topk_bucket_par_zero_ulp ... ok
+test tests::driver_version_and_ptx_hashes_populated ... ok
+test tests::gemma4_ptx_kernels_match_cpu_f64_reference ... ok
+test tests::gpu_aligned_host_slab_zero_copy_dma_roundtrip ... ok
+test tests::gpu_exl3_mul1_and_dsv41_kernels_match_cpu_reference ... ok
+test tests::gpu_q4_tc_hadamard_matches_exl3_reference ... ok
+test tests::gpu_rmsnorm_swiglu_and_kda_match_cpu_reference ... ok
+test tests::gpu_v11_csa2_indexer_and_grouped_experts_match_reference ... ok
+test tests::gpu_v62_transpose_and_batched_gemm_match_cpu_reference ... ok
+test tests::inkling2_ptx_kernels_match_cpu_f64_reference ... ok
+test tests::q38_paged_kv_splitk_matches_contiguous_reference ... ok
+test tests::q4_gdn_chunk32_wy_matches_sequential_reference ... ok
+test tests::qsa_cpu_reference_and_tiebreak_unit_test ... ok
+test tests::qsa_gpu_matches_cpu_ref_and_is_invariant ... ok
+test tests::qwen4_ptx_kernels_match_cpu_f64_reference ... ok
+test tests::s1_bf16_wgmma_decode_sk_cpu_ref_and_phase_invariance ... ok
+test tests::s3_b1_gdn_pdl_cpu_ref_and_invariance ... ok
+test tests::s3_b2_moe_sk2_cpu_ref_and_invariance ... ok
+test tests::s3a_tc_qsa_splitk_decode_and_multi_decode_cpu_ref_and_invariance ... ok
+test tests::s3b_hopper_bf16_and_moe4s_cpu_ref_and_invariance ... ok
+test tests::s4_3_hc_hbf16_and_quant_bf16_cpu_ref_and_invariance ... ok
+test tests::s4_4_fp8_kv_cpu_ref_and_invariance ... ok
+test tests::s4_hc_up_2wg_bf16xn_cpu_ref_and_invariance ... ok
+test tests::s4_ple_dilated_conv_par_cpu_ref_and_invariance ... ok
+test tests::s5_qsa_tc_scores_and_sparse_gqa_cpu_ref_and_invariance ... ok
+test tests::s6a2_hc_prefill_64x128_and_2wg_up_cpu_ref_and_invariance ... ok
+test tests::s6a_bf16_2wg_128x128_and_hc_down_silu_cpu_ref_and_invariance ... ok
+test tests::s6b_moe_prefill_fused_gu_and_3s_down_cpu_ref_and_invariance ... ok
+test tests::s6c4_qsa_1warp_bq1_and_smem_topk_cpu_ref_and_invariance ... ok
+test tests::s6c5_qsa_scores_k8_cpu_ref_and_invariance ... ok
+test tests::s6c_qsa_wgmma_bq8_cpu_ref_and_invariance ... ok
+test tests::s6d1_prefill_surge_cpu_ref_and_invariance ... ok
+test tests::s6d6a_bf16_2wg_128x256_cpu_ref_and_invariance ... ok
+test tests::s6d7_wy64n64_packed_cpu_ref_and_invariance ... ok
+test tests::s6d8_hcup64x256_packed_flash_and_conv1d_cpu_ref_and_invariance ... ok
+test tests::s6d9_packed_full_attn_prep_and_qsa_pool_k_cpu_ref_and_invariance ... ok
+test tests::s6d9b_conv1d_v4_and_qsa_pdl_cpu_ref_and_invariance ... ok
+test tests::s6d9c_moe_gu_8s_m8_zero_ulp_and_invariance ... ok
+test tests::s6d_gdn_wy64_prep_hopper_cpu_ref_and_invariance ... ok
+test tests::s6d_gdn_wy64_scan_hopper_cpu_ref_and_invariance ... ok
+test tests::s8_batch_copy_indexed_cpu_ref_and_invariance ... ok
+test tests::s8_mtp_chain_step_cpu_ref_and_invariance ... ok
+test tests::test_v1110_2wg128_and_quant_scalar ... ok
+test tests::test_v1111_monomoe_and_pdl ... ok
+test tests::test_v117_kernels_accuracy_and_bi64 ... ok
+test tests::test_v118b_gdn_chunk64_wy ... ok
+test tests::test_v118b_router_topk_bucket ... ok
+test tests::test_v119_gqa_paged_decode_v2 ... ok
+test tests::test_v119_hopper_hc64x128_and_moe_tiled ... ok
+test tests::test_wp5_dsv41_grouped_slot_invariance ... ok
+test tests::test_wp5_q4_3tier_moe_down_slots_cpu_ref_and_invariance ... ok
+test tests::test_wp5_tiered_moe_invariance_fuzz ... ok
+test tests::v10_bi64_zero_ulp_and_m2048_bucket_parity ... ok
+test tests::v113_hmma_bm64_and_hc_sk8_parity_and_bi64 ... ok
+test tests::v114_hopper_wgmma_sk_and_guarded_x_parity_and_bi64 ... ok
+test tests::v115_fast_prefill_kernels_parity_and_bi64 ... ok
+test tests::v116_fused_hc_shared_moe_ple_parity_and_bi64 ... ok
+test tests::v11_native_fp8_e4m3_tc_parity_and_bi64 ... ok
+test tests::wp5_attested_kernel_property_fuzz_suite ... ok
+
+test result: ok. 72 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 42.22s
+
+     Running unittests src/main.rs (/tmp/cocoon-r6-target/debug/build/cocoon-pack/5b5df9b56698f52d/out/cocoon_pack-5b5df9b56698f52d)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (/tmp/cocoon-r6-target/debug/build/cocoon-rashomon/e881e4c437c696c1/out/cocoon_rashomon-e881e4c437c696c1)
+
+running 6 tests
+test tests::bundled_prompt_sets_parse_cleanly ... ok
+test tests::chunked_http_decoding_works ... ok
+test tests::extract_outcome_and_https_url_and_ecdsa_signed_report ... ok
+test tests::math_and_agent_outcome_grading_matches_spec ... ok
+test tests::report_sha256_detects_tampering ... ok
+test tests::wilson_and_clopper_pearson_bounds_valid ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/main.rs (/tmp/cocoon-r6-target/debug/build/cocoon-serve/d11d0af1f0a736de/out/cocoon_serve-d11d0af1f0a736de)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/tmp/cocoon-r6-target/debug/build/cocoon-serve-core/6e75fb7b49037eb1/out/cocoon_serve_core-6e75fb7b49037eb1)
+
+running 6 tests
+test tests::f3_position_sampling_and_log_softmax_top10 ... ok
+test tests::http_head_parser_handles_valid_malformed_and_oversized_headers ... ok
+test tests::http_security_auth_matrix_and_cors_defaults ... ok
+test tests::think_splitter_stop_strings_and_sse_framing ... ok
+test tests::w5_fuzz_http_and_sse_parsers_std_only_zero_panics ... ok
+test tests::w5_hf_model_uri_parser_and_validation ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/lib.rs (/tmp/cocoon-r6-target/debug/build/cocoon-spec/8e0102a3f9554f6e/out/cocoon_spec-8e0102a3f9554f6e)
+
+running 3 tests
+test tests::adaptive_k_drops_to_zero_under_low_acceptance ... ok
+test tests::chen_yao_k2_preserves_mass_without_overamplifying ... ok
+test tests::speculative_rejection_sampling_matches_exact_target_distribution ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running unittests src/lib.rs (/tmp/cocoon-r6-target/debug/build/cocoon-tok/d3ade619d0ac2e54/out/cocoon_tok-d3ade619d0ac2e54)
+
+running 8 tests
+test tests::dsv41_chat_template_matches_encoding_py ... ok
+test tests::embedded_bpe_roundtrip_unicode_specials_and_stream_decoder ... ok
+test tests::gpt2_pretokenizer_splits_contractions_and_spaces_exactly ... ok
+test tests::o200k_pretokenizer_and_inkling2_tool_calls ... ok
+test tests::parse_qwen4_and_hermes_tool_calls ... ok
+test tests::real_deepseek_v41_tokenizer_roundtrips_chat_prompt ... ignored, requires local DeepSeek-V4.1 checkpoint via COCOON_DSV41_DIR
+test tests::real_olmoe_tokenizer_roundtrips_chat_prompt ... ignored, requires local OLMoE checkpoint via COCOON_OLMOE_DIR
+test tests::w5_fuzz_tokenizer_and_stream_decoder_std_only_zero_panics ... ok
+
+test result: ok. 6 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running unittests src/lib.rs (/tmp/cocoon-r6-target/debug/build/cocoon-uni/f8dbcb178386b555/out/cocoon_uni-f8dbcb178386b555)
+
+running 1 test
+test tests::avx2_four_russians_vlut_matches_dequantized_reference ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/main.rs (/tmp/cocoon-r6-target/debug/build/cocoon-verify/a393526cea4d98e7/out/cocoon_verify-a393526cea4d98e7)
+
+running 4 tests
+test tests::e3_replay_and_e4_evidence_and_manifest_signing ... ok
+test tests::replay_logprob_canonical_neg_zero ... ok
+test tests::strict_verifier_rejects_partial_and_truncated_ledgers_by_default ... ok
+test tests::wp6_cli_appendix_a_and_pubkey_external_anchor_regeneration_regression ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+   Doc-tests cocoon_actor
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests cocoon_amd
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests cocoon_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests cocoon_engine
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests cocoon_enterprise
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests cocoon_enterprise_ep
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests cocoon_format
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests cocoon_nv
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests cocoon_serve_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests cocoon_spec
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests cocoon_tok
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests cocoon_uni
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

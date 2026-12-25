@@ -1,0 +1,154 @@
+=== cycle3-r51 (e267debbae614d3e8d93d6559ce869c53feff524) GPU Tests on DGX Spark sm_121 ===
+Mon Dec 14 04:09:13 PM UTC 2026
+   Compiling cocoon-format v0.9.0-beta (/tmp/cocoon_r51_clean/crates/cocoon-format)
+   Compiling cocoon-core v0.9.0-beta (/tmp/cocoon_r51_clean/crates/cocoon-core)
+   Compiling cocoon-nv v0.9.0-beta (/tmp/cocoon_r51_clean/crates/cocoon-nv)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.64s
+     Running unittests src/lib.rs (/tmp/cocoon_r49_target_core/debug/build/cocoon-nv/78574f41fcca6a3a/out/cocoon_nv-78574f41fcca6a3a)
+
+running 115 tests
+test dflash2_launch::tests::test_dflash2_gen_dynamic_dims_and_non_causal ... ok
+test dflash2_launch::tests::test_wp5_dflash2_conv1d_silu_verify_k_0ulp_and_invariance ... ok
+test dflash2_launch::tests::test_wp5_dflash2_gdn_verify_k_bf16s_0ulp_vs_step_and_row_invariance ... ok
+test dflash2_launch::tests::test_wp5_dflash2_gdn_verify_k_f32_0ulp_vs_step_and_row_invariance ... ok
+test dflash2_launch::tests::test_wp5_dflash2_grouped_conv_cpu_ref_and_invariance ... ok
+test dflash2_launch::tests::test_wp5_dflash2_qsa_prep_verify_k_0ulp_and_invariance ... ok
+test dflash2_launch::tests::test_wp5_dflash2_restore_step_state_cpu_ref_and_invariance ... ok
+test dflash2_launch::tests::test_wp5_dflash2_sliding_gqa_cpu_ref_and_invariance ... ok
+test dflash2_launch::tests::test_wp5_dflash2_topk16_and_selector_walk_cpu_ref_and_invariance ... ok
+test ptx_hopper_blocks_pdl::tests::all_hopper_block_and_inkling2_modules_inject_race_free_pdl ... ok
+test ptx_hopper_blocks_pdl::tests::predicated_return_preserves_guard ... ok
+test tests::c3_w0_inline_gdn_snap_zero_ulp ... ok
+test tests::c3_w0_qsa_bq1_fp8kv_and_scores_gridstride ... ok
+test tests::cycle3_r3_gdn_bf16_state_cpu_ref_and_invariance ... ok
+test tests::cycle3_r3_moe_decode_hybrid_zero_ulp ... ok
+test tests::cycle3_r3_moe_down_n128_m8_zero_ulp_and_invariance ... ok
+test tests::cycle3_r3_nvfp4_decode_phase_row_independent ... ok
+test tests::cycle3_r3_router_sk_topk_bucket_par_zero_ulp ... ok
+test tests::driver_version_and_ptx_hashes_populated ... ok
+test tests::gemma4_ptx_kernels_match_cpu_f64_reference ... ok
+test tests::gpu_aligned_host_slab_zero_copy_dma_roundtrip ... ok
+test tests::gpu_exl3_mul1_and_dsv41_kernels_match_cpu_reference ... ok
+test tests::gpu_q4_tc_hadamard_matches_exl3_reference ... ok
+test tests::gpu_rmsnorm_swiglu_and_kda_match_cpu_reference ... ok
+test tests::gpu_v11_csa2_indexer_and_grouped_experts_match_reference ... ok
+test tests::gpu_v62_transpose_and_batched_gemm_match_cpu_reference ... ok
+test tests::inkling2_ptx_kernels_match_cpu_f64_reference ... ok
+test tests::q38_paged_kv_splitk_matches_contiguous_reference ... ok
+test tests::q4_gdn_chunk32_wy_matches_sequential_reference ... ok
+test tests::qsa_cpu_reference_and_tiebreak_unit_test ... ok
+test tests::qsa_gpu_matches_cpu_ref_and_is_invariant ... ok
+test tests::qwen4_ptx_kernels_match_cpu_f64_reference ... ok
+test tests::s1_bf16_wgmma_decode_sk_cpu_ref_and_phase_invariance ... ok
+test tests::s3_b1_gdn_pdl_cpu_ref_and_invariance ... ok
+test tests::s3_b2_moe_sk2_cpu_ref_and_invariance ... ok
+test tests::s3a_tc_qsa_splitk_decode_and_multi_decode_cpu_ref_and_invariance ... ok
+test tests::s3b_hopper_bf16_and_moe4s_cpu_ref_and_invariance ... ok
+test tests::s4_3_hc_hbf16_and_quant_bf16_cpu_ref_and_invariance ... ok
+test tests::s4_4_fp8_kv_cpu_ref_and_invariance ... ok
+test tests::s4_hc_up_2wg_bf16xn_cpu_ref_and_invariance ... ok
+test tests::s4_ple_dilated_conv_par_cpu_ref_and_invariance ... ok
+test tests::s5_qsa_tc_scores_and_sparse_gqa_cpu_ref_and_invariance ... ok
+test tests::s6a2_hc_prefill_64x128_and_2wg_up_cpu_ref_and_invariance ... ok
+test tests::s6a_bf16_2wg_128x128_and_hc_down_silu_cpu_ref_and_invariance ... ok
+test tests::s6b_moe_prefill_fused_gu_and_3s_down_cpu_ref_and_invariance ... ok
+test tests::s6c4_qsa_1warp_bq1_and_smem_topk_cpu_ref_and_invariance ... ok
+test tests::s6c5_qsa_scores_k8_cpu_ref_and_invariance ... ok
+test tests::s6c_qsa_wgmma_bq8_cpu_ref_and_invariance ... ok
+test tests::s6d1_prefill_surge_cpu_ref_and_invariance ... ok
+test tests::s6d6a_bf16_2wg_128x256_cpu_ref_and_invariance ... ok
+test tests::s6d7_wy64n64_packed_cpu_ref_and_invariance ... ok
+test tests::s6d8_hcup64x256_packed_flash_and_conv1d_cpu_ref_and_invariance ... ok
+test tests::s6d9_packed_full_attn_prep_and_qsa_pool_k_cpu_ref_and_invariance ... ok
+test tests::s6d9b_conv1d_v4_and_qsa_pdl_cpu_ref_and_invariance ... ok
+test tests::s6d9c_moe_gu_8s_m8_zero_ulp_and_invariance ... ok
+test tests::s6d_gdn_wy64_prep_hopper_cpu_ref_and_invariance ... ok
+test tests::s6d_gdn_wy64_scan_hopper_cpu_ref_and_invariance ... ok
+test tests::s8_batch_copy_indexed_cpu_ref_and_invariance ... ok
+test tests::s8_mtp_chain_step_cpu_ref_and_invariance ... ok
+test tests::test_ada_bm32_moe_prefill_and_hc_ktree_parity_and_invariance ... ok
+test tests::test_b1_3_fp8_act_gran_cpu_ref ... ok
+test tests::test_b1_3_hopper_fp8_act_gran_and_w8a16_gpu ... ok
+test tests::test_blocks_fast_gdn_wy64_gen_cpu_ref_and_invariance ... ok
+test tests::test_blocks_fast_gqa_rel_sink_flash_prefill_cpu_ref_and_invariance ... ok
+test tests::test_blocks_fast_hopper_fp8_4s_k5120_invariance ... ok
+test tests::test_blocks_moe_fast_cpu_ref_and_invariance ... ok
+test tests::test_blocks_moe_router_bucket_reduce_cpu_ref_and_invariance ... ok
+test tests::test_fp8_mma_ptx_loader_version_upgrade ... ok
+test tests::test_g4_hopper_fused_norm_geglu_and_flash_d256_parity ... ok
+test tests::test_gdn_f32_v4_cpu_ref_and_bi ... ok
+test tests::test_gemma4_fast_attn_and_embed_parity ... ok
+test tests::test_hopper_b32_fast_zero_ulp_vs_baseline_and_invariance ... ok
+test tests::test_hopper_blocks_wgmma_cpu_f64_and_row_invariance ... ok
+test tests::test_hopper_gemm_decode_2wg_64x128_sk_3s_cpu_ref_and_bi ... ok
+test tests::test_hopper_i2_attn_and_fast2_upgrades_parity_and_bi ... ok
+test tests::test_hopper_i2_fast_cpu_parity_and_invariance ... ok
+test tests::test_hopper_multi_decode_2wg_64x128_3s_cpu_ref_and_bi ... ok
+test tests::test_hopper_q38_fast2_and_smalln_dec_parity_and_bi ... ok
+test tests::test_hopper_q38_fast_and_i2_fast2_parity_and_bi ... ok
+test tests::test_hopper_r35_shared_fork_join_0ulp ... ok
+test tests::test_hopper_swiglu_gu_1wg_64x64_3s_cpu_ref_and_bi ... ok
+test tests::test_nvfp4_compact_vs_grouped_vs_tasks_zero_ulp ... ok
+test tests::test_nvfp4_dense_hmma_cpu_ref_and_invariance_zero_ulp ... ok
+test tests::test_ptx_hopper_q38_tma_parity_and_bi ... ok
+test tests::test_sm120_bf16_hmma_0ulp_and_bw ... ok
+test tests::test_sm120_decode_cpu_ref_and_invariance ... ok
+test tests::test_sm120_decode_ptx_ascii_and_macros_expanded ... ok
+test tests::test_sm120_fast2_cpu_ref_and_invariance ... ok
+test tests::test_sm120_fast2_ptx_ascii_and_macros_expanded ... ok
+test tests::test_sm120_fast3_ptx_ascii_and_cpu_ref_invariance ... ok
+test tests::test_sm120_fast4_parity_invariance_and_devicemap_bw ... ok
+test tests::test_sm120_fp4_ptx_builders_cpu ... ok
+test tests::test_sm120_fp4_reg_and_mxf4_parity_invariance_and_bw ... ok
+test tests::test_sm120_tp_fast_2phase_and_prefetch_0ulp ... ok
+test tests::test_sm120_tp_fp8_ktree_0ulp_and_bw ... ok
+test tests::test_sm120_tp_prefill_incta_0ulp_and_bw ... ok
+test tests::test_sm80_decode_hmma_and_nvfp4_fast_ptx ... ok
+test tests::test_sm80_e4m3x2_to_f16x2_exhaustive_256 ... ok
+test tests::test_v1110_2wg128_and_quant_scalar ... ok
+test tests::test_v1111_monomoe_and_pdl ... ok
+test tests::test_v117_kernels_accuracy_and_bi64 ... ok
+test tests::test_v118b_gdn_chunk64_wy ... ok
+test tests::test_v118b_router_topk_bucket ... ok
+test tests::test_v119_gqa_paged_decode_v2 ... ok
+test tests::test_v119_hopper_hc64x128_and_moe_tiled ... ok
+test tests::test_wp5_dsv41_grouped_slot_invariance ... ok
+test tests::test_wp5_q4_3tier_moe_down_slots_cpu_ref_and_invariance ... ok
+test tests::test_wp5_tiered_moe_invariance_fuzz ... ok
+test tests::v10_bi64_zero_ulp_and_m2048_bucket_parity ... ok
+test tests::v113_hmma_bm64_and_hc_sk8_parity_and_bi64 ... ok
+test tests::v114_hopper_wgmma_sk_and_guarded_x_parity_and_bi64 ... ok
+test tests::v115_fast_prefill_kernels_parity_and_bi64 ... ok
+test tests::v116_fused_hc_shared_moe_ple_parity_and_bi64 ... ok
+test tests::v11_native_fp8_e4m3_tc_parity_and_bi64 ... ok
+test tests::wp5_attested_kernel_property_fuzz_suite ... ok
+
+test result: ok. 115 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 57.94s
+
+   Compiling cocoon-enterprise-ep v0.9.0-beta (/tmp/cocoon_r51_clean/crates/cocoon-enterprise-ep)
+   Compiling cocoon-actor v0.9.0-beta (/tmp/cocoon_r51_clean/crates/cocoon-actor)
+   Compiling cocoon-nv v0.9.0-beta (/tmp/cocoon_r51_clean/crates/cocoon-nv)
+   Compiling cocoon-spec v0.9.0-beta (/tmp/cocoon_r51_clean/crates/cocoon-spec)
+   Compiling cocoon-engine v0.9.0-beta (/tmp/cocoon_r51_clean/crates/cocoon-engine)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.39s
+     Running unittests src/lib.rs (/tmp/cocoon_r49_target_core/debug/build/cocoon-engine/91ee5199794848ca/out/cocoon_engine-91ee5199794848ca)
+
+running 3 tests
+test cpu_nvfp4_moe::tests::test_cpu_nvfp4_e4m3_subnormal_lut_regression_humaneval_131_42 ... ok
+test cpu_nvfp4_moe::tests::test_cpu_nvfp4_moe_0ulp_vs_gpu_and_bw ... ok
+test cpu_nvfp4_moe::tests::test_sm120_hybrid_mailbox_graph_roundtrip ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 35 filtered out; finished in 16.40s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.00s
+     Running unittests src/lib.rs (/tmp/cocoon_r49_target_core/debug/build/cocoon-engine/91ee5199794848ca/out/cocoon_engine-91ee5199794848ca)
+
+running 5 tests
+test blocks::dflash2::tests::governor_throttles_load_and_cools_down_low_acceptance ... ok
+test blocks::dflash2::tests::mtp_governor_throttles_seeded_b8 ... ok
+test blocks::dflash2::tests::multi_drafter_governor_steps_down_block8_to_mtp2_to_off_and_probes_back ... ok
+test blocks::dflash2::tests::non_hopper_dflash2_governor_protects_b8_breakeven ... ok
+test blocks::dflash2::tests::test_s1_dflash2_real_vllm_28of28_parity ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 33 filtered out; finished in 0.00s
+

@@ -1,0 +1,79 @@
+name: Kvark Cocoon GPU CI (Self-Hosted)
+
+on:
+  workflow_dispatch:
+    inputs:
+      model_dir:
+        description: "Absolute path to model directory on GPU runner"
+        required: false
+        default: "/models/Kvark-Sparkle-2.0-FP8"
+      num_prompts:
+        description: "Number of prompts for Pillar 1 reference fidelity gate"
+        required: false
+        default: "500"
+  push:
+    branches: [main, "release/**", "cycle-*", enterprise-server]
+    paths:
+      - "crates/cocoon-nv/**"
+      - "crates/cocoon-engine/**"
+      - "crates/cocoon-enterprise/**"
+      - "crates/cocoon-serve-core/**"
+  pull_request:
+    branches: [main, "release/**", "cycle-*", enterprise-server]
+    paths:
+      - "crates/cocoon-nv/**"
+      - "crates/cocoon-engine/**"
+      - "crates/cocoon-enterprise/**"
+      - "crates/cocoon-serve-core/**"
+
+concurrency:
+  group: gpu-ci-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  gpu-verify:
+    name: GPU Kernel, Fidelity & Batch-Invariance Gate
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux, gpu]
+    env:
+      RUSTFLAGS: "-D warnings"
+      CUDA_VISIBLE_DEVICES: "0"
+      COCOON_REQUIRE_GPU: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Offline PTX assembly check across supported architectures
+        run: python3 scripts/check_ptxas_all.py .
+
+      - name: Build release cocoon-serve and run GPU kernel tests
+        run: |
+          cargo test --release -p cocoon-nv --lib -- --nocapture
+          cargo build --release --bin cocoon-serve
+
+      - name: Pillar 1 — Full-Vocab Logit & Tokenizer Fidelity Gate
+        if: ${{ env.COCOON_GPU_CI_MODEL_DIR != '' || inputs.model_dir != '' }}
+        run: |
+          MODEL="${COCOON_GPU_CI_MODEL_DIR:-${{ inputs.model_dir }}}"
+          if [ -d "$MODEL" ]; then
+            python3 benchmarks/repro/fidelity_gate.py \
+              --model "$MODEL" \
+              --cocoon-bin target/release/cocoon-serve \
+              --num-prompts "${{ inputs.num_prompts || '500' }}" \
+              --out /tmp/gpu_ci_fidelity.json
+          else
+            echo "Model directory $MODEL not mounted on runner; skipping model-level fidelity gate."
+          fi
+
+      - name: Pillar 3 — Live HTTP B=1..64 Bit-Exact Batch-Invariance Gate
+        if: ${{ env.COCOON_GPU_CI_MODEL_DIR != '' || inputs.model_dir != '' }}
+        run: |
+          MODEL="${COCOON_GPU_CI_MODEL_DIR:-${{ inputs.model_dir }}}"
+          if [ -d "$MODEL" ]; then
+            python3 benchmarks/repro/capacity_64x32k_32x128k.py \
+              --model "$MODEL" \
+              --cocoon-bin target/release/cocoon-serve \
+              --mode invariance \
+              --out /tmp/gpu_ci_invariance.json
+          else
+            echo "Model directory $MODEL not mounted on runner; skipping live invariance gate."
+          fi

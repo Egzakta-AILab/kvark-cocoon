@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kvark Cocoon v0.9.0-beta — Architecture Overview</title>
+  <style>
+    :root { --bg: #0d1117; --card: #161b22; --border: #30363d; --fg: #e6edf3; --muted: #8b949e; --accent: #58a6ff; --ok: #3fb950; --warn: #d29922; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 24px; background: var(--bg); color: var(--fg); font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; line-height: 1.5; }
+    .wrap { max-width: 1020px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; font-size: 22px; }
+    .sub { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+    .card h2 { margin: 0 0 8px; font-size: 15px; color: var(--accent); }
+    .kv { display: flex; justify-content: space-between; font-size: 13px; padding: 3px 0; border-bottom: 1px solid rgba(48,54,61,0.5); }
+    .kv:last-child { border-bottom: none; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+    .ok { color: var(--ok); }
+    .warn { color: var(--warn); }
+    .note { margin-top: 18px; padding: 12px 14px; border-radius: 8px; border: 1px solid var(--border); background: #12171f; font-size: 12.5px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Kvark Cocoon v0.9.0-beta — Bare-Metal Architecture</h1>
+    <div class="sub">Zero external Rust crates · Direct dynamic CUDA Driver API + pure-ASCII PTX 8.0/8.1 · Self-contained air-gap binary</div>
+    <div class="grid">
+      <div class="card">
+        <h2>Tier 2 · Direct SafeTensors Storage</h2>
+        <div class="kv"><span>Formats</span><span class="mono">FP8 / NVFP4 / MXFP8 / EXL3 / BF16</span></div>
+        <div class="kv"><span>DeepSeek-V4.1-Flash EXL3</span><span class="mono">O_DIRECT shard streaming</span></div>
+        <div class="kv"><span>Qwen4 / Sparkle-2.0 Tiering</span><span class="mono">Seekable shard read (OS cache)</span></div>
+        <div class="kv"><span>Warm-Boot Heat Map</span><span class="mono">40–60 KB .cmap cartridge</span></div>
+      </div>
+      <div class="card">
+        <h2>Tier 1 · Pinned Host RAM Pool</h2>
+        <div class="kv"><span>Allocator</span><span class="mono">AlignedHostSlab (4 KiB pinned)</span></div>
+        <div class="kv"><span>Policy</span><span class="mono">Scan-resistant LFU-LRU</span></div>
+        <div class="kv"><span>Transfer</span><span class="mono">Async cuMemcpyHtoDAsync_v2</span></div>
+        <div class="kv"><span>Multi-GPU (Enterprise)</span><span class="mono">PCIe /dev/shm &amp; RoCE v2</span></div>
+      </div>
+      <div class="card">
+        <h2>Tier 0 · GPU VRAM &amp; PTX 8.0/8.1</h2>
+        <div class="kv"><span>Runtime Linking</span><span class="mono">libc / libm / libgcc_s only</span></div>
+        <div class="kv"><span>Batch Invariance</span><span class="mono ok">Zero-atomic Split-K (B=1..=8)</span></div>
+        <div class="kv"><span>Prefill</span><span class="mono">V7.3 chunked TC GEMM (M&le;512)</span></div>
+        <div class="kv"><span>Compliance CLIs</span><span class="mono">rashomon · verify · horizon-calib</span></div>
+      </div>
+    </div>
+    <div class="note">
+      <strong>Status Note (v0.9.0-beta):</strong> All reported batch-invariance numbers reflect internal self-consistency
+      (B=1 vs B=8, MTP=0 vs MTP=K). Independent HuggingFace reference logit/perplexity gates, controlled head-to-head
+      competitor benchmarks, and unmeasured hardware targets (e.g. RTX PRO 6000) are tracked separately in
+      <code>docs/public/BENCHMARKS.md</code>.
+    </div>
+  </div>
+</body>
+</html>

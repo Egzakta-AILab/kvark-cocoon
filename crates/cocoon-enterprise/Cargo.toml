@@ -1,0 +1,13 @@
+[package]
+name = "cocoon-enterprise"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+cocoon-format = { workspace = true }
+cocoon-core = { workspace = true }
+cocoon-nv = { workspace = true }
+cocoon-tok = { workspace = true }
+cocoon-engine = { workspace = true, features = ["enterprise"] }
+cocoon-serve-core = { workspace = true }

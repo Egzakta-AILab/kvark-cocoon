@@ -1,0 +1,36 @@
+{
+  "mode": "prefix",
+  "model": "Kvark-Sparkle-2.0-35B-A3B-FP8",
+  "initial_reset": {
+    "status": "ok",
+    "prefix_cache_enabled": true,
+    "reset": true,
+    "evicted_entries": 0,
+    "freed_kv_blocks": 0,
+    "freed_kv_tokens": 0
+  },
+  "shared_prompt_tokens": 10291,
+  "cold_ttft_ms": 3170.27,
+  "warm_same_ttft_ms": 96.09,
+  "warm_16_ttft_median_ms": 96.81,
+  "warm_16_ttft_p95_ms": 97.0,
+  "ttft_speedup_x": 32.75,
+  "exact_output_match_cold_vs_warm": true,
+  "prefix_hits_observed": 17,
+  "prefix_tokens_saved": 174080,
+  "entries_before_reset": 1,
+  "reset_response": {
+    "status": "ok",
+    "prefix_cache_enabled": true,
+    "reset": true,
+    "evicted_entries": 1,
+    "freed_kv_blocks": 160,
+    "freed_kv_tokens": 10240
+  },
+  "entries_after_reset": 0,
+  "kv_blocks_free_before_reset": 33376,
+  "kv_blocks_free_after_reset": 33536,
+  "pass": true,
+  "timestamp_utc": "2026-12-07T04:08:09Z",
+  "report_sha256": "bcc3f1851462b8204969e579229da8782f31266c6578feb54aea6f19a722a942"
+}

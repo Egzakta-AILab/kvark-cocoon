@@ -1,0 +1,9 @@
+[package]
+name = "cocoon-horizon-calib"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Zero-dependency pure-Rust Horizon S1-F thinking-budget calibrator (offline grid, paired bootstrap C1-C4 gate, and live OpenAI sweep)"
+
+[dependencies]
+cocoon-format = { workspace = true }

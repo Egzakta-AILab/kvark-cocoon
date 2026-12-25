@@ -1,0 +1,15 @@
+{
+  "mode": "invariance",
+  "model": "gemma-4-31b-it",
+  "max_tokens": 64,
+  "batches": {
+    "B=8": {
+      "exact_text_matches": "7/8",
+      "exact_logprob_matches": "0/8",
+      "pass": false
+    }
+  },
+  "all_pass": false,
+  "timestamp_utc": "2026-12-07T04:34:57Z",
+  "report_sha256": "7a352cf1c8e4c2a5cd990208e4f0bc923a8c0b9964824a4da836edc42482d65f"
+}

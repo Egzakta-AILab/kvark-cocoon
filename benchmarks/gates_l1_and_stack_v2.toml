@@ -1,0 +1,59 @@
+# Kvark Cocoon — Pre-Registered Gate Thresholds: Work Order #3, Amendment 8 (Gate L1 & Stack A6 v2 Capacity)
+#
+# Committed strictly BEFORE the first L1 or Stack v2 run (Rule R1).
+# No previously registered gate file (gates_stack_a6.toml, gates_bands_v2.toml, etc.) is edited.
+# All verdicts remain "Pending controller decision" (Rule R2).
+
+schema = "cocoon-gates/l1-stack-2"
+registered_by = "controller-amendment-8"
+
+[fidelity.l1_long_thinking]
+applies_to = "every thinking-capable model in Certified tier (joins F2, F3, F4, F5c)"
+comparator = "reference engine on the identical checkpoint"
+min_requests = 500
+thinking = true
+sampling = "model card default sampling and token cap"
+seeds = "fixed per request"
+statistics = "paired_bootstrap_95_ci_ours_minus_theirs"
+# cap-hit rate (ours - theirs): paired 95% CI contains zero or lies below zero (lower <= 0.0)
+cap_hit_rate_diff_ci95_lower_max = 0.0
+# accuracy (ours - theirs): paired 95% CI contains zero or lies above zero (upper >= 0.0)
+accuracy_diff_ci95_upper_min = 0.0
+record = [
+  "effective_sampling_per_engine",
+  "cap_hit_rate_ours_and_theirs",
+  "cap_hit_diff_ci95_pp",
+  "accuracy_ours_and_theirs",
+  "accuracy_diff_ci95_pp",
+  "per_suite_bootstrap_ci95",
+  "median_reasoning_tokens_per_suite",
+]
+
+[stack_a6_v2.capacity]
+# Amendment 8 B2-B5: Capacity (correct answers per GPU-hour) is a win-condition gate under bands-2.
+bands_schema = "cocoon-gates/bands-2"
+bands_gate_file = "benchmarks/gates_bands_v2.toml"
+accuracy_run_requests_per_arm = 2961
+capacity_cell_definition = "frozen stratified subset sized <= 20 min per engine per round, 24 requests in flight, 9 alternating rounds on one GPU under Amendment 8 Section D"
+capacity_cell_rounds = 9
+capacity_cell_concurrency = 24
+arm2_vs_arm1_verdict = "not_behind"   # Arm 2 (Cocoon base) not behind Arm 1 (vLLM base) on correct answers / GPU-h
+arm4_vs_arm3_verdict = "not_behind"   # Arm 4 (Cocoon recipe) not behind Arm 3 (vLLM recipe) on correct answers / GPU-h
+decomposition_factors = [
+  "correct_per_answer",
+  "answers_per_token",
+  "generated_tokens_per_gpu_second",
+]
+required_telemetry_per_arm = [
+  "total_prompt_tokens",
+  "total_generated_tokens",
+  "generated_tokens_per_gpu_second",
+  "tokens_per_answer",
+  "accuracy",
+  "cap_hits",
+  "server_mean_batch_size",
+  "server_mean_queue_time_s",
+  "server_prefill_time_share",
+  "server_decode_time_share",
+]
+per_suite_bootstrap_required = true

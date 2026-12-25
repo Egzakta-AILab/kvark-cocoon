@@ -1,0 +1,42 @@
+# Kvark Cocoon — Work Order #3, Amendment 7 (Section C2/C3): Equal-Bits Quality Gate
+# Pre-registered strictly BEFORE any C2 quality run (Rule R1).
+# Replaces the 70-item Wave 1 suite (labelled `invalid: suite` per Amendment 7 C4).
+# Existing gate files (gates.toml, gates_v3.toml, gates_v4.toml, gates_f5c.toml, gates_bands.toml) remain untouched.
+
+schema = "cocoon-gates/equal-bits-quality-1"
+registered_by = "amendment-7-c2"
+
+[suite]
+source = "frozen F5c public datasets at recorded revisions in benchmarks/inputs/frozen/f5c_public_tasks_meta.json"
+min_scored_items = 500
+categories = ["math", "code", "tool_calling", "long_context_qa", "multilingual"]
+scoring = "execution_or_exact_match"
+statistics = "paired_difference_clustered_bootstrap_ci95"
+
+[validity]
+same_sampling_all_engines = true
+same_token_cap_all_engines = true
+same_thinking_setting_all_engines = true
+max_truncated_answers_any_engine = 0           # C2.1: any truncated answer invalidates the comparison
+record_per_engine = [
+    "token_cap",
+    "thinking_setting",
+    "sampling_params",
+    "finish_reason_counts",
+    "truncated_count",
+    "weights_bytes",
+    "bits_per_weight",
+]
+
+[reference]
+h200_fp8_reference_required = true             # C2.4: same suite on same model at FP8 in reference engine on H200
+equal_bits_pair_diff_margin_pp = 2.0           # 95% clustered bootstrap CI of (Cocoon 4-bit - competitor 4-bit) lower bound >= -2.0 pp
+report = [
+    "accuracy_pct",
+    "paired_diff_vs_competitor_pp",
+    "paired_diff_ci95_pp",
+    "paired_diff_vs_h200_fp8_pp",
+    "weights_bytes",
+    "bits_per_weight",
+    "truncated_count",
+]

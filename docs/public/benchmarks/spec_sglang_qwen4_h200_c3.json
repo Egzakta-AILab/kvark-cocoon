@@ -1,0 +1,2116 @@
+{
+  "schema": "cocoon-evidence/3",
+  "kind": "speculation_sglang_qwen4_h200",
+  "generated_utc": "2026-12-11T22:38:27Z",
+  "comparator_engine": "sglang",
+  "comparator_version": "0.5.24.dev1+gcd1dc28",
+  "comparator_image": "lmsysorg/sglang:qwen4",
+  "comparator_image_digest": "lmsysorg/sglang@sha256:a574b8c4d271459718a64f9dacd5ba373fcd4e75ee99770abeab4203557eccbd",
+  "model_path": "/models/kvark-data/2.0/qwen4-35b-a3b/base-fp8",
+  "dflash2_path": "/models/dflash2-qwen4-35b-a3b",
+  "input_set_path": "/tmp/spec_mix_s0/spec_mix_s0_800.jsonl",
+  "input_set_sha256": "cffac2be736f83230fc6bd65deec5932d60c3c563b0aa48d45aab91b719d6ef1",
+  "gpu_telemetry": {
+    "gpu_index": 1,
+    "gpu_model": "NVIDIA H200 NVL",
+    "driver_version": "580.178.04",
+    "gpu_pcie_link_gen": 5,
+    "gpu_pcie_link_width": 16,
+    "gpu_power_limit_w": 600.0,
+    "gpu_default_power_limit_w": 600.0,
+    "power_limited": false,
+    "other_gpu_processes": []
+  },
+  "configs": {
+    "sglang_off": {
+      "boot_ok": true,
+      "boot_s": 186.15,
+      "command_line": [
+        "docker",
+        "run",
+        "-d",
+        "--name",
+        "cocoon_a2_sglang_off_g1",
+        "--gpus",
+        "device=1",
+        "--shm-size",
+        "32g",
+        "--ipc=host",
+        "-p",
+        "127.0.0.1:18920:18920",
+        "-v",
+        "/model<local-models>/models:ro",
+        "lmsysorg/sglang:qwen4",
+        "python3",
+        "-m",
+        "sglang.launch_server",
+        "--model-path",
+        "/models/kvark-data/2.0/qwen4-35b-a3b/base-fp8",
+        "--served-model-name",
+        "qwen4",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "18920",
+        "--kv-cache-dtype",
+        "fp8_e4m3",
+        "--mem-fraction-static",
+        "0.86",
+        "--context-length",
+        "40960",
+        "--enable-metrics",
+        "--trust-remote-code"
+      ],
+      "gpu_telemetry_running": {
+        "gpu_index": 1,
+        "gpu_model": "NVIDIA H200 NVL",
+        "driver_version": "580.178.04",
+        "gpu_pcie_link_gen": 5,
+        "gpu_pcie_link_width": 16,
+        "gpu_power_limit_w": 600.0,
+        "gpu_default_power_limit_w": 600.0,
+        "power_limited": false,
+        "other_gpu_processes": [
+          "GPU-a1b5f128-7547-457f-70d6-137711b1d8b8, 3851798, python3, 612 MiB",
+          "GPU-a1b5f128-7547-457f-70d6-137711b1d8b8, 3869945, sglang::scheduler, 128172 MiB"
+        ]
+      },
+      "cells": {
+        "greedy": {
+          "code": {
+            "B1": {
+              "n_requests": 200,
+              "batch_size": 1,
+              "temperature": 0.0,
+              "median_tpot_ms": 5.5908,
+              "subrun_medians_tpot_ms": [
+                5.592,
+                5.5922,
+                5.5918,
+                5.6007,
+                5.5793
+              ],
+              "subrun_range_tpot_ms": 0.0214,
+              "mean_tpot_ms": 5.5888,
+              "tok_s_per_user": 178.87,
+              "aggregate_tok_s": 174.6,
+              "ttft_p50_ms": 39.491,
+              "wall_s": 293.24,
+              "total_completion_tokens": 51200,
+              "sglang_spec_accept_length_metric": 0.0,
+              "metrics_before": {
+                "sglang:spec_accept_length": 0.0,
+                "sglang:spec_accept_rate": 0.0,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 0.0,
+                "sglang:spec_num_draft_tokens": 0.0
+              },
+              "metrics_after": {
+                "sglang:spec_accept_length": 0.0,
+                "sglang:spec_accept_rate": 0.0,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 0.0,
+                "sglang:spec_num_draft_tokens": 0.0
+              }
+            },
+            "B8": {
+              "n_requests": 200,
+              "batch_size": 8,
+              "temperature": 0.0,
+              "median_tpot_ms": 7.4284,
+              "subrun_medians_tpot_ms": [
+                7.3747,
+                7.4058,
+                7.4428,
+                7.4327,
+                7.4382
+              ],
+              "subrun_range_tpot_ms": 0.0681,
+              "mean_tpot_ms": 7.4283,
+              "tok_s_per_user": 134.62,
+              "aggregate_tok_s": 1019.4,
+              "ttft_p50_ms": 91.391,
+              "wall_s": 50.226,
+              "total_completion_tokens": 51200,
+              "sglang_spec_accept_length_metric": 0.0,
+              "metrics_before": {
+                "sglang:spec_accept_length": 0.0,
+                "sglang:spec_accept_rate": 0.0,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 0.0,
+                "sglang:spec_num_draft_tokens": 0.0
+              },
+              "metrics_after": {
+                "sglang:spec_accept_length": 0.0,
+                "sglang:spec_accept_rate": 0.0,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 0.0,
+                "sglang:spec_num_draft_tokens": 0.0
+              }
+            }
+          },
+          "structured_tool": {
+            "B1": {
+              "n_requests": 200,
+              "batch_size": 1,
+              "temperature": 0.0,
+              "median_tpot_ms": 5.6456,
+              "subrun_medians_tpot_ms": [
+                5.628,
+                5.6243,
+                5.6476,
+                5.6774,
+                5.6843
+              ],
+              "subrun_range_tpot_ms": 0.06,
+              "mean_tpot_ms": 5.6504,
+              "tok_s_per_user": 177.13,
+              "aggregate_tok_s": 172.21,
+              "ttft_p50_ms": 41.983,
+              "wall_s": 297.315,
+              "total_completion_tokens": 51200,
+              "sglang_spec_accept_length_metric": 0.0,
+              "metrics_before": {
+                "sglang:spec_accept_length": 0.0,
+                "sglang:spec_accept_rate": 0.0,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 0.0,
+                "sglang:spec_num_draft_tokens": 0.0
+              },
+              "metrics_after": {
+                "sglang:spec_accept_length": 0.0,
+                "sglang:spec_accept_rate": 0.0,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 0.0,
+                "sglang:spec_num_draft_tokens": 0.0
+              }
+            },
+            "B8": {
+              "n_requests": 200,
+              "batch_size": 8,
+              "temperature": 0.0,
+              "median_tpot_ms": 7.5099,
+              "subrun_medians_tpot_ms": [
+                7.4695,
+                7.4859,
+                7.5775,
+                7.5753,
+                7.4855
+              ],
+              "subrun_range_tpot_ms": 0.108,
+              "mean_tpot_ms": 7.5184,
+              "tok_s_per_user": 133.16,
+              "aggregate_tok_s": 993.34,
+              "ttft_p50_ms": 128.337,
+              "wall_s": 51.543,
+              "total_completion_tokens": 51200,
+              "sglang_spec_accept_length_metric": 0.0,
+              "metrics_before": {
+                "sglang:spec_accept_length": 0.0,
+                "sglang:spec_accept_rate": 0.0,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 0.0,
+                "sglang:spec_num_draft_tokens": 0.0
+              },
+              "metrics_after": {
+                "sglang:spec_accept_length": 0.0,
+                "sglang:spec_accept_rate": 0.0,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 0.0,
+                "sglang:spec_num_draft_tokens": 0.0
+              }
+            }
+          },
+          "prose": {
+            "B1": {
+              "n_requests": 200,
+              "batch_size": 1,
+              "temperature": 0.0,
+              "median_tpot_ms": 5.5715,
+              "subrun_medians_tpot_ms": [
+                5.5711,
+                5.5685,
+                5.5704,
+                5.5743,
+                5.5701
+              ],
+              "subrun_range_tpot_ms": 0.0058,
+              "mean_tpot_ms": 5.5674,
+              "tok_s_per_user": 179.48,
+              "aggregate_tok_s": 175.42,
+              "ttft_p50_ms": 38.249,
+              "wall_s": 281.38,
+              "total_completion_tokens": 49359,
+              "sglang_spec_accept_length_metric": 0.0,
+              "metrics_before": {
+                "sglang:spec_accept_length": 0.0,
+                "sglang:spec_accept_rate": 0.0,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 0.0,
+                "sglang:spec_num_draft_tokens": 0.0
+              },
+              "metrics_after": {
+                "sglang:spec_accept_length": 0.0,
+                "sglang:spec_accept_rate": 0.0,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 0.0,
+                "sglang:spec_num_draft_tokens": 0.0
+              }
+            },
+            "B8": {
+              "n_requests": 200,
+              "batch_size": 8,
+              "temperature": 0.0,
+              "median_tpot_ms": 7.4854,
+              "subrun_medians_tpot_ms": [
+                7.4662,
+                7.5748,
+                7.476,
+                7.5104,
+                7.4808
+              ],
+              "subrun_range_tpot_ms": 0.1086,
+              "mean_tpot_ms": 7.5131,
+              "tok_s_per_user": 133.59,
+              "aggregate_tok_s": 995.83,
+              "ttft_p50_ms": 79.352,
+              "wall_s": 50.0,
+              "total_completion_tokens": 49792,
+              "sglang_spec_accept_length_metric": 0.0,
+              "metrics_before": {
+                "sglang:spec_accept_length": 0.0,
+                "sglang:spec_accept_rate": 0.0,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 0.0,
+                "sglang:spec_num_draft_tokens": 0.0
+              },
+              "metrics_after": {
+                "sglang:spec_accept_length": 0.0,
+                "sglang:spec_accept_rate": 0.0,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 0.0,
+                "sglang:spec_num_draft_tokens": 0.0
+              }
+            }
+          },
+          "long_context": {
+            "B1": {
+              "n_requests": 40,
+              "batch_size": 1,
+              "temperature": 0.0,
+              "median_tpot_ms": 6.1236,
+              "subrun_medians_tpot_ms": [
+                6.1194,
+                6.1252,
+                6.1303,
+                6.1083,
+                6.1241
+              ],
+              "subrun_range_tpot_ms": 0.022,
+              "mean_tpot_ms": 6.1196,
+              "tok_s_per_user": 163.3,
+              "aggregate_tok_s": 101.77,
+              "ttft_p50_ms": 822.994,
+              "wall_s": 100.617,
+              "total_completion_tokens": 10240,
+              "sglang_spec_accept_length_metric": 0.0,
+              "metrics_before": {
+                "sglang:spec_accept_length": 0.0,
+                "sglang:spec_accept_rate": 0.0,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 0.0,
+                "sglang:spec_num_draft_tokens": 0.0
+              },
+              "metrics_after": {
+                "sglang:spec_accept_length": 0.0,
+                "sglang:spec_accept_rate": 0.0,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 0.0,
+                "sglang:spec_num_draft_tokens": 0.0
+              }
+            },
+            "B8": {
+              "n_requests": 32,
+              "batch_size": 8,
+              "temperature": 0.0,
+              "median_tpot_ms": 20.52,
+              "subrun_medians_tpot_ms": [
+                40.0187,
+                23.5722,
+                14.3297,
+                14.3632,
+                17.4635
+              ],
+              "subrun_range_tpot_ms": 25.689,
+              "mean_tpot_ms": 21.8756,
+              "tok_s_per_user": 48.73,
+              "aggregate_tok_s": 212.99,
+              "ttft_p50_ms": 3925.55,
+              "wall_s": 38.462,
+              "total_completion_tokens": 8192,
+              "sglang_spec_accept_length_metric": 0.0,
+              "metrics_before": {
+                "sglang:spec_accept_length": 0.0,
+                "sglang:spec_accept_rate": 0.0,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 0.0,
+                "sglang:spec_num_draft_tokens": 0.0
+              },
+              "metrics_after": {
+                "sglang:spec_accept_length": 0.0,
+                "sglang:spec_accept_rate": 0.0,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 0.0,
+                "sglang:spec_num_draft_tokens": 0.0
+              }
+            }
+          }
+        },
+        "seeded": {
+          "code": {
+            "B1": {
+              "n_requests": 200,
+              "batch_size": 1,
+              "temperature": 0.7,
+              "median_tpot_ms": 6.109,
+              "subrun_medians_tpot_ms": [
+                6.1053,
+                6.1085,
+                6.1151,
+                6.1184,
+                6.0978
+              ],
+              "subrun_range_tpot_ms": 0.0206,
+              "mean_tpot_ms": 6.112,
+              "tok_s_per_user": 163.69,
+              "aggregate_tok_s": 159.69,
+              "ttft_p50_ms": 40.416,
+              "wall_s": 320.613,
+              "total_completion_tokens": 51200,
+              "sglang_spec_accept_length_metric": 0.0,
+              "metrics_before": {
+                "sglang:spec_accept_length": 0.0,
+                "sglang:spec_accept_rate": 0.0,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 0.0,
+                "sglang:spec_num_draft_tokens": 0.0
+              },
+              "metrics_after": {
+                "sglang:spec_accept_length": 0.0,
+                "sglang:spec_accept_rate": 0.0,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 0.0,
+                "sglang:spec_num_draft_tokens": 0.0
+              }
+            },
+            "B8": {
+              "n_requests": 200,
+              "batch_size": 8,
+              "temperature": 0.7,
+              "median_tpot_ms": 8.5957,
+              "subrun_medians_tpot_ms": [
+                8.4947,
+                8.5581,
+                8.6387,
+                8.5962,
+                8.6251
+              ],
+              "subrun_range_tpot_ms": 0.144,
+              "mean_tpot_ms": 8.5906,
+              "tok_s_per_user": 116.34,
+              "aggregate_tok_s": 887.24,
+              "ttft_p50_ms": 91.406,
+              "wall_s": 57.707,
+              "total_completion_tokens": 51200,
+              "sglang_spec_accept_length_metric": 0.0,
+              "metrics_before": {
+                "sglang:spec_accept_length": 0.0,
+                "sglang:spec_accept_rate": 0.0,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 0.0,
+                "sglang:spec_num_draft_tokens": 0.0
+              },
+              "metrics_after": {
+                "sglang:spec_accept_length": 0.0,
+                "sglang:spec_accept_rate": 0.0,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 0.0,
+                "sglang:spec_num_draft_tokens": 0.0
+              }
+            }
+          },
+          "structured_tool": {
+            "B1": {
+              "n_requests": 200,
+              "batch_size": 1,
+              "temperature": 0.7,
+              "median_tpot_ms": 6.1624,
+              "subrun_medians_tpot_ms": [
+                6.1377,
+                6.1435,
+                6.1681,
+                6.1929,
+                6.1939
+              ],
+              "subrun_range_tpot_ms": 0.0562,
+              "mean_tpot_ms": 6.1689,
+              "tok_s_per_user": 162.27,
+              "aggregate_tok_s": 158.36,
+              "ttft_p50_ms": 42.296,
+              "wall_s": 323.318,
+              "total_completion_tokens": 51200,
+              "sglang_spec_accept_length_metric": 0.0,
+              "metrics_before": {
+                "sglang:spec_accept_length": 0.0,
+                "sglang:spec_accept_rate": 0.0,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 0.0,
+                "sglang:spec_num_draft_tokens": 0.0
+              },
+              "metrics_after": {
+                "sglang:spec_accept_length": 0.0,
+                "sglang:spec_accept_rate": 0.0,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 0.0,
+                "sglang:spec_num_draft_tokens": 0.0
+              }
+            },
+            "B8": {
+              "n_requests": 200,
+              "batch_size": 8,
+              "temperature": 0.7,
+              "median_tpot_ms": 8.6782,
+              "subrun_medians_tpot_ms": [
+                8.5967,
+                8.6465,
+                8.7381,
+                8.7276,
+                8.6904
+              ],
+              "subrun_range_tpot_ms": 0.1414,
+              "mean_tpot_ms": 8.6801,
+              "tok_s_per_user": 115.23,
+              "aggregate_tok_s": 876.24,
+              "ttft_p50_ms": 126.93,
+              "wall_s": 58.432,
+              "total_completion_tokens": 51200,
+              "sglang_spec_accept_length_metric": 0.0,
+              "metrics_before": {
+                "sglang:spec_accept_length": 0.0,
+                "sglang:spec_accept_rate": 0.0,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 0.0,
+                "sglang:spec_num_draft_tokens": 0.0
+              },
+              "metrics_after": {
+                "sglang:spec_accept_length": 0.0,
+                "sglang:spec_accept_rate": 0.0,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 0.0,
+                "sglang:spec_num_draft_tokens": 0.0
+              }
+            }
+          },
+          "prose": {
+            "B1": {
+              "n_requests": 200,
+              "batch_size": 1,
+              "temperature": 0.7,
+              "median_tpot_ms": 6.0861,
+              "subrun_medians_tpot_ms": [
+                6.0865,
+                6.0859,
+                6.0846,
+                6.0869,
+                6.0868
+              ],
+              "subrun_range_tpot_ms": 0.0023,
+              "mean_tpot_ms": 6.0879,
+              "tok_s_per_user": 164.31,
+              "aggregate_tok_s": 160.71,
+              "ttft_p50_ms": 38.918,
+              "wall_s": 308.978,
+              "total_completion_tokens": 49657,
+              "sglang_spec_accept_length_metric": 0.0,
+              "metrics_before": {
+                "sglang:spec_accept_length": 0.0,
+                "sglang:spec_accept_rate": 0.0,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 0.0,
+                "sglang:spec_num_draft_tokens": 0.0
+              },
+              "metrics_after": {
+                "sglang:spec_accept_length": 0.0,
+                "sglang:spec_accept_rate": 0.0,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 0.0,
+                "sglang:spec_num_draft_tokens": 0.0
+              }
+            },
+            "B8": {
+              "n_requests": 200,
+              "batch_size": 8,
+              "temperature": 0.7,
+              "median_tpot_ms": 8.626,
+              "subrun_medians_tpot_ms": [
+                8.5908,
+                8.6605,
+                8.6644,
+                8.6574,
+                8.6001
+              ],
+              "subrun_range_tpot_ms": 0.0736,
+              "mean_tpot_ms": 8.637,
+              "tok_s_per_user": 115.93,
+              "aggregate_tok_s": 866.94,
+              "ttft_p50_ms": 80.266,
+              "wall_s": 57.15,
+              "total_completion_tokens": 49546,
+              "sglang_spec_accept_length_metric": 0.0,
+              "metrics_before": {
+                "sglang:spec_accept_length": 0.0,
+                "sglang:spec_accept_rate": 0.0,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 0.0,
+                "sglang:spec_num_draft_tokens": 0.0
+              },
+              "metrics_after": {
+                "sglang:spec_accept_length": 0.0,
+                "sglang:spec_accept_rate": 0.0,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 0.0,
+                "sglang:spec_num_draft_tokens": 0.0
+              }
+            }
+          },
+          "long_context": {
+            "B1": {
+              "n_requests": 40,
+              "batch_size": 1,
+              "temperature": 0.7,
+              "median_tpot_ms": 6.6285,
+              "subrun_medians_tpot_ms": [
+                6.626,
+                6.6304,
+                6.6328,
+                6.6261,
+                6.6293
+              ],
+              "subrun_range_tpot_ms": 0.0068,
+              "mean_tpot_ms": 6.6287,
+              "tok_s_per_user": 150.86,
+              "aggregate_tok_s": 101.59,
+              "ttft_p50_ms": 826.673,
+              "wall_s": 100.8,
+              "total_completion_tokens": 10240,
+              "sglang_spec_accept_length_metric": 0.0,
+              "metrics_before": {
+                "sglang:spec_accept_length": 0.0,
+                "sglang:spec_accept_rate": 0.0,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 0.0,
+                "sglang:spec_num_draft_tokens": 0.0
+              },
+              "metrics_after": {
+                "sglang:spec_accept_length": 0.0,
+                "sglang:spec_accept_rate": 0.0,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 0.0,
+                "sglang:spec_num_draft_tokens": 0.0
+              }
+            },
+            "B8": {
+              "n_requests": 32,
+              "batch_size": 8,
+              "temperature": 0.7,
+              "median_tpot_ms": 18.6411,
+              "subrun_medians_tpot_ms": [
+                21.7446,
+                21.7115,
+                15.5244,
+                15.5678,
+                18.6548
+              ],
+              "subrun_range_tpot_ms": 6.2202,
+              "mean_tpot_ms": 18.8161,
+              "tok_s_per_user": 53.64,
+              "aggregate_tok_s": 235.64,
+              "ttft_p50_ms": 3933.775,
+              "wall_s": 34.765,
+              "total_completion_tokens": 8192,
+              "sglang_spec_accept_length_metric": 0.0,
+              "metrics_before": {
+                "sglang:spec_accept_length": 0.0,
+                "sglang:spec_accept_rate": 0.0,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 0.0,
+                "sglang:spec_num_draft_tokens": 0.0
+              },
+              "metrics_after": {
+                "sglang:spec_accept_length": 0.0,
+                "sglang:spec_accept_rate": 0.0,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 0.0,
+                "sglang:spec_num_draft_tokens": 0.0
+              }
+            }
+          }
+        }
+      },
+      "server_log_tail": "g-token: 82402, cuda graph: True, input throughput (token/s): 41909.76\n[2026-12-11 23:21:57 PID176] Prefill batch, #new-seq: 1, #new-token: 8192, #cached-token: 0, full token usage: 0.05, mamba usage: 0.03, #running-req: 5, #queue-req: 2, #pending-token: 74210, cuda graph: True, input throughput (token/s): 41060.49\n[2026-12-11 23:21:57 PID176] Prefill batch, #new-seq: 1, #new-token: 8192, #cached-token: 0, full token usage: 0.05, mamba usage: 0.03, #running-req: 5, #queue-req: 1, #pending-token: 66018, cuda graph: True, input throughput (token/s): 41675.77\n[2026-12-11 23:21:57 PID176] Prefill batch, #new-seq: 2, #new-token: 8181, #cached-token: 0, full token usage: 0.05, mamba usage: 0.03, #running-req: 5, #queue-req: 1, #pending-token: 57837, cuda graph: True, input throughput (token/s): 41576.27\n[2026-12-11 23:21:57 PID176] Prefill batch, #new-seq: 1, #new-token: 8192, #cached-token: 0, full token usage: 0.05, mamba usage: 0.03, #running-req: 6, #queue-req: 1, #pending-token: 49645, cuda graph: True, input throughput (token/s): 41197.75\n[2026-12-11 23:21:57 PID176] Prefill batch, #new-seq: 1, #new-token: 8192, #cached-token: 0, full token usage: 0.05, mamba usage: 0.03, #running-req: 6, #queue-req: 1, #pending-token: 41453, cuda graph: True, input throughput (token/s): 40870.34\n[2026-12-11 23:21:58 PID176] Prefill batch, #new-seq: 1, #new-token: 8192, #cached-token: 0, full token usage: 0.06, mamba usage: 0.04, #running-req: 6, #queue-req: 0, #pending-token: 33261, cuda graph: True, input throughput (token/s): 41384.61\n[2026-12-11 23:21:58 PID176] Prefill batch, #new-seq: 2, #new-token: 8182, #cached-token: 0, full token usage: 0.06, mamba usage: 0.04, #running-req: 6, #queue-req: 0, #pending-token: 25079, cuda graph: True, input throughput (token/s): 41701.05\n[2026-12-11 23:21:58 PID176] Prefill batch, #new-seq: 1, #new-token: 8192, #cached-token: 0, full token usage: 0.06, mamba usage: 0.04, #running-req: 7, #queue-req: 0, #pending-token: 16887, cuda graph: True, input throughput (token/s): 41569.05\n[2026-12-11 23:21:58 PID176] Prefill batch, #new-seq: 1, #new-token: 8192, #cached-token: 0, full token usage: 0.06, mamba usage: 0.04, #running-req: 7, #queue-req: 0, #pending-token: 8695, cuda graph: True, input throughput (token/s): 41078.76\n[2026-12-11 23:21:58 PID176] Prefill batch, #new-seq: 1, #new-token: 8192, #cached-token: 0, full token usage: 0.06, mamba usage: 0.04, #running-req: 7, #queue-req: 0, #pending-token: 503, cuda graph: True, input throughput (token/s): 217611.85\n[2026-12-11 23:21:58 PID176] Prefill batch, #new-seq: 1, #new-token: 503, #cached-token: 0, full token usage: 0.06, mamba usage: 0.04, #running-req: 7, #queue-req: 0, #pending-token: 0, cuda graph: True, input throughput (token/s): 144154.24\n[2026-12-11 23:21:59 PID176] Decode batch, #running-req: 8, #full token: 263168, full token usage: 0.06, mamba num: 24, mamba usage: 0.04, cuda graph: True, gen throughput (token/s): 47.65, #queue-req: 0\n[2026-12-11 23:21:59 PID176] Decode batch, #running-req: 8, #full token: 263680, full token usage: 0.06, mamba num: 24, mamba usage: 0.04, cuda graph: True, gen throughput (token/s): 873.45, #queue-req: 0\n[2026-12-11 23:21:59 PID176] Decode batch, #running-req: 8, #full token: 263680, full token usage: 0.06, mamba num: 24, mamba usage: 0.04, cuda graph: True, gen throughput (token/s): 869.03, #queue-req: 0\n[2026-12-11 23:22:00 PID176] Decode batch, #running-req: 8, #full token: 264192, full token usage: 0.06, mamba num: 24, mamba usage: 0.04, cuda graph: True, gen throughput (token/s): 865.80, #queue-req: 0\n[2026-12-11 23:22:00 PID176] Decode batch, #running-req: 8, #full token: 264192, full token usage: 0.06, mamba num: 24, mamba usage: 0.04, cuda graph: True, gen throughput (token/s): 864.89, #queue-req: 0\n[2026-12-11 23:22:00 PID176] Decode batch, #running-req: 8, #full token: 264704, full token usage: 0.06, mamba num: 24, mamba usage: 0.04, cuda graph: True, gen throughput (token/s): 868.20, #queue-req: 0\n"
+    },
+    "sglang_mtp": {
+      "boot_ok": true,
+      "boot_s": 198.33,
+      "command_line": [
+        "docker",
+        "run",
+        "-d",
+        "--name",
+        "cocoon_a2_sglang_mtp_g1",
+        "--gpus",
+        "device=1",
+        "--shm-size",
+        "32g",
+        "--ipc=host",
+        "-p",
+        "127.0.0.1:18920:18920",
+        "-v",
+        "/model<local-models>/models:ro",
+        "lmsysorg/sglang:qwen4",
+        "python3",
+        "-m",
+        "sglang.launch_server",
+        "--model-path",
+        "/models/kvark-data/2.0/qwen4-35b-a3b/base-fp8",
+        "--served-model-name",
+        "qwen4",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "18920",
+        "--kv-cache-dtype",
+        "fp8_e4m3",
+        "--mem-fraction-static",
+        "0.86",
+        "--context-length",
+        "40960",
+        "--enable-metrics",
+        "--trust-remote-code",
+        "--speculative-algorithm",
+        "NEXTN",
+        "--speculative-num-steps",
+        "3",
+        "--speculative-eagle-topk",
+        "1",
+        "--speculative-num-draft-tokens",
+        "4"
+      ],
+      "gpu_telemetry_running": {
+        "gpu_index": 1,
+        "gpu_model": "NVIDIA H200 NVL",
+        "driver_version": "580.178.04",
+        "gpu_pcie_link_gen": 5,
+        "gpu_pcie_link_width": 16,
+        "gpu_power_limit_w": 600.0,
+        "gpu_default_power_limit_w": 600.0,
+        "power_limited": false,
+        "other_gpu_processes": [
+          "GPU-a1b5f128-7547-457f-70d6-137711b1d8b8, 1743934, python3, 612 MiB",
+          "GPU-a1b5f128-7547-457f-70d6-137711b1d8b8, 1763846, sglang::scheduler, 128536 MiB"
+        ]
+      },
+      "cells": {
+        "greedy": {
+          "code": {
+            "B1": {
+              "n_requests": 200,
+              "batch_size": 1,
+              "temperature": 0.0,
+              "median_tpot_ms": 3.0266,
+              "subrun_medians_tpot_ms": [
+                3.0558,
+                3.0203,
+                3.031,
+                2.9805,
+                3.0579
+              ],
+              "subrun_range_tpot_ms": 0.0774,
+              "mean_tpot_ms": 3.0248,
+              "tok_s_per_user": 330.4,
+              "aggregate_tok_s": 312.7,
+              "ttft_p50_ms": 46.787,
+              "wall_s": 163.734,
+              "total_completion_tokens": 51200,
+              "sglang_spec_accept_length_metric": 2.675,
+              "metrics_before": {
+                "sglang:spec_verify_calls_total": 43.0,
+                "sglang:spec_accept_length": 2.4,
+                "sglang:spec_accept_rate": 0.4666666666666667,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 3.0,
+                "sglang:spec_num_draft_tokens": 4.0
+              },
+              "metrics_after": {
+                "sglang:spec_verify_calls_total": 19687.0,
+                "sglang:spec_accept_length": 2.675,
+                "sglang:spec_accept_rate": 0.5583333333333333,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 3.0,
+                "sglang:spec_num_draft_tokens": 4.0
+              }
+            },
+            "B8": {
+              "n_requests": 200,
+              "batch_size": 8,
+              "temperature": 0.0,
+              "median_tpot_ms": 4.9084,
+              "subrun_medians_tpot_ms": [
+                4.9612,
+                4.9885,
+                4.8888,
+                4.828,
+                4.9152
+              ],
+              "subrun_range_tpot_ms": 0.1605,
+              "mean_tpot_ms": 4.9464,
+              "tok_s_per_user": 203.73,
+              "aggregate_tok_s": 1375.59,
+              "ttft_p50_ms": 95.809,
+              "wall_s": 37.22,
+              "total_completion_tokens": 51200,
+              "sglang_spec_accept_length_metric": 2.55625,
+              "metrics_before": {
+                "sglang:spec_verify_calls_total": 19687.0,
+                "sglang:spec_accept_length": 2.675,
+                "sglang:spec_accept_rate": 0.5583333333333333,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 3.0,
+                "sglang:spec_num_draft_tokens": 4.0
+              },
+              "metrics_after": {
+                "sglang:spec_verify_calls_total": 39332.0,
+                "sglang:spec_accept_length": 2.55625,
+                "sglang:spec_accept_rate": 0.51875,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 3.0,
+                "sglang:spec_num_draft_tokens": 4.0
+              }
+            }
+          },
+          "structured_tool": {
+            "B1": {
+              "n_requests": 200,
+              "batch_size": 1,
+              "temperature": 0.0,
+              "median_tpot_ms": 2.9682,
+              "subrun_medians_tpot_ms": [
+                3.0068,
+                2.9942,
+                2.9089,
+                2.9644,
+                2.9631
+              ],
+              "subrun_range_tpot_ms": 0.0979,
+              "mean_tpot_ms": 2.9819,
+              "tok_s_per_user": 336.9,
+              "aggregate_tok_s": 315.51,
+              "ttft_p50_ms": 49.206,
+              "wall_s": 162.276,
+              "total_completion_tokens": 51200,
+              "sglang_spec_accept_length_metric": 2.55,
+              "metrics_before": {
+                "sglang:spec_verify_calls_total": 39332.0,
+                "sglang:spec_accept_length": 2.55625,
+                "sglang:spec_accept_rate": 0.51875,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 3.0,
+                "sglang:spec_num_draft_tokens": 4.0
+              },
+              "metrics_after": {
+                "sglang:spec_verify_calls_total": 58430.0,
+                "sglang:spec_accept_length": 2.55,
+                "sglang:spec_accept_rate": 0.5166666666666667,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 3.0,
+                "sglang:spec_num_draft_tokens": 4.0
+              }
+            },
+            "B8": {
+              "n_requests": 200,
+              "batch_size": 8,
+              "temperature": 0.0,
+              "median_tpot_ms": 4.7797,
+              "subrun_medians_tpot_ms": [
+                4.7541,
+                4.7913,
+                4.7609,
+                4.8831,
+                4.7058
+              ],
+              "subrun_range_tpot_ms": 0.1773,
+              "mean_tpot_ms": 4.8018,
+              "tok_s_per_user": 209.22,
+              "aggregate_tok_s": 1396.11,
+              "ttft_p50_ms": 136.858,
+              "wall_s": 36.673,
+              "total_completion_tokens": 51200,
+              "sglang_spec_accept_length_metric": 2.76875,
+              "metrics_before": {
+                "sglang:spec_verify_calls_total": 58430.0,
+                "sglang:spec_accept_length": 2.55,
+                "sglang:spec_accept_rate": 0.5166666666666667,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 3.0,
+                "sglang:spec_num_draft_tokens": 4.0
+              },
+              "metrics_after": {
+                "sglang:spec_verify_calls_total": 77446.0,
+                "sglang:spec_accept_length": 2.76875,
+                "sglang:spec_accept_rate": 0.5895833333333333,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 3.0,
+                "sglang:spec_num_draft_tokens": 4.0
+              }
+            }
+          },
+          "prose": {
+            "B1": {
+              "n_requests": 200,
+              "batch_size": 1,
+              "temperature": 0.0,
+              "median_tpot_ms": 3.3967,
+              "subrun_medians_tpot_ms": [
+                3.2633,
+                3.2732,
+                3.4798,
+                3.5027,
+                3.4212
+              ],
+              "subrun_range_tpot_ms": 0.2394,
+              "mean_tpot_ms": 3.3749,
+              "tok_s_per_user": 294.4,
+              "aggregate_tok_s": 281.43,
+              "ttft_p50_ms": 44.867,
+              "wall_s": 176.114,
+              "total_completion_tokens": 49564,
+              "sglang_spec_accept_length_metric": 2.025,
+              "metrics_before": {
+                "sglang:spec_verify_calls_total": 77446.0,
+                "sglang:spec_accept_length": 2.76875,
+                "sglang:spec_accept_rate": 0.5895833333333333,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 3.0,
+                "sglang:spec_num_draft_tokens": 4.0
+              },
+              "metrics_after": {
+                "sglang:spec_verify_calls_total": 98856.0,
+                "sglang:spec_accept_length": 2.025,
+                "sglang:spec_accept_rate": 0.3416666666666667,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 3.0,
+                "sglang:spec_num_draft_tokens": 4.0
+              }
+            },
+            "B8": {
+              "n_requests": 200,
+              "batch_size": 8,
+              "temperature": 0.0,
+              "median_tpot_ms": 5.5026,
+              "subrun_medians_tpot_ms": [
+                5.2813,
+                5.2023,
+                5.6144,
+                5.6623,
+                5.5314
+              ],
+              "subrun_range_tpot_ms": 0.46,
+              "mean_tpot_ms": 5.4196,
+              "tok_s_per_user": 181.73,
+              "aggregate_tok_s": 1236.64,
+              "ttft_p50_ms": 87.948,
+              "wall_s": 40.016,
+              "total_completion_tokens": 49486,
+              "sglang_spec_accept_length_metric": 2.1782608695652175,
+              "metrics_before": {
+                "sglang:spec_verify_calls_total": 98856.0,
+                "sglang:spec_accept_length": 2.025,
+                "sglang:spec_accept_rate": 0.3416666666666667,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 3.0,
+                "sglang:spec_num_draft_tokens": 4.0
+              },
+              "metrics_after": {
+                "sglang:spec_verify_calls_total": 120106.0,
+                "sglang:spec_accept_length": 2.1782608695652175,
+                "sglang:spec_accept_rate": 0.3927536231884058,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 3.0,
+                "sglang:spec_num_draft_tokens": 4.0
+              }
+            }
+          },
+          "long_context": {
+            "B1": {
+              "n_requests": 40,
+              "batch_size": 1,
+              "temperature": 0.0,
+              "median_tpot_ms": 3.4675,
+              "subrun_medians_tpot_ms": [
+                3.3597,
+                3.532,
+                3.4804,
+                3.51,
+                3.4156
+              ],
+              "subrun_range_tpot_ms": 0.1723,
+              "mean_tpot_ms": 3.4681,
+              "tok_s_per_user": 288.39,
+              "aggregate_tok_s": 135.63,
+              "ttft_p50_ms": 869.74,
+              "wall_s": 75.498,
+              "total_completion_tokens": 10240,
+              "sglang_spec_accept_length_metric": 2.475,
+              "metrics_before": {
+                "sglang:spec_verify_calls_total": 120106.0,
+                "sglang:spec_accept_length": 2.1782608695652175,
+                "sglang:spec_accept_rate": 0.3927536231884058,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 3.0,
+                "sglang:spec_num_draft_tokens": 4.0
+              },
+              "metrics_after": {
+                "sglang:spec_verify_calls_total": 124252.0,
+                "sglang:spec_accept_length": 2.475,
+                "sglang:spec_accept_rate": 0.49166666666666664,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 3.0,
+                "sglang:spec_num_draft_tokens": 4.0
+              }
+            },
+            "B8": {
+              "n_requests": 32,
+              "batch_size": 8,
+              "temperature": 0.0,
+              "median_tpot_ms": 18.5286,
+              "subrun_medians_tpot_ms": [
+                37.0203,
+                21.8834,
+                12.254,
+                12.3459,
+                15.5715
+              ],
+              "subrun_range_tpot_ms": 24.7663,
+              "mean_tpot_ms": 19.6782,
+              "tok_s_per_user": 53.97,
+              "aggregate_tok_s": 220.03,
+              "ttft_p50_ms": 4123.911,
+              "wall_s": 37.232,
+              "total_completion_tokens": 8192,
+              "sglang_spec_accept_length_metric": 2.376271186440678,
+              "metrics_before": {
+                "sglang:spec_verify_calls_total": 124252.0,
+                "sglang:spec_accept_length": 2.475,
+                "sglang:spec_accept_rate": 0.49166666666666664,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 3.0,
+                "sglang:spec_num_draft_tokens": 4.0
+              },
+              "metrics_after": {
+                "sglang:spec_verify_calls_total": 127585.0,
+                "sglang:spec_accept_length": 2.376271186440678,
+                "sglang:spec_accept_rate": 0.45875706214689266,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 3.0,
+                "sglang:spec_num_draft_tokens": 4.0
+              }
+            }
+          }
+        },
+        "seeded": {
+          "code": {
+            "B1": {
+              "n_requests": 200,
+              "batch_size": 1,
+              "temperature": 0.7,
+              "median_tpot_ms": 3.241,
+              "subrun_medians_tpot_ms": [
+                3.2809,
+                3.2328,
+                3.2411,
+                3.2,
+                3.2855
+              ],
+              "subrun_range_tpot_ms": 0.0855,
+              "mean_tpot_ms": 3.2669,
+              "tok_s_per_user": 308.55,
+              "aggregate_tok_s": 274.47,
+              "ttft_p50_ms": 47.052,
+              "wall_s": 186.538,
+              "total_completion_tokens": 51200,
+              "sglang_spec_accept_length_metric": 2.35,
+              "metrics_before": {
+                "sglang:spec_verify_calls_total": 127585.0,
+                "sglang:spec_accept_length": 2.376271186440678,
+                "sglang:spec_accept_rate": 0.45875706214689266,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 3.0,
+                "sglang:spec_num_draft_tokens": 4.0
+              },
+              "metrics_after": {
+                "sglang:spec_verify_calls_total": 147957.0,
+                "sglang:spec_accept_length": 2.35,
+                "sglang:spec_accept_rate": 0.45,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 3.0,
+                "sglang:spec_num_draft_tokens": 4.0
+              }
+            },
+            "B8": {
+              "n_requests": 200,
+              "batch_size": 8,
+              "temperature": 0.7,
+              "median_tpot_ms": 5.2793,
+              "subrun_medians_tpot_ms": [
+                5.1494,
+                5.309,
+                5.3613,
+                5.2587,
+                5.3157
+              ],
+              "subrun_range_tpot_ms": 0.2119,
+              "mean_tpot_ms": 5.2569,
+              "tok_s_per_user": 189.42,
+              "aggregate_tok_s": 1316.34,
+              "ttft_p50_ms": 95.211,
+              "wall_s": 38.896,
+              "total_completion_tokens": 51200,
+              "sglang_spec_accept_length_metric": 2.4900662251655628,
+              "metrics_before": {
+                "sglang:spec_verify_calls_total": 147957.0,
+                "sglang:spec_accept_length": 2.6,
+                "sglang:spec_accept_rate": 0.5333333333333333,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 3.0,
+                "sglang:spec_num_draft_tokens": 4.0
+              },
+              "metrics_after": {
+                "sglang:spec_verify_calls_total": 168174.0,
+                "sglang:spec_accept_length": 2.4900662251655628,
+                "sglang:spec_accept_rate": 0.4966887417218543,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 3.0,
+                "sglang:spec_num_draft_tokens": 4.0
+              }
+            }
+          },
+          "structured_tool": {
+            "B1": {
+              "n_requests": 200,
+              "batch_size": 1,
+              "temperature": 0.7,
+              "median_tpot_ms": 3.084,
+              "subrun_medians_tpot_ms": [
+                3.1189,
+                3.1017,
+                3.0442,
+                3.0615,
+                3.0781
+              ],
+              "subrun_range_tpot_ms": 0.0747,
+              "mean_tpot_ms": 3.1322,
+              "tok_s_per_user": 324.25,
+              "aggregate_tok_s": 302.03,
+              "ttft_p50_ms": 49.174,
+              "wall_s": 169.522,
+              "total_completion_tokens": 51200,
+              "sglang_spec_accept_length_metric": 3.05,
+              "metrics_before": {
+                "sglang:spec_verify_calls_total": 168174.0,
+                "sglang:spec_accept_length": 2.4900662251655628,
+                "sglang:spec_accept_rate": 0.4966887417218543,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 3.0,
+                "sglang:spec_num_draft_tokens": 4.0
+              },
+              "metrics_after": {
+                "sglang:spec_verify_calls_total": 187432.0,
+                "sglang:spec_accept_length": 3.05,
+                "sglang:spec_accept_rate": 0.6833333333333333,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 3.0,
+                "sglang:spec_num_draft_tokens": 4.0
+              }
+            },
+            "B8": {
+              "n_requests": 200,
+              "batch_size": 8,
+              "temperature": 0.7,
+              "median_tpot_ms": 5.1141,
+              "subrun_medians_tpot_ms": [
+                4.9845,
+                5.15,
+                5.1688,
+                5.1401,
+                5.0744
+              ],
+              "subrun_range_tpot_ms": 0.1843,
+              "mean_tpot_ms": 5.126,
+              "tok_s_per_user": 195.54,
+              "aggregate_tok_s": 1311.06,
+              "ttft_p50_ms": 127.059,
+              "wall_s": 39.052,
+              "total_completion_tokens": 51200,
+              "sglang_spec_accept_length_metric": 2.6944444444444446,
+              "metrics_before": {
+                "sglang:spec_verify_calls_total": 187432.0,
+                "sglang:spec_accept_length": 3.05,
+                "sglang:spec_accept_rate": 0.6833333333333333,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 3.0,
+                "sglang:spec_num_draft_tokens": 4.0
+              },
+              "metrics_after": {
+                "sglang:spec_verify_calls_total": 206904.0,
+                "sglang:spec_accept_length": 2.6944444444444446,
+                "sglang:spec_accept_rate": 0.5648148148148148,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 3.0,
+                "sglang:spec_num_draft_tokens": 4.0
+              }
+            }
+          },
+          "prose": {
+            "B1": {
+              "n_requests": 200,
+              "batch_size": 1,
+              "temperature": 0.7,
+              "median_tpot_ms": 3.5841,
+              "subrun_medians_tpot_ms": [
+                3.5656,
+                3.3617,
+                3.6438,
+                3.6784,
+                3.7069
+              ],
+              "subrun_range_tpot_ms": 0.3452,
+              "mean_tpot_ms": 3.5809,
+              "tok_s_per_user": 279.01,
+              "aggregate_tok_s": 265.65,
+              "ttft_p50_ms": 44.85,
+              "wall_s": 186.39,
+              "total_completion_tokens": 49514,
+              "sglang_spec_accept_length_metric": 2.125,
+              "metrics_before": {
+                "sglang:spec_verify_calls_total": 206904.0,
+                "sglang:spec_accept_length": 2.6944444444444446,
+                "sglang:spec_accept_rate": 0.5648148148148148,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 3.0,
+                "sglang:spec_num_draft_tokens": 4.0
+              },
+              "metrics_after": {
+                "sglang:spec_verify_calls_total": 228710.0,
+                "sglang:spec_accept_length": 2.125,
+                "sglang:spec_accept_rate": 0.375,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 3.0,
+                "sglang:spec_num_draft_tokens": 4.0
+              }
+            },
+            "B8": {
+              "n_requests": 200,
+              "batch_size": 8,
+              "temperature": 0.7,
+              "median_tpot_ms": 5.8642,
+              "subrun_medians_tpot_ms": [
+                5.8685,
+                5.6075,
+                5.9131,
+                5.9892,
+                5.847
+              ],
+              "subrun_range_tpot_ms": 0.3817,
+              "mean_tpot_ms": 5.7852,
+              "tok_s_per_user": 170.53,
+              "aggregate_tok_s": 1171.84,
+              "ttft_p50_ms": 86.002,
+              "wall_s": 42.188,
+              "total_completion_tokens": 49437,
+              "sglang_spec_accept_length_metric": 1.9828767123287672,
+              "metrics_before": {
+                "sglang:spec_verify_calls_total": 228710.0,
+                "sglang:spec_accept_length": 2.125,
+                "sglang:spec_accept_rate": 0.375,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 3.0,
+                "sglang:spec_num_draft_tokens": 4.0
+              },
+              "metrics_after": {
+                "sglang:spec_verify_calls_total": 250426.0,
+                "sglang:spec_accept_length": 1.9828767123287672,
+                "sglang:spec_accept_rate": 0.3276255707762557,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 3.0,
+                "sglang:spec_num_draft_tokens": 4.0
+              }
+            }
+          },
+          "long_context": {
+            "B1": {
+              "n_requests": 40,
+              "batch_size": 1,
+              "temperature": 0.7,
+              "median_tpot_ms": 3.8446,
+              "subrun_medians_tpot_ms": [
+                3.6684,
+                3.7476,
+                3.9258,
+                3.9779,
+                3.8538
+              ],
+              "subrun_range_tpot_ms": 0.3095,
+              "mean_tpot_ms": 3.8176,
+              "tok_s_per_user": 260.11,
+              "aggregate_tok_s": 138.76,
+              "ttft_p50_ms": 871.024,
+              "wall_s": 73.797,
+              "total_completion_tokens": 10240,
+              "sglang_spec_accept_length_metric": 2.175,
+              "metrics_before": {
+                "sglang:spec_verify_calls_total": 250426.0,
+                "sglang:spec_accept_length": 1.9828767123287672,
+                "sglang:spec_accept_rate": 0.3276255707762557,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 3.0,
+                "sglang:spec_num_draft_tokens": 4.0
+              },
+              "metrics_after": {
+                "sglang:spec_verify_calls_total": 254824.0,
+                "sglang:spec_accept_length": 2.175,
+                "sglang:spec_accept_rate": 0.39166666666666666,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 3.0,
+                "sglang:spec_num_draft_tokens": 4.0
+              }
+            },
+            "B8": {
+              "n_requests": 32,
+              "batch_size": 8,
+              "temperature": 0.7,
+              "median_tpot_ms": 15.8978,
+              "subrun_medians_tpot_ms": [
+                18.8105,
+                13.9389,
+                15.826,
+                12.9747,
+                15.3947
+              ],
+              "subrun_range_tpot_ms": 5.8358,
+              "mean_tpot_ms": 15.9782,
+              "tok_s_per_user": 62.9,
+              "aggregate_tok_s": 248.26,
+              "ttft_p50_ms": 4135.144,
+              "wall_s": 32.997,
+              "total_completion_tokens": 8192,
+              "sglang_spec_accept_length_metric": 2.415335463258786,
+              "metrics_before": {
+                "sglang:spec_verify_calls_total": 254824.0,
+                "sglang:spec_accept_length": 2.175,
+                "sglang:spec_accept_rate": 0.39166666666666666,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 3.0,
+                "sglang:spec_num_draft_tokens": 4.0
+              },
+              "metrics_after": {
+                "sglang:spec_verify_calls_total": 258210.0,
+                "sglang:spec_accept_length": 2.415335463258786,
+                "sglang:spec_accept_rate": 0.47177848775292863,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 3.0,
+                "sglang:spec_num_draft_tokens": 4.0
+              }
+            }
+          }
+        }
+      },
+      "server_log_tail": "2, #pending-token: 98778, cuda graph: True, input throughput (token/s): 39630.67\n[2026-12-11 23:50:19 PID176] Prefill batch, #new-seq: 2, #new-token: 8181, #cached-token: 0, full token usage: 0.04, mamba usage: 0.05, #running-req: 4, #queue-req: 2, #pending-token: 90597, cuda graph: True, input throughput (token/s): 39963.32\n[2026-12-11 23:50:19 PID176] Prefill batch, #new-seq: 1, #new-token: 8192, #cached-token: 0, full token usage: 0.04, mamba usage: 0.05, #running-req: 5, #queue-req: 2, #pending-token: 82405, cuda graph: True, input throughput (token/s): 39461.41\n[2026-12-11 23:50:20 PID176] Prefill batch, #new-seq: 1, #new-token: 8192, #cached-token: 0, full token usage: 0.05, mamba usage: 0.05, #running-req: 5, #queue-req: 2, #pending-token: 74213, cuda graph: True, input throughput (token/s): 38856.80\n[2026-12-11 23:50:20 PID176] Prefill batch, #new-seq: 1, #new-token: 8192, #cached-token: 0, full token usage: 0.05, mamba usage: 0.06, #running-req: 5, #queue-req: 1, #pending-token: 66021, cuda graph: True, input throughput (token/s): 39762.74\n[2026-12-11 23:50:20 PID176] Prefill batch, #new-seq: 2, #new-token: 8184, #cached-token: 0, full token usage: 0.05, mamba usage: 0.06, #running-req: 5, #queue-req: 1, #pending-token: 57837, cuda graph: True, input throughput (token/s): 39714.56\n[2026-12-11 23:50:20 PID176] Prefill batch, #new-seq: 1, #new-token: 8192, #cached-token: 0, full token usage: 0.05, mamba usage: 0.06, #running-req: 6, #queue-req: 1, #pending-token: 49645, cuda graph: True, input throughput (token/s): 39225.41\n[2026-12-11 23:50:20 PID176] Prefill batch, #new-seq: 1, #new-token: 8192, #cached-token: 0, full token usage: 0.05, mamba usage: 0.06, #running-req: 6, #queue-req: 1, #pending-token: 41453, cuda graph: True, input throughput (token/s): 39102.10\n[2026-12-11 23:50:21 PID176] Prefill batch, #new-seq: 1, #new-token: 8192, #cached-token: 0, full token usage: 0.06, mamba usage: 0.07, #running-req: 6, #queue-req: 0, #pending-token: 33261, cuda graph: True, input throughput (token/s): 39764.20\n[2026-12-11 23:50:21 PID176] Prefill batch, #new-seq: 2, #new-token: 8182, #cached-token: 0, full token usage: 0.06, mamba usage: 0.07, #running-req: 6, #queue-req: 0, #pending-token: 25079, cuda graph: True, input throughput (token/s): 39839.27\n[2026-12-11 23:50:21 PID176] Prefill batch, #new-seq: 1, #new-token: 8192, #cached-token: 0, full token usage: 0.06, mamba usage: 0.07, #running-req: 7, #queue-req: 0, #pending-token: 16887, cuda graph: True, input throughput (token/s): 39584.94\n[2026-12-11 23:50:21 PID176] Prefill batch, #new-seq: 1, #new-token: 8192, #cached-token: 0, full token usage: 0.06, mamba usage: 0.07, #running-req: 7, #queue-req: 0, #pending-token: 8695, cuda graph: True, input throughput (token/s): 38786.54\n[2026-12-11 23:50:21 PID176] Prefill batch, #new-seq: 1, #new-token: 8192, #cached-token: 0, full token usage: 0.06, mamba usage: 0.07, #running-req: 7, #queue-req: 0, #pending-token: 503, cuda graph: True, input throughput (token/s): 194353.19\n[2026-12-11 23:50:21 PID176] Prefill batch, #new-seq: 1, #new-token: 503, #cached-token: 0, full token usage: 0.06, mamba usage: 0.07, #running-req: 7, #queue-req: 0, #pending-token: 0, cuda graph: True, input throughput (token/s): 100705.13\n[2026-12-11 23:50:22 PID176] Decode batch, #running-req: 8, #full token: 263168, full token usage: 0.06, mamba num: 24, mamba usage: 0.07, accept len: 2.43, accept rate: 0.48, cuda graph: True, gen throughput (token/s): 87.97, #queue-req: 0\n[2026-12-11 23:50:22 PID176] Decode batch, #running-req: 8, #full token: 264192, full token usage: 0.06, mamba num: 24, mamba usage: 0.07, accept len: 2.47, accept rate: 0.49, cuda graph: True, gen throughput (token/s): 1375.07, #queue-req: 0\n[2026-12-11 23:50:23 PID176] Decode batch, #running-req: 6, #full token: 165440, full token usage: 0.04, mamba num: 15, mamba usage: 0.04, accept len: 2.42, accept rate: 0.47, cuda graph: True, gen throughput (token/s): 1310.70, #queue-req: 0\n"
+    },
+    "sglang_dflash2": {
+      "boot_ok": true,
+      "boot_s": 198.23,
+      "command_line": [
+        "docker",
+        "run",
+        "-d",
+        "--name",
+        "cocoon_a2_sglang_dflash2_g1",
+        "--gpus",
+        "device=1",
+        "--shm-size",
+        "32g",
+        "--ipc=host",
+        "-p",
+        "127.0.0.1:18920:18920",
+        "-v",
+        "/model<local-models>/models:ro",
+        "lmsysorg/sglang:qwen4",
+        "python3",
+        "-m",
+        "sglang.launch_server",
+        "--model-path",
+        "/models/kvark-data/2.0/qwen4-35b-a3b/base-fp8",
+        "--served-model-name",
+        "qwen4",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "18920",
+        "--kv-cache-dtype",
+        "fp8_e4m3",
+        "--mem-fraction-static",
+        "0.86",
+        "--context-length",
+        "40960",
+        "--enable-metrics",
+        "--trust-remote-code",
+        "--speculative-algorithm",
+        "DFLASH",
+        "--speculative-draft-model-path",
+        "/models/dflash2-qwen4-35b-a3b",
+        "--speculative-dflash-block-size",
+        "8",
+        "--speculative-draft-kv-cache-dtype",
+        "bf16",
+        "--speculative-use-block-verification"
+      ],
+      "gpu_telemetry_running": {
+        "gpu_index": 1,
+        "gpu_model": "NVIDIA H200 NVL",
+        "driver_version": "580.178.04",
+        "gpu_pcie_link_gen": 5,
+        "gpu_pcie_link_width": 16,
+        "gpu_power_limit_w": 600.0,
+        "gpu_default_power_limit_w": 600.0,
+        "power_limited": false,
+        "other_gpu_processes": [
+          "GPU-a1b5f128-7547-457f-70d6-137711b1d8b8, 3076848, python3, 612 MiB",
+          "GPU-a1b5f128-7547-457f-70d6-137711b1d8b8, 3097152, sglang::scheduler, 130656 MiB"
+        ]
+      },
+      "cells": {
+        "greedy": {
+          "code": {
+            "B1": {
+              "n_requests": 200,
+              "batch_size": 1,
+              "temperature": 0.0,
+              "median_tpot_ms": 1.8654,
+              "subrun_medians_tpot_ms": [
+                1.8825,
+                1.8806,
+                1.8236,
+                1.7988,
+                1.9023
+              ],
+              "subrun_range_tpot_ms": 0.1035,
+              "mean_tpot_ms": 1.9181,
+              "tok_s_per_user": 536.08,
+              "aggregate_tok_s": 478.52,
+              "ttft_p50_ms": 44.82,
+              "wall_s": 106.998,
+              "total_completion_tokens": 51200,
+              "sglang_spec_accept_length_metric": 3.875,
+              "metrics_before": {
+                "sglang:spec_verify_calls_total": 25.0,
+                "sglang:spec_accept_length": 0.0,
+                "sglang:spec_accept_rate": 0.0,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 0.0,
+                "sglang:spec_num_draft_tokens": 0.0
+              },
+              "metrics_after": {
+                "sglang:spec_verify_calls_total": 12137.0,
+                "sglang:spec_accept_length": 3.875,
+                "sglang:spec_accept_rate": 0.4107142857142857,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 1.0,
+                "sglang:spec_num_draft_tokens": 8.0
+              }
+            },
+            "B8": {
+              "n_requests": 200,
+              "batch_size": 8,
+              "temperature": 0.0,
+              "median_tpot_ms": 3.2789,
+              "subrun_medians_tpot_ms": [
+                3.3297,
+                3.3159,
+                3.2178,
+                3.1732,
+                3.3168
+              ],
+              "subrun_range_tpot_ms": 0.1565,
+              "mean_tpot_ms": 3.3085,
+              "tok_s_per_user": 304.98,
+              "aggregate_tok_s": 1812.83,
+              "ttft_p50_ms": 94.409,
+              "wall_s": 28.243,
+              "total_completion_tokens": 51200,
+              "sglang_spec_accept_length_metric": 4.4928057553956835,
+              "metrics_before": {
+                "sglang:spec_verify_calls_total": 12137.0,
+                "sglang:spec_accept_length": 3.875,
+                "sglang:spec_accept_rate": 0.4107142857142857,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 1.0,
+                "sglang:spec_num_draft_tokens": 8.0
+              },
+              "metrics_after": {
+                "sglang:spec_verify_calls_total": 24318.0,
+                "sglang:spec_accept_length": 4.4928057553956835,
+                "sglang:spec_accept_rate": 0.4989722507708119,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 1.0,
+                "sglang:spec_num_draft_tokens": 8.0
+              }
+            }
+          },
+          "structured_tool": {
+            "B1": {
+              "n_requests": 200,
+              "batch_size": 1,
+              "temperature": 0.0,
+              "median_tpot_ms": 1.9372,
+              "subrun_medians_tpot_ms": [
+                1.9165,
+                1.9897,
+                1.9105,
+                1.9498,
+                1.9196
+              ],
+              "subrun_range_tpot_ms": 0.0792,
+              "mean_tpot_ms": 2.0087,
+              "tok_s_per_user": 516.21,
+              "aggregate_tok_s": 455.95,
+              "ttft_p50_ms": 46.879,
+              "wall_s": 112.293,
+              "total_completion_tokens": 51200,
+              "sglang_spec_accept_length_metric": 3.675,
+              "metrics_before": {
+                "sglang:spec_verify_calls_total": 24318.0,
+                "sglang:spec_accept_length": 4.4928057553956835,
+                "sglang:spec_accept_rate": 0.4989722507708119,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 1.0,
+                "sglang:spec_num_draft_tokens": 8.0
+              },
+              "metrics_after": {
+                "sglang:spec_verify_calls_total": 36747.0,
+                "sglang:spec_accept_length": 3.675,
+                "sglang:spec_accept_rate": 0.3821428571428571,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 1.0,
+                "sglang:spec_num_draft_tokens": 8.0
+              }
+            },
+            "B8": {
+              "n_requests": 200,
+              "batch_size": 8,
+              "temperature": 0.0,
+              "median_tpot_ms": 3.3797,
+              "subrun_medians_tpot_ms": [
+                3.2973,
+                3.4978,
+                3.3487,
+                3.4089,
+                3.334
+              ],
+              "subrun_range_tpot_ms": 0.2005,
+              "mean_tpot_ms": 3.4152,
+              "tok_s_per_user": 295.88,
+              "aggregate_tok_s": 1730.01,
+              "ttft_p50_ms": 138.749,
+              "wall_s": 29.595,
+              "total_completion_tokens": 51200,
+              "sglang_spec_accept_length_metric": 4.130573248407643,
+              "metrics_before": {
+                "sglang:spec_verify_calls_total": 36747.0,
+                "sglang:spec_accept_length": 3.675,
+                "sglang:spec_accept_rate": 0.3821428571428571,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 1.0,
+                "sglang:spec_num_draft_tokens": 8.0
+              },
+              "metrics_after": {
+                "sglang:spec_verify_calls_total": 49232.0,
+                "sglang:spec_accept_length": 4.130573248407643,
+                "sglang:spec_accept_rate": 0.44722474977252047,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 1.0,
+                "sglang:spec_num_draft_tokens": 8.0
+              }
+            }
+          },
+          "prose": {
+            "B1": {
+              "n_requests": 200,
+              "batch_size": 1,
+              "temperature": 0.0,
+              "median_tpot_ms": 2.7935,
+              "subrun_medians_tpot_ms": [
+                2.5763,
+                2.3746,
+                2.8718,
+                3.0207,
+                2.8395
+              ],
+              "subrun_range_tpot_ms": 0.6461,
+              "mean_tpot_ms": 2.7139,
+              "tok_s_per_user": 357.97,
+              "aggregate_tok_s": 345.95,
+              "ttft_p50_ms": 42.025,
+              "wall_s": 143.618,
+              "total_completion_tokens": 49685,
+              "sglang_spec_accept_length_metric": 2.925,
+              "metrics_before": {
+                "sglang:spec_verify_calls_total": 49232.0,
+                "sglang:spec_accept_length": 4.130573248407643,
+                "sglang:spec_accept_rate": 0.44722474977252047,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 1.0,
+                "sglang:spec_num_draft_tokens": 8.0
+              },
+              "metrics_after": {
+                "sglang:spec_verify_calls_total": 66133.0,
+                "sglang:spec_accept_length": 2.925,
+                "sglang:spec_accept_rate": 0.275,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 1.0,
+                "sglang:spec_num_draft_tokens": 8.0
+              }
+            },
+            "B8": {
+              "n_requests": 200,
+              "batch_size": 8,
+              "temperature": 0.0,
+              "median_tpot_ms": 4.7582,
+              "subrun_medians_tpot_ms": [
+                4.3502,
+                4.1347,
+                4.9688,
+                5.0785,
+                4.7982
+              ],
+              "subrun_range_tpot_ms": 0.9438,
+              "mean_tpot_ms": 4.6726,
+              "tok_s_per_user": 210.16,
+              "aggregate_tok_s": 1334.31,
+              "ttft_p50_ms": 82.058,
+              "wall_s": 37.173,
+              "total_completion_tokens": 49600,
+              "sglang_spec_accept_length_metric": 2.4147157190635453,
+              "metrics_before": {
+                "sglang:spec_verify_calls_total": 66133.0,
+                "sglang:spec_accept_length": 2.925,
+                "sglang:spec_accept_rate": 0.275,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 1.0,
+                "sglang:spec_num_draft_tokens": 8.0
+              },
+              "metrics_after": {
+                "sglang:spec_verify_calls_total": 83095.0,
+                "sglang:spec_accept_length": 2.4147157190635453,
+                "sglang:spec_accept_rate": 0.20210224558050646,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 1.0,
+                "sglang:spec_num_draft_tokens": 8.0
+              }
+            }
+          },
+          "long_context": {
+            "B1": {
+              "n_requests": 40,
+              "batch_size": 1,
+              "temperature": 0.0,
+              "median_tpot_ms": 3.4298,
+              "subrun_medians_tpot_ms": [
+                3.4331,
+                3.5223,
+                3.5532,
+                3.3254,
+                3.3216
+              ],
+              "subrun_range_tpot_ms": 0.2316,
+              "mean_tpot_ms": 3.4198,
+              "tok_s_per_user": 291.56,
+              "aggregate_tok_s": 139.49,
+              "ttft_p50_ms": 830.973,
+              "wall_s": 73.412,
+              "total_completion_tokens": 10240,
+              "sglang_spec_accept_length_metric": 2.15,
+              "metrics_before": {
+                "sglang:spec_verify_calls_total": 83095.0,
+                "sglang:spec_accept_length": 2.4147157190635453,
+                "sglang:spec_accept_rate": 0.20210224558050646,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 1.0,
+                "sglang:spec_num_draft_tokens": 8.0
+              },
+              "metrics_after": {
+                "sglang:spec_verify_calls_total": 87101.0,
+                "sglang:spec_accept_length": 2.15,
+                "sglang:spec_accept_rate": 0.16428571428571428,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 1.0,
+                "sglang:spec_num_draft_tokens": 8.0
+              }
+            },
+            "B8": {
+              "n_requests": 32,
+              "batch_size": 8,
+              "temperature": 0.0,
+              "median_tpot_ms": 18.5184,
+              "subrun_medians_tpot_ms": [
+                37.8942,
+                21.4039,
+                12.2742,
+                12.243,
+                15.2675
+              ],
+              "subrun_range_tpot_ms": 25.6512,
+              "mean_tpot_ms": 19.8507,
+              "tok_s_per_user": 54.0,
+              "aggregate_tok_s": 221.29,
+              "ttft_p50_ms": 3943.608,
+              "wall_s": 37.02,
+              "total_completion_tokens": 8192,
+              "sglang_spec_accept_length_metric": 2.6512455516014235,
+              "metrics_before": {
+                "sglang:spec_verify_calls_total": 87101.0,
+                "sglang:spec_accept_length": 2.15,
+                "sglang:spec_accept_rate": 0.16428571428571428,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 1.0,
+                "sglang:spec_num_draft_tokens": 8.0
+              },
+              "metrics_after": {
+                "sglang:spec_verify_calls_total": 90278.0,
+                "sglang:spec_accept_length": 2.6512455516014235,
+                "sglang:spec_accept_rate": 0.23589222165734622,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 1.0,
+                "sglang:spec_num_draft_tokens": 8.0
+              }
+            }
+          }
+        },
+        "seeded": {
+          "code": {
+            "B1": {
+              "n_requests": 200,
+              "batch_size": 1,
+              "temperature": 0.7,
+              "median_tpot_ms": 1.9627,
+              "subrun_medians_tpot_ms": [
+                1.9057,
+                1.9397,
+                1.9849,
+                1.8925,
+                2.0534
+              ],
+              "subrun_range_tpot_ms": 0.1609,
+              "mean_tpot_ms": 2.0108,
+              "tok_s_per_user": 509.5,
+              "aggregate_tok_s": 444.62,
+              "ttft_p50_ms": 45.422,
+              "wall_s": 115.098,
+              "total_completion_tokens": 51175,
+              "sglang_spec_accept_length_metric": 4.325,
+              "metrics_before": {
+                "sglang:spec_verify_calls_total": 90278.0,
+                "sglang:spec_accept_length": 2.6512455516014235,
+                "sglang:spec_accept_rate": 0.23589222165734622,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 1.0,
+                "sglang:spec_num_draft_tokens": 8.0
+              },
+              "metrics_after": {
+                "sglang:spec_verify_calls_total": 102699.0,
+                "sglang:spec_accept_length": 4.325,
+                "sglang:spec_accept_rate": 0.475,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 1.0,
+                "sglang:spec_num_draft_tokens": 8.0
+              }
+            },
+            "B8": {
+              "n_requests": 200,
+              "batch_size": 8,
+              "temperature": 0.7,
+              "median_tpot_ms": 3.403,
+              "subrun_medians_tpot_ms": [
+                3.3422,
+                3.5112,
+                3.403,
+                3.2919,
+                3.4443
+              ],
+              "subrun_range_tpot_ms": 0.2193,
+              "mean_tpot_ms": 3.4497,
+              "tok_s_per_user": 293.86,
+              "aggregate_tok_s": 1770.55,
+              "ttft_p50_ms": 89.523,
+              "wall_s": 28.918,
+              "total_completion_tokens": 51200,
+              "sglang_spec_accept_length_metric": 4.03125,
+              "metrics_before": {
+                "sglang:spec_verify_calls_total": 102699.0,
+                "sglang:spec_accept_length": 4.325,
+                "sglang:spec_accept_rate": 0.475,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 1.0,
+                "sglang:spec_num_draft_tokens": 8.0
+              },
+              "metrics_after": {
+                "sglang:spec_verify_calls_total": 115191.0,
+                "sglang:spec_accept_length": 4.03125,
+                "sglang:spec_accept_rate": 0.4330357142857143,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 1.0,
+                "sglang:spec_num_draft_tokens": 8.0
+              }
+            }
+          },
+          "structured_tool": {
+            "B1": {
+              "n_requests": 200,
+              "batch_size": 1,
+              "temperature": 0.7,
+              "median_tpot_ms": 2.0155,
+              "subrun_medians_tpot_ms": [
+                2.0093,
+                2.1295,
+                1.9586,
+                2.0156,
+                1.9506
+              ],
+              "subrun_range_tpot_ms": 0.1789,
+              "mean_tpot_ms": 2.0387,
+              "tok_s_per_user": 496.15,
+              "aggregate_tok_s": 450.83,
+              "ttft_p50_ms": 47.888,
+              "wall_s": 113.569,
+              "total_completion_tokens": 51200,
+              "sglang_spec_accept_length_metric": 4.975,
+              "metrics_before": {
+                "sglang:spec_verify_calls_total": 115191.0,
+                "sglang:spec_accept_length": 4.03125,
+                "sglang:spec_accept_rate": 0.4330357142857143,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 1.0,
+                "sglang:spec_num_draft_tokens": 8.0
+              },
+              "metrics_after": {
+                "sglang:spec_verify_calls_total": 127555.0,
+                "sglang:spec_accept_length": 4.975,
+                "sglang:spec_accept_rate": 0.5678571428571428,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 1.0,
+                "sglang:spec_num_draft_tokens": 8.0
+              }
+            },
+            "B8": {
+              "n_requests": 200,
+              "batch_size": 8,
+              "temperature": 0.7,
+              "median_tpot_ms": 3.4186,
+              "subrun_medians_tpot_ms": [
+                3.3807,
+                3.6354,
+                3.3061,
+                3.5835,
+                3.4509
+              ],
+              "subrun_range_tpot_ms": 0.3293,
+              "mean_tpot_ms": 3.4723,
+              "tok_s_per_user": 292.52,
+              "aggregate_tok_s": 1737.03,
+              "ttft_p50_ms": 127.171,
+              "wall_s": 29.476,
+              "total_completion_tokens": 51200,
+              "sglang_spec_accept_length_metric": 5.087431693989071,
+              "metrics_before": {
+                "sglang:spec_verify_calls_total": 127555.0,
+                "sglang:spec_accept_length": 4.975,
+                "sglang:spec_accept_rate": 0.5678571428571428,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 1.0,
+                "sglang:spec_num_draft_tokens": 8.0
+              },
+              "metrics_after": {
+                "sglang:spec_verify_calls_total": 139929.0,
+                "sglang:spec_accept_length": 5.087431693989071,
+                "sglang:spec_accept_rate": 0.5839188134270101,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 1.0,
+                "sglang:spec_num_draft_tokens": 8.0
+              }
+            }
+          },
+          "prose": {
+            "B1": {
+              "n_requests": 200,
+              "batch_size": 1,
+              "temperature": 0.7,
+              "median_tpot_ms": 2.9527,
+              "subrun_medians_tpot_ms": [
+                2.5777,
+                2.5462,
+                3.1197,
+                3.0725,
+                2.9976
+              ],
+              "subrun_range_tpot_ms": 0.5735,
+              "mean_tpot_ms": 2.8182,
+              "tok_s_per_user": 338.67,
+              "aggregate_tok_s": 333.01,
+              "ttft_p50_ms": 45.127,
+              "wall_s": 148.856,
+              "total_completion_tokens": 49570,
+              "sglang_spec_accept_length_metric": 3.05,
+              "metrics_before": {
+                "sglang:spec_verify_calls_total": 139929.0,
+                "sglang:spec_accept_length": 5.087431693989071,
+                "sglang:spec_accept_rate": 0.5839188134270101,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 1.0,
+                "sglang:spec_num_draft_tokens": 8.0
+              },
+              "metrics_after": {
+                "sglang:spec_verify_calls_total": 157002.0,
+                "sglang:spec_accept_length": 3.05,
+                "sglang:spec_accept_rate": 0.29285714285714287,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 1.0,
+                "sglang:spec_num_draft_tokens": 8.0
+              }
+            },
+            "B8": {
+              "n_requests": 200,
+              "batch_size": 8,
+              "temperature": 0.7,
+              "median_tpot_ms": 4.9877,
+              "subrun_medians_tpot_ms": [
+                4.5928,
+                4.3449,
+                5.3412,
+                5.3298,
+                5.1591
+              ],
+              "subrun_range_tpot_ms": 0.9963,
+              "mean_tpot_ms": 4.8008,
+              "tok_s_per_user": 200.49,
+              "aggregate_tok_s": 1282.37,
+              "ttft_p50_ms": 80.566,
+              "wall_s": 38.561,
+              "total_completion_tokens": 49449,
+              "sglang_spec_accept_length_metric": 1.9214285714285715,
+              "metrics_before": {
+                "sglang:spec_verify_calls_total": 157002.0,
+                "sglang:spec_accept_length": 3.05,
+                "sglang:spec_accept_rate": 0.29285714285714287,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 1.0,
+                "sglang:spec_num_draft_tokens": 8.0
+              },
+              "metrics_after": {
+                "sglang:spec_verify_calls_total": 173939.0,
+                "sglang:spec_accept_length": 1.9214285714285715,
+                "sglang:spec_accept_rate": 0.13163265306122449,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 1.0,
+                "sglang:spec_num_draft_tokens": 8.0
+              }
+            }
+          },
+          "long_context": {
+            "B1": {
+              "n_requests": 40,
+              "batch_size": 1,
+              "temperature": 0.7,
+              "median_tpot_ms": 3.4835,
+              "subrun_medians_tpot_ms": [
+                3.4604,
+                3.4905,
+                3.5061,
+                3.5312,
+                3.2904
+              ],
+              "subrun_range_tpot_ms": 0.2408,
+              "mean_tpot_ms": 3.5006,
+              "tok_s_per_user": 287.07,
+              "aggregate_tok_s": 148.35,
+              "ttft_p50_ms": 833.215,
+              "wall_s": 69.026,
+              "total_completion_tokens": 10240,
+              "sglang_spec_accept_length_metric": 2.475,
+              "metrics_before": {
+                "sglang:spec_verify_calls_total": 173939.0,
+                "sglang:spec_accept_length": 1.9214285714285715,
+                "sglang:spec_accept_rate": 0.13163265306122449,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 1.0,
+                "sglang:spec_num_draft_tokens": 8.0
+              },
+              "metrics_after": {
+                "sglang:spec_verify_calls_total": 177937.0,
+                "sglang:spec_accept_length": 2.475,
+                "sglang:spec_accept_rate": 0.21071428571428572,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 1.0,
+                "sglang:spec_num_draft_tokens": 8.0
+              }
+            },
+            "B8": {
+              "n_requests": 32,
+              "batch_size": 8,
+              "temperature": 0.7,
+              "median_tpot_ms": 15.6133,
+              "subrun_medians_tpot_ms": [
+                18.7032,
+                18.6881,
+                12.6725,
+                12.6025,
+                16.0872
+              ],
+              "subrun_range_tpot_ms": 6.1007,
+              "mean_tpot_ms": 15.89,
+              "tok_s_per_user": 64.05,
+              "aggregate_tok_s": 250.89,
+              "ttft_p50_ms": 3950.773,
+              "wall_s": 32.651,
+              "total_completion_tokens": 8192,
+              "sglang_spec_accept_length_metric": 2.400900900900901,
+              "metrics_before": {
+                "sglang:spec_verify_calls_total": 177937.0,
+                "sglang:spec_accept_length": 2.475,
+                "sglang:spec_accept_rate": 0.21071428571428572,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 1.0,
+                "sglang:spec_num_draft_tokens": 8.0
+              },
+              "metrics_after": {
+                "sglang:spec_verify_calls_total": 181176.0,
+                "sglang:spec_accept_length": 2.400900900900901,
+                "sglang:spec_accept_rate": 0.20012870012870013,
+                "sglang:spec_cap_length": 0.0,
+                "sglang:spec_block_accept_length": 0.0,
+                "sglang:spec_num_steps": 1.0,
+                "sglang:spec_num_draft_tokens": 8.0
+              }
+            }
+          }
+        }
+      },
+      "server_log_tail": "q: 2, #pending-token: 98778, cuda graph: True, input throughput (token/s): 41542.31\n[2026-12-12 00:12:49 PID176] Prefill batch, #new-seq: 2, #new-token: 8184, #cached-token: 0, full token usage: 0.06, mamba usage: 0.07, #running-req: 4, #queue-req: 2, #pending-token: 90594, cuda graph: True, input throughput (token/s): 41638.92\n[2026-12-12 00:12:49 PID176] Prefill batch, #new-seq: 1, #new-token: 8192, #cached-token: 0, full token usage: 0.06, mamba usage: 0.07, #running-req: 5, #queue-req: 2, #pending-token: 82402, cuda graph: True, input throughput (token/s): 41771.78\n[2026-12-12 00:12:49 PID176] Prefill batch, #new-seq: 1, #new-token: 8192, #cached-token: 0, full token usage: 0.07, mamba usage: 0.07, #running-req: 5, #queue-req: 2, #pending-token: 74210, cuda graph: True, input throughput (token/s): 40891.08\n[2026-12-12 00:12:49 PID176] Prefill batch, #new-seq: 1, #new-token: 8192, #cached-token: 0, full token usage: 0.07, mamba usage: 0.09, #running-req: 5, #queue-req: 1, #pending-token: 66018, cuda graph: True, input throughput (token/s): 41602.83\n[2026-12-12 00:12:49 PID176] Prefill batch, #new-seq: 2, #new-token: 8181, #cached-token: 0, full token usage: 0.07, mamba usage: 0.09, #running-req: 5, #queue-req: 1, #pending-token: 57837, cuda graph: True, input throughput (token/s): 41734.24\n[2026-12-12 00:12:50 PID176] Prefill batch, #new-seq: 1, #new-token: 8192, #cached-token: 0, full token usage: 0.08, mamba usage: 0.09, #running-req: 6, #queue-req: 1, #pending-token: 49645, cuda graph: True, input throughput (token/s): 41375.74\n[2026-12-12 00:12:50 PID176] Prefill batch, #new-seq: 1, #new-token: 8192, #cached-token: 0, full token usage: 0.08, mamba usage: 0.09, #running-req: 6, #queue-req: 1, #pending-token: 41453, cuda graph: True, input throughput (token/s): 40865.37\n[2026-12-12 00:12:50 PID176] Prefill batch, #new-seq: 1, #new-token: 8192, #cached-token: 0, full token usage: 0.08, mamba usage: 0.10, #running-req: 6, #queue-req: 0, #pending-token: 33261, cuda graph: True, input throughput (token/s): 41507.96\n[2026-12-12 00:12:50 PID176] Prefill batch, #new-seq: 2, #new-token: 8183, #cached-token: 0, full token usage: 0.08, mamba usage: 0.10, #running-req: 6, #queue-req: 0, #pending-token: 25078, cuda graph: True, input throughput (token/s): 41613.05\n[2026-12-12 00:12:50 PID176] Prefill batch, #new-seq: 1, #new-token: 8192, #cached-token: 0, full token usage: 0.09, mamba usage: 0.10, #running-req: 7, #queue-req: 0, #pending-token: 16886, cuda graph: True, input throughput (token/s): 41056.70\n[2026-12-12 00:12:51 PID176] Prefill batch, #new-seq: 1, #new-token: 8192, #cached-token: 0, full token usage: 0.09, mamba usage: 0.10, #running-req: 7, #queue-req: 0, #pending-token: 8694, cuda graph: True, input throughput (token/s): 40846.43\n[2026-12-12 00:12:51 PID176] Prefill batch, #new-seq: 1, #new-token: 8192, #cached-token: 0, full token usage: 0.09, mamba usage: 0.10, #running-req: 7, #queue-req: 0, #pending-token: 502, cuda graph: True, input throughput (token/s): 213034.88\n[2026-12-12 00:12:51 PID176] Prefill batch, #new-seq: 1, #new-token: 502, #cached-token: 0, full token usage: 0.09, mamba usage: 0.10, #running-req: 7, #queue-req: 0, #pending-token: 0, cuda graph: True, input throughput (token/s): 95425.53\n[2026-12-12 00:12:51 PID176] Decode batch, #running-req: 8, #full token: 264192, full token usage: 0.09, mamba num: 24, mamba usage: 0.10, accept len: 2.67, accept rate: 0.24, cuda graph: True, gen throughput (token/s): 107.54, #queue-req: 0\n[2026-12-12 00:12:52 PID176] Decode batch, #running-req: 8, #full token: 265280, full token usage: 0.09, mamba num: 24, mamba usage: 0.10, accept len: 2.51, accept rate: 0.22, cuda graph: True, gen throughput (token/s): 1239.12, #queue-req: 0\n[2026-12-12 00:12:52 PID176] Decode batch, #running-req: 1, #full token: 33152, full token usage: 0.01, mamba num: 3, mamba usage: 0.01, accept len: 2.40, accept rate: 0.20, cuda graph: True, gen throughput (token/s): 955.61, #queue-req: 0\n"
+    }
+  },
+  "evidence_signature": null,
+  "status": "provisional"
+}

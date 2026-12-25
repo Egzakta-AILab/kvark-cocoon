@@ -1,0 +1,150 @@
+{
+  "name": "flyx_qwen38_off",
+  "mode": "ttft_2k",
+  "server_cmd": "/tmp/opp/flyx/flyx-0.3.1-linux-x86_64-cuda13/bin/flyx serve /tmp/models/qwen38-27b-gguf/Qwen3.8-27B-UD-Q4_K_M.gguf --host 127.0.0.1 --port 18955 --ctx 4096 --no-monitor --no-browser --no-spec --no-lookup --no-think",
+  "request_result": {
+    "ttft_ms": 2727.055,
+    "total_ms": 2890.511,
+    "tpot_ms": 0.0,
+    "n_chunks": 1,
+    "prompt_tokens": 2147,
+    "completion_tokens": 1,
+    "t0_perf_s": 547097.967937295,
+    "t_first_perf_s": 547100.694992028,
+    "t1_perf_s": 547100.858447987
+  },
+  "timeline": {
+    "wall_ms": 2727.055,
+    "gpu_span_ms": 2702.201,
+    "gpu_kernel_busy_ms": 2701.143,
+    "gpu_kernel_sum_ms": 2701.143,
+    "between_kernels_in_span_ms": 1.059,
+    "host_overhead_plus_gaps_ms": 25.912,
+    "total_kernel_launches": 866,
+    "launches_per_prompt_token": 0.403,
+    "memcpy": {
+      "h2d_ms": 0.003,
+      "h2d_bytes": 9872,
+      "h2d_calls": 4,
+      "d2h_ms": 11.997,
+      "d2h_bytes": 156893184,
+      "d2h_calls": 96,
+      "d2d_ms": 0.002,
+      "d2d_bytes": 20480,
+      "d2d_calls": 1
+    },
+    "top_cuda_runtime_apis": [
+      {
+        "layer": "runtime",
+        "api": "cudaHostAlloc_v3020",
+        "calls": 2,
+        "total_ms": 161.91
+      },
+      {
+        "layer": "runtime",
+        "api": "cudaEventQuery_v3020",
+        "calls": 9873,
+        "total_ms": 18.765
+      },
+      {
+        "layer": "runtime",
+        "api": "cuMemSetAccess",
+        "calls": 1,
+        "total_ms": 14.325
+      },
+      {
+        "layer": "runtime",
+        "api": "cuMemCreate",
+        "calls": 95,
+        "total_ms": 5.713
+      },
+      {
+        "layer": "runtime",
+        "api": "cudaLaunchKernel_v7000",
+        "calls": 848,
+        "total_ms": 4.43
+      },
+      {
+        "layer": "runtime",
+        "api": "cudaStreamSynchronize_v3020",
+        "calls": 1,
+        "total_ms": 0.71
+      }
+    ],
+    "top_kernels": [
+      {
+        "name": "k_gemm_blocks_q8",
+        "total_ms": 2572.779,
+        "calls": 377,
+        "avg_us": 6824.35,
+        "pct_of_gpu_busy": 95.25,
+        "pct_of_wall": 94.34,
+        "dominant_geometry": "grid=(17,80,1) block=(256,1,1) regs=128 smem=33040"
+      },
+      {
+        "name": "k_flash_gqa",
+        "total_ms": 29.551,
+        "calls": 16,
+        "avg_us": 1846.96,
+        "pct_of_gpu_busy": 1.09,
+        "pct_of_wall": 1.08,
+        "dominant_geometry": "grid=(4,135,3) block=(64,1,1) regs=255 smem=24576"
+      },
+      {
+        "name": "k_swiglu",
+        "total_ms": 25.732,
+        "calls": 64,
+        "avg_us": 402.06,
+        "pct_of_gpu_busy": 0.95,
+        "pct_of_wall": 0.94,
+        "dominant_geometry": "grid=(2147,34,1) block=(256,1,1) regs=26 smem=0"
+      },
+      {
+        "name": "k_gdn_chunk_scan",
+        "total_ms": 25.171,
+        "calls": 48,
+        "avg_us": 524.4,
+        "pct_of_gpu_busy": 0.93,
+        "pct_of_wall": 0.92,
+        "dominant_geometry": "grid=(48,2,1) block=(256,1,1) regs=128 smem=49408"
+      },
+      {
+        "name": "k_rmsnorm",
+        "total_ms": 11.73,
+        "calls": 128,
+        "avg_us": 91.64,
+        "pct_of_gpu_busy": 0.43,
+        "pct_of_wall": 0.43,
+        "dominant_geometry": "grid=(2147,1,1) block=(512,1,1) regs=56 smem=64"
+      },
+      {
+        "name": "k_gdn_conv",
+        "total_ms": 11.071,
+        "calls": 48,
+        "avg_us": 230.65,
+        "pct_of_gpu_busy": 0.41,
+        "pct_of_wall": 0.41,
+        "dominant_geometry": "grid=(40,135,1) block=(256,1,1) regs=64 smem=0"
+      },
+      {
+        "name": "k_gdn_gated_norm",
+        "total_ms": 8.627,
+        "calls": 48,
+        "avg_us": 179.72,
+        "pct_of_gpu_busy": 0.32,
+        "pct_of_wall": 0.32,
+        "dominant_geometry": "grid=(48,537,1) block=(128,1,1) regs=44 smem=164"
+      },
+      {
+        "name": "k_gdn_chunk_tri",
+        "total_ms": 5.206,
+        "calls": 48,
+        "avg_us": 108.45,
+        "pct_of_gpu_busy": 0.19,
+        "pct_of_wall": 0.19,
+        "dominant_geometry": "grid=(68,16,1) block=(128,1,1) regs=66 smem=17664"
+      }
+    ]
+  },
+  "nsys_rep": "/tmp/out/note4_3090/nsys_flyx_qwen38_off_ttft_2k.nsys-rep"
+}

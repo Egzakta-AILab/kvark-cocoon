@@ -1,0 +1,25 @@
+{
+  "mode": "invariance",
+  "model": "Kvark-Sparkle-2.0-35B-A3B-Q8_0",
+  "max_tokens": 64,
+  "batches": {
+    "B=8": {
+      "exact_text_matches": "2/8",
+      "exact_logprob_matches": "0/8",
+      "pass": false
+    },
+    "B=32": {
+      "exact_text_matches": "3/32",
+      "exact_logprob_matches": "0/32",
+      "pass": false
+    },
+    "B=64": {
+      "exact_text_matches": "17/64",
+      "exact_logprob_matches": "0/64",
+      "pass": false
+    }
+  },
+  "all_pass": false,
+  "timestamp_utc": "2026-12-07T04:41:35Z",
+  "report_sha256": "970ea332c0b47fb3c2fc82854ae1310f0712e98132da37573366bf1083ea7749"
+}

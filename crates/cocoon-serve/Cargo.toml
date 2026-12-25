@@ -1,0 +1,18 @@
+[package]
+name = "cocoon-serve"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["enterprise"]
+enterprise = ["cocoon-engine/enterprise", "dep:cocoon-enterprise"]
+
+[[bin]]
+name = "cocoon-serve"
+path = "src/main.rs"
+
+[dependencies]
+cocoon-serve-core = { workspace = true }
+cocoon-engine = { workspace = true, default-features = false }
+cocoon-enterprise = { workspace = true, optional = true }

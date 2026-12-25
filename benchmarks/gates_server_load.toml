@@ -1,0 +1,226 @@
+# Kvark Cocoon Enterprise Server — Pre-Registered Server-Under-Load Gates (`ENT`)
+#
+# Reconciled with Addendum 1: KVARK Handoff (2026-12-22).
+# Committed strictly BEFORE any S0 or P-item run on branch `enterprise-server` (Rule R1).
+# Registered thresholds are NEVER edited after runs begin.
+# All verdicts remain "Pending controller decision" (Rule R2).
+# Zero internal host addresses, usernames, or server filesystem paths appear in this file (Section B).
+
+schema = "cocoon-gates/server-load-2"
+branch = "enterprise-server"
+base_tag = "cycle3-r123"
+registered_by = "ent-session-addendum1"
+
+[hardware]
+server_alias = "kvark-h200"
+target_gpu = "NVIDIA H200 NVL (143,771 MiB, sm_90a)"
+handoff_window_gpus = [2, 3]
+forbidden_production_gpus = [4, 5]
+ulimit_nofile_shell = 65536
+power_limit_rule = "record power_limit_w and default_power_limit_w; label power_limited if below default"
+pcie_link_rule = "record pcie_link_gen and pcie_link_width; disclose x8 if run on GPU 3"
+occupied_gpu_rule = "check nvidia-smi before every run; if assigned GPU is occupied, stop and report; never move GPUs autonomously"
+multi_gpu_emulation_rule = "all 1-GPU multi-rank/multi-replica runs MUST carry topology_emulated = true and make ZERO multi-GPU performance claims"
+
+[models]
+primary = "Kvark-Sparkle-2.1-35B-A3B-FP8"
+secondary = "Qwen4-35B-A3B-FP8"
+
+[mode.target]
+moe_dtype = "fp8_e4m3_w8a8_b32"
+dense_dtype = "bf16"
+kv_dtype = "fp8_e4m3"
+gdn_state_dtype = "bf16"
+mtp_depth = 3
+max_batch_min = 256
+prefix_slots_range = [256, 512]
+disclose_deviations_per_row = true
+
+# ---------------------------------------------------------------------------
+# Two Baselines — Kept Strictly Separate (Addendum 1, Section C)
+# ---------------------------------------------------------------------------
+[baselines.decision_bar_internal]
+name = "KVARK tuned vLLM (A+C+NativeBF16)"
+model = "Kvark-Sparkle-2.1-35B-A3B-FP8"
+max_seqs = 256
+mtp_depth = 3
+same_day_rerun_required = true
+alternating_repetitions = 3
+report = ["median", "min", "max"]
+never_cite_in_public_claims = true
+
+[baselines.decision_bar_internal.reference_targets_chat_tok_s]
+rps_6 = 5178.0   # 100.0% SLO
+rps_8 = 5828.0   # 96.6% SLO, 37.6% KV, 0 preemptions
+rps_10 = 4345.0  # 62.4% SLO
+rps_12 = 2647.0  # 36.5% SLO
+
+[baselines.decision_bar_internal.reference_targets_returning_wave_tok_s]
+u28_36k_c32 = 2561.0
+u28_36k_c64 = 3251.0
+u28_36k_c128 = 3751.0
+u28_36k_c150 = 3849.0
+u28_36k_c165 = 3859.0
+
+[baselines.public_bar]
+opponents = ["vllm_stock", "sglang_stock"]
+modes = ["off_vs_off", "best_vs_best"]
+fairness_tool_norm = "identical Namespace.name normalization in grader for every engine OR raw and normalized side by side"
+
+[cell_win_rules]
+goodput_higher_than_opponent = true
+three_rep_ranges_non_overlapping = true
+slo_pass_ge_opponent = true
+preemptions_max = 0
+http_429_max = 0
+all_integrity_checks_pass = true
+
+# ---------------------------------------------------------------------------
+# Fixed Workload & SLO (Addendum 1, Section D — KVARK Reference Harness)
+# ---------------------------------------------------------------------------
+[slo]
+source = "kvark_handoff_addendum1"
+ttft_max_s = 2.0
+tpot_max_ms = 50.0
+operating_pass_min_pct = 90.0
+preemptions_max = 0
+http_429_max = 0
+
+[load.chat_open_loop]
+dataset = "dev-gate"
+num_prompts = 509
+turns = 2
+think_time_s = 1.2
+max_tokens_t1 = 2048
+max_tokens_t2 = 1024
+duration_s = 40.0
+seed = 42
+rps_points = [6.0, 8.0, 10.0, 12.0]
+n_users_points = [240, 320, 400, 480]
+reset_prefix_cache_before_each_cell = true
+
+[load.returning_wave]
+fixed_cells = ["64x16K", "64x32K"]
+uniform_label = "U[28K,36K]"
+uniform_min_len_tokens = 28672
+uniform_max_len_tokens = 36864
+uniform_concurrency_points = [32, 64, 128, 150, 165]
+overload_concurrency_p0_0 = 200
+cold_max_tokens = 16
+returning_max_tokens = 128
+seed = 42
+reset_prefix_cache_before_each_cell = true
+
+[s0_entry_condition]
+reproduce_kvark_cocoon_report_tolerance_pct = 5.0
+harness_precedence = "kvark_reference_harness_wins_for_ent_decisions"
+
+[integrity_checks]
+client_server_tok_ratio_exact = 1.000
+cold_hit_after_reset_pct_max = 0.0
+grader_errors_max = 0
+usage_frame_all_streams = true
+required_endpoints = ["/metrics", "POST /reset_prefix_cache", "/v1/spec_stats"]
+
+[metrics]
+required = [
+    "goodput_tok_s",
+    "raw_tok_s",
+    "slo_pass_pct",
+    "ttft_p50_s",
+    "ttft_p95_s",
+    "ttft_p99_s",
+    "ttft_t1_cold_p50_s",
+    "ttft_t2_warm_p50_s",
+    "tpot_p50_ms",
+    "tpot_p95_ms",
+    "itl_p99_ms",
+    "e2e_p50_s",
+    "e2e_p95_s",
+    "prefix_hit_pct",
+    "peak_kv_pct",
+    "peak_running",
+    "peak_waiting",
+    "preemptions",
+    "http_429",
+    "mean_accepted_length",
+    "mtp_active_step_share",
+    "client_server_tok_ratio",
+    "cold_hit_pct",
+]
+
+# ---------------------------------------------------------------------------
+# Determinism & Cheap Quality Guards (Addendum 1, Section E)
+# ---------------------------------------------------------------------------
+[guards]
+re_run_full_quality_suites = false
+standing_quality_record = "COPA 98.50%, Hard-192 72.92%, RULER 176/176"
+raw_logits_sm90_batches = [1, 2, 8, 32, 64, 128, 256]
+raw_logits_b1_vs_b256_max_ulp = 0
+rashomon_solo_vs_256_mismatches_max = 0
+mtp_t0_dev_gate_t1_prompts = 509
+mtp_t0_dev_gate_t1_mismatches_max = 0
+p0_b_only_bench = "BFCL-92 (raw and normalized side by side)"
+
+# ---------------------------------------------------------------------------
+# Work-Item Gates (Provisional Order: P0-0 -> P0-a -> P0-c -> P1-a -> P0-b -> P2)
+# ---------------------------------------------------------------------------
+[gates.p0_0_kv_pressure_correctness]
+overload_behavior_default = "queue"
+http_429_max = 0
+cut_streams_max = 0
+test_points = ["U[28K,36K] c=165", "U[28K,36K] c=200"]
+client_server_tok_ratio_exact = 1.000
+usage_frame_all_streams = true
+
+[gates.p0_a_serving_caps]
+max_batch_configurable_up_to = 256
+prefix_entries_configurable_up_to = 512
+default_sized_from_free_kv = true
+step1_sparkle21_6rps_goodput_min = 3500.0
+step1_sparkle21_6rps_slo_min_pct = 94.0
+raw_logits_b1_vs_b256_max_ulp = 0
+fd_exhaustion_clean_error = true
+silent_drop_on_emfile_max = 0
+target = "decision_bar_internal"
+
+[gates.p0_c_returning_wave_and_kv]
+prove_or_kill_64x32k_hypothesis_first = true
+measure_kv_bytes_per_tok_and_pool_vs_vllm = true
+hit_rate_64x32k_gap_vs_u28_36k_max_pp = 5.0
+kv_no_higher_than_unique_prefix_bytes = true
+warm_vs_cold_mismatches_max = 0
+target = "decision_bar_internal_returning_wave"
+
+[gates.p1_a_mtp_above_b8]
+step1_must_pass_b3_before_step2 = true
+b2_dev_gate_509_t0_mismatches_max = 0
+b3_goodput_ratio_vs_mtp0_min = 1.00 # at EVERY rps and returning-wave cell
+never_speculate_from_stale_mtp_state = true
+step2_batch_range = [1, 256]
+step2_cuda_graphed = true
+step2_host_syncs_per_cycle_max = 0
+record_mean_accepted_length_and_step_share = true
+
+[gates.p0_b_tool_call_normalization]
+default_enabled_on_branch = false
+flag_gated = true
+rewrite_arguments = false
+record_in_response_metadata = true
+record_in_server_log = true
+only_when_bare_declared_and_qualified_undeclared = true
+bench = "BFCL-92 raw vs normalized side by side"
+
+[gates.p2_multi_gpu_single_node]
+no_external_crates = true
+no_nccl = true
+keep_arena_c_pcie_path_working = true
+emulated_tp_ranks = [1, 2, 4]
+emulated_tp_raw_logits_max_ulp = 0
+emulated_router_rashomon_k1_vs_k8_mismatches_max = 0
+emulated_replicas_count = 2
+emulated_evidence_tag = "topology_emulated: true"
+claim_multi_gpu_speed_from_emulated = false
+real_2gpu_nvlink_requires_owner_window_approval = true
+real_2gpu_allowed_pair = [2, 3]
+real_2gpu_forbidden_gpus = [4, 5]

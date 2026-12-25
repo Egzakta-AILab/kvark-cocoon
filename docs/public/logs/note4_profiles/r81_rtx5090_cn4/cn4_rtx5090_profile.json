@@ -1,0 +1,1073 @@
+{
+  "gpu": "NVIDIA GeForce RTX 5090, 620.73.04, 1, 16",
+  "nsys": "/opt/nvidia/nsight-compute/2025.3.1/host/target-linux-x64/nsys",
+  "basalt_tag": "v0.8.0",
+  "profiles": {
+    "cocoon_w4a8_ttft2k": {
+      "mode": "ttft_2k",
+      "ttft_ms": 128.29,
+      "tpot_ms": 4.303,
+      "tok_s": 232.4,
+      "wall_ms": 141.32,
+      "n_tokens": 4,
+      "cuda_gpu_kern_sum": [],
+      "cuda_gpu_mem_time_sum": [],
+      "cuda_gpu_mem_size_sum": [],
+      "cuda_api_sum": []
+    },
+    "cocoon_mxf4_ttft2k": {
+      "mode": "ttft_2k",
+      "ttft_ms": 94.607,
+      "tpot_ms": 4.306,
+      "tok_s": 232.21,
+      "wall_ms": 107.64,
+      "n_tokens": 4,
+      "cuda_gpu_kern_sum": [],
+      "cuda_gpu_mem_time_sum": [],
+      "cuda_gpu_mem_size_sum": [],
+      "cuda_api_sum": []
+    },
+    "basalt_v080_ttft2k": {
+      "mode": "ttft_2k",
+      "ttft_ms": 220.793,
+      "tpot_ms": 3.962,
+      "tok_s": 252.42,
+      "wall_ms": 232.85,
+      "n_tokens": 4,
+      "cuda_gpu_kern_sum": [
+        "        It is assumed file was previously exported from: /tmp/out/nsys_basalt_v080_ttft2k.nsys-rep",
+        "        Consider using --force-export=true if needed.",
+        "Time (%),Total Time (ns),Instances,Avg (ns),Med (ns),Min (ns),Max (ns),StdDev (ns),Name",
+        "12.9,10829425,170,63702.5,22688.5,19776,179842,56956.1,\"void basalt::prefill::i8::<unnamed>::gemm_kernel<basalt::prefill::i8::<unnamed>::Cfg<(int)128, (int)256, (int)2, (int)4, (int)2>>(basalt::prefill::i8::<unnamed>::Args)\"",
+        "10.0,8393479,80,104918.5,105873.0,83617,122785,8805.8,\"void basalt::prefill::fp4::<unnamed>::tma::kernel<(bool)1>(basalt::prefill::fp4::<unnamed>::tma::Maps, basalt::prefill::fp4::<unnamed>::tma::Args)\"",
+        "5.0,4216678,80,52708.5,51088.5,46656,59137,2763.7,\"void basalt::prefill::prefill_a3b::<unnamed>::gr_up_mix_q_kernel<(bool)1>(const signed char *, const float *, const signed char *, const void *, const unsigned short *, const float *, const float *, float *, unsigned short *, unsigned short *, long)\"",
+        "5.0,4186916,80,52336.4,52640.0,44257,60449,4052.8,\"void basalt::prefill::fp4::<unnamed>::tma::kernel<(bool)0>(basalt::prefill::fp4::<unnamed>::tma::Maps, basalt::prefill::fp4::<unnamed>::tma::Args)\"",
+        "4.5,3768001,38,99157.9,99184.5,97505,100704,767.2,\"void basalt::prefill::prefill_a3b::<unnamed>::hc_read_kernel<(bool)1, (bool)1, (bool)1>(unsigned short *, const unsigned short *, float *, const float *, const unsigned short *, float, float *, unsigned short *, signed char *, float *, basalt::prefill::HcCombine)\"",
+        "4.5,3733216,10,373321.6,372979.5,369155,379684,3456.3,\"void basalt::kernels::<unnamed>::union_attn_kernel<(bool)0, (bool)1, (bool)1>(const void *, basalt::kernels::QsaAttnPools, const basalt::kernels::<unnamed>::UnionTile *, int, int, int, float *, const void *, unsigned short *, basalt::kernels::<unnamed>::RowQ)\"",
+        "4.0,3390556,120,28254.6,28288.0,26176,32256,943.7,\"void mkmid_a3b::k_mid<(int)1, (int)1001, (int)1001, (int)1001, (bool)0>(mkmid_a3b::MP)\"",
+        "3.7,3119224,30,103974.1,104016.5,103201,104449,301.6,\"void basalt::kernels::<unnamed>::gdn_chunk_kernel<__nv_bfloat16, (int)32, (int)32>(float *, const float *, const T1 *, const float *, const basalt::kernels::<unnamed>::QkChunk *, const basalt::kernels::<unnamed>::Control *, __nv_bfloat16 *, int)\"",
+        "3.6,3017361,80,37717.0,37712.5,36000,39040,739.1,\"void basalt::kernels::fp8_tma::fp8_a8_tma_mma_kernel<basalt::kernels::fp8_tma::Fp8A8TmaMmaSchedule<(int)64, (int)128, (int)128, (int)1, (int)4, (int)2, (int)2, (basalt::kernels::fp8_tma::Fp8MmaRaster)0, (int)1>, (bool)0, basalt::kernels::<unnamed>::LinearF32Output, basalt::kernels::fp8_tma::LinearIdentityEpilogue, (bool)0, basalt::kernels::fp8_tma::Fp8IdentityRows>(basalt::kernels::fp8_tma::Fp8TmaDescriptors, basalt::kernels::fp8_tma::Fp8A8Operands, T3, T4, T6, int, int, basalt::kernels::fp8_tma::Fp8TmaSplitKPlan, float *)\"",
+        "3.4,2843512,200,14217.6,14016.0,10400,20704,1139.3,\"void basalt::kernels::xt::down_tma<(int)512, basalt::kernels::xt::TmaCfg<(int)512, (int)4, (int)8, (int)2, (bool)0, (int)256, (int)4>>(basalt::kernels::xt::Plan, basalt::kernels::NativeExpertLayout, const unsigned short *, float *)\"",
+        "3.3,2742229,200,13711.1,11696.5,10496,30880,4452.3,\"void basalt::kernels::xt::gate_up_tma<(int)2048, basalt::kernels::xt::TmaCfg<(int)2048, (int)4, (int)8, (int)4, (bool)1, (int)256, (int)4>>(basalt::kernels::xt::Plan, basalt::kernels::NativeExpertLayout, const void *, unsigned short *)\"",
+        "2.3,1958321,324,6044.2,6272.0,4032,9728,755.1,\"void basalt::kernels::<unnamed>::grouped_up_kernel<basalt::kernels::<unnamed>::Segment<(int)16, (int)16>, (int)16, (bool)1>(const unsigned char *, const float *, const unsigned char *, const __nv_bfloat16 *, basalt::kernels::<unnamed>::UpOutput, const float *, const float *, float *)\"",
+        "2.1,1788820,40,44720.5,44705.0,43552,45825,493.7,\"void basalt::prefill::prefill_a3b::<unnamed>::hc_read_kernel<(bool)1, (bool)0, (bool)1>(unsigned short *, const unsigned short *, float *, const float *, const unsigned short *, float, float *, unsigned short *, signed char *, float *, basalt::prefill::HcCombine)\"",
+        "1.8,1546894,405,3819.5,1824.0,960,8896,2561.9,\"basalt::kernels::<unnamed>::native_quantize_q8_1_kernel(const float *, basalt::kernels::<unnamed>::Q81Block *, int)\"",
+        "1.6,1332295,160,8326.8,8256.0,7328,10496,560.8,\"void basalt::kernels::<unnamed>::native_i8row_gemv_kernel<(int)1, (bool)1>(basalt::kernels::<unnamed>::I8Mats, const basalt::kernels::<unnamed>::Q81Block *, int, const float *, const float *)\"",
+        "1.6,1320718,70,18867.4,18912.0,18560,19552,196.4,\"void basalt::prefill::<unnamed>::thin_kernel<(bool)0>(const unsigned short *, basalt::prefill::<unnamed>::ThinSegs, int, int, float)\"",
+        "1.5,1290544,160,8065.9,7936.0,6304,12128,1054.3,\"void basalt::kernels::<unnamed>::combine_stream_down<(int)1, (basalt::kernels::<unnamed>::Mode)1, (bool)1>(basalt::kernels::<unnamed>::Inputs, const unsigned char *, const __nv_bfloat16 *, const __nv_bfloat16 *, float *, __nv_bfloat16 *, float *, float *)\""
+      ],
+      "cuda_gpu_mem_time_sum": [
+        "        It is assumed file was previously exported from: /tmp/out/nsys_basalt_v080_ttft2k.nsys-rep",
+        "        Consider using --force-export=true if needed.",
+        "Time (%),Total Time (ns),Count,Avg (ns),Med (ns),Min (ns),Max (ns),StdDev (ns),Operation",
+        "60.2,1179338,4,294834.5,1728.0,992,1174890,586703.9,[CUDA memcpy Device-to-Host]",
+        "30.7,600645,3,200215.0,1728.0,1248,597669,344205.3,[CUDA memcpy Host-to-Device]",
+        "7.1,138851,105,1322.4,736.0,288,19777,2778.1,[CUDA memset]",
+        "2.0,38592,54,714.7,704.0,672,832,32.9,[CUDA memcpy Device-to-Device]"
+      ],
+      "cuda_gpu_mem_size_sum": [
+        "        It is assumed file was previously exported from: /tmp/out/nsys_basalt_v080_ttft2k.nsys-rep",
+        "        Consider using --force-export=true if needed.",
+        "Total (MB),Count,Avg (MB),Med (MB),Min (MB),Max (MB),StdDev (MB),Operation",
+        "231.303,105,2.203,0.002,0.001,65.864,8.257,[CUDA memset]",
+        "66.302,4,16.575,0.041,0.041,66.179,33.069,[CUDA memcpy Device-to-Host]",
+        "17.533,3,5.844,0.034,0.009,17.490,10.085,[CUDA memcpy Host-to-Device]",
+        "1.901,54,0.035,0.016,0.016,0.131,0.030,[CUDA memcpy Device-to-Device]"
+      ],
+      "cuda_api_sum": [
+        "        It is assumed file was previously exported from: /tmp/out/nsys_basalt_v080_ttft2k.nsys-rep",
+        "        Consider using --force-export=true if needed.",
+        "Time (%),Total Time (ns),Num Calls,Avg (ns),Med (ns),Min (ns),Max (ns),StdDev (ns),Name",
+        "38.2,73116385,9,8124042.8,8275288.0,100718,10898286,3265708.9,cudaGraphInstantiateWithFlags_v11040",
+        "26.3,50442396,24,2101766.5,133067.5,540,32708649,6650910.2,cudaStreamSynchronize",
+        "12.9,24615649,4908,5015.4,1720.0,1210,6492657,94612.3,cudaLaunchKernel",
+        "7.5,14271092,2,7135546.0,7135546.0,4439579,9831513,3812673.1,cuLibraryLoadData",
+        "5.0,9545164,4965,1922.5,1560.0,1250,62160,1493.0,cudaLaunchKernelExC_v11060",
+        "2.2,4154845,6,692474.2,617350.0,20840,1396988,454768.0,cudaGraphLaunch_v10000",
+        "1.5,2922303,8,365287.9,356804.0,258515,461083,62104.5,cudaGraphUpload_v10000",
+        "1.2,2261726,22292,101.5,90.0,79,11719,240.7,cuTensorMapEncodeTiled",
+        "1.1,2089559,9,232173.2,260876.0,7331,310885,90103.0,cudaGraphDestroy_v10000",
+        "0.9,1665853,9,185094.8,12430.0,2990,1305419,425978.8,cudaDeviceSynchronize",
+        "0.6,1187011,9,131890.1,4810.0,700,807987,264776.9,cudaFree",
+        "0.6,1183103,8,147887.9,1200.0,140,1141972,401856.2,cuKernelGetFunction",
+        "0.3,634059,7,90579.9,12020.0,2830,314495,117872.9,cudaMalloc",
+        "0.3,556302,106,5248.1,2480.0,90,73029,10920.5,cudaMemsetAsync",
+        "0.2,454263,994,457.0,360.0,310,15639,674.6,cudaStreamWaitEvent",
+        "0.2,409987,4908,83.5,60.0,50,10340,264.9,cuKernelGetName",
+        "0.2,400816,1005,398.8,320.0,290,10199,544.1,cudaEventRecord"
+      ]
+    },
+    "cocoon_off_dec_b1": {
+      "mode": "decode_b1",
+      "ttft_ms": 38.872,
+      "tpot_ms": 4.411,
+      "tok_s": 226.7,
+      "wall_ms": 316.86,
+      "n_tokens": 64,
+      "cuda_gpu_kern_sum": [
+        "        It is assumed file was previously exported from: /tmp/out/nsys_cocoon_off_dec_b1.nsys-rep",
+        "        Consider using --force-export=true if needed.",
+        "Time (%),Total Time (ns),Instances,Avg (ns),Med (ns),Min (ns),Max (ns),StdDev (ns),Name",
+        "12.1,29932625,5040,5939.0,5952.0,2272,10016,3560.3,sm120_nvfp4_zstc_dec_bm8_bn16_sk4_coal_f32",
+        "10.4,25746583,2520,10216.9,10720.0,8192,11904,958.0,sm120_nvfp4_zstc_multi3_bm8_bn16_sk4_coal_f32",
+        "9.0,22250677,412,54006.5,38240.0,6176,146977,49526.8,sm89_nvfp4_fp8tc_prefill_128m128n_k64_2s_f32",
+        "8.5,21051540,5103,4125.3,4096.0,3520,4800,144.5,sm120_nvfp4_hc_down_inj_zstc_bm8_sk8_f32",
+        "8.1,20143910,2520,7993.6,8000.0,7488,8928,189.7,sm120_nvfp4_moe_ptrtbl_zstc_gu_bn8_p2_f32",
+        "7.9,19485124,103,189176.0,302402.0,10273,303106,142923.2,sm120_fp8_decode_fast_bm64_bn16_ktree_f32",
+        "6.7,16520914,2520,6555.9,6528.0,6144,7552,207.9,sm120_fp8_rtr_nvfp4_shgu_shs_bm8_bn8_sk4_f32",
+        "5.9,14585687,2520,5788.0,5760.0,5376,6496,148.7,sm120_nvfp4_moe_ptrtbl_zstc_down_bn8_p2_f32",
+        "5.1,12687112,5103,2486.2,2464.0,2336,3072,96.8,sm120_nvfp4_hc_up_gate_mix_zstc_bm8_f32",
+        "3.8,9321112,5167,1804.0,1793.0,1024,2496,108.5,q4_hc_combine_norm_v4_quant_f32",
+        "2.7,6756280,40,168907.0,163873.0,123777,241346,26147.1,sm89_nvfp4_fp8tc_moe_gu_bn64_k64_2s_tiled_f32",
+        "2.7,6699796,2520,2658.6,2656.0,2592,3104,52.1,sm120_q4_router_topk_bucket_par8_f32",
+        "2.5,6212434,756,8217.5,6832.5,6304,23168,4283.2,sm120_bf16_hmma_bm64_bn16_sk4_f32",
+        "2.1,5097484,1890,2697.1,2688.0,2464,3232,109.3,q4_bf16_gemm_ab_pair_f32",
+        "2.0,4954926,1890,2621.7,2592.0,2432,3200,99.1,q38_gdn_step_batched_pdl_bf16s",
+        "1.7,4201377,5103,823.3,832.0,800,1120,30.2,sm120_hc_down_inj_sk8_reduce_post_f32",
+        "1.3,3129719,1890,1655.9,1632.0,1440,2144,100.9,q4_conv1d_silu_batched_pdl_f32"
+      ],
+      "cuda_gpu_mem_time_sum": [
+        "        It is assumed file was previously exported from: /tmp/out/nsys_cocoon_off_dec_b1.nsys-rep",
+        "        Consider using --force-export=true if needed.",
+        "Time (%),Total Time (ns),Count,Avg (ns),Med (ns),Min (ns),Max (ns),StdDev (ns),Operation",
+        "43.1,74560,196,380.4,288.0,224,6528,454.0,[CUDA memcpy Host-to-Device]",
+        "30.3,52512,71,739.6,736.0,448,896,122.6,[CUDA memset]",
+        "26.6,46017,128,359.5,352.0,320,672,42.6,[CUDA memcpy Device-to-Host]"
+      ],
+      "cuda_gpu_mem_size_sum": [
+        "        It is assumed file was previously exported from: /tmp/out/nsys_cocoon_off_dec_b1.nsys-rep",
+        "        Consider using --force-export=true if needed.",
+        "Total (MB),Count,Avg (MB),Med (MB),Min (MB),Max (MB),StdDev (MB),Operation",
+        "34.722,71,0.489,0.098,0.002,1.049,0.484,[CUDA memset]",
+        "0.820,196,0.004,0.000,0.000,0.303,0.022,[CUDA memcpy Host-to-Device]",
+        "0.033,128,0.000,0.000,0.000,0.000,0.000,[CUDA memcpy Device-to-Host]"
+      ],
+      "cuda_api_sum": [
+        "        It is assumed file was previously exported from: /tmp/out/nsys_cocoon_off_dec_b1.nsys-rep",
+        "        Consider using --force-export=true if needed.",
+        "Time (%),Total Time (ns),Num Calls,Avg (ns),Med (ns),Min (ns),Max (ns),StdDev (ns),Name",
+        "76.3,231485184,64,3616956.0,3334261.0,3319947,21449595,2264469.7,cuStreamSynchronize",
+        "18.1,55069473,63,874118.6,859496.0,779937,1594474,110818.9,cuGraphLaunch",
+        "4.4,13474762,1609,8374.6,2830.0,2590,198428,23130.9,cuLaunchKernel",
+        "0.5,1516959,201,7547.1,2810.0,2650,53090,11190.7,cuLaunchKernelEx",
+        "0.3,1033297,196,5271.9,4510.0,2980,48589,3871.6,cuMemcpyHtoDAsync_v2",
+        "0.2,541417,128,4229.8,4165.0,2500,15250,1694.2,cuMemcpyDtoHAsync_v2",
+        "0.1,339464,71,4781.2,3620.0,2400,76269,8638.0,cuMemsetD8Async"
+      ]
+    },
+    "basalt_off_dec_b1": {
+      "mode": "decode_b1",
+      "ttft_ms": 169.152,
+      "tpot_ms": 3.746,
+      "tok_s": 266.98,
+      "wall_ms": 405.26,
+      "n_tokens": 64,
+      "cuda_gpu_kern_sum": [],
+      "cuda_gpu_mem_time_sum": [],
+      "cuda_gpu_mem_size_sum": [],
+      "cuda_api_sum": []
+    }
+  },
+  "b8_ablation": {
+    "b8_be18_noadapt": {
+      "code": 78.7,
+      "prose": 72.5,
+      "structured": 155.1
+    },
+    "b8_be20_s022": {
+      "code": 124.6,
+      "prose": 156.2,
+      "structured": 166.9
+    },
+    "b8_nogov": {
+      "code": 77.6,
+      "prose": 63.7,
+      "structured": 155.9
+    }
+  },
+  "parsed_csv_summary": {
+    "cocoon_w4a8_ttft2k": {
+      "gpu_kern_total_ms": 133.69,
+      "launches": 4346,
+      "top_kernels": [
+        {
+          "pct": 33.5,
+          "total_ms": 44.75,
+          "instances": 412,
+          "med_us": 48.6,
+          "name": "sm89_nvfp4_fp8tc_prefill_128m128n_k64_2s_f32"
+        },
+        {
+          "pct": 13.6,
+          "total_ms": 18.13,
+          "instances": 40,
+          "med_us": 455.7,
+          "name": "sm89_nvfp4_fp8tc_moe_gu_bn64_k64_2s_tiled_f32"
+        },
+        {
+          "pct": 8.0,
+          "total_ms": 10.72,
+          "instances": 81,
+          "med_us": 134.1,
+          "name": "sm120_hc_combine_norm_nvfp4_inj_f32"
+        },
+        {
+          "pct": 6.3,
+          "total_ms": 8.42,
+          "instances": 40,
+          "med_us": 209.9,
+          "name": "sm89_nvfp4_fp8tc_moe_down_bn128_k64_2s_tiled_f32"
+        },
+        {
+          "pct": 4.0,
+          "total_ms": 5.3,
+          "instances": 81,
+          "med_us": 65.3,
+          "name": "sm120_hc_gate_mix_v4_f32"
+        },
+        {
+          "pct": 3.9,
+          "total_ms": 5.2,
+          "instances": 10,
+          "med_us": 520.0,
+          "name": "q38_gqa_flash_prefill_tc_f32"
+        },
+        {
+          "pct": 3.7,
+          "total_ms": 4.94,
+          "instances": 402,
+          "med_us": 7.5,
+          "name": "sm89_f32_to_fp8_g64_vec"
+        },
+        {
+          "pct": 3.7,
+          "total_ms": 4.89,
+          "instances": 30,
+          "med_us": 163.1,
+          "name": "q4_gdn_chunk64_wy_prep_f32"
+        },
+        {
+          "pct": 3.6,
+          "total_ms": 4.8,
+          "instances": 30,
+          "med_us": 160.0,
+          "name": "q4_gdn_chunk64_wy_scan_f32"
+        },
+        {
+          "pct": 2.1,
+          "total_ms": 2.87,
+          "instances": 40,
+          "med_us": 71.6,
+          "name": "q4_moe_reduce8_v4_f32"
+        },
+        {
+          "pct": 1.9,
+          "total_ms": 2.53,
+          "instances": 30,
+          "med_us": 84.2,
+          "name": "q4_conv1d_silu_par_v4_f32"
+        },
+        {
+          "pct": 1.8,
+          "total_ms": 2.45,
+          "instances": 43,
+          "med_us": 38.6,
+          "name": "sm120_fp8_decode_fast_bm64_bn16_ktree_f32"
+        },
+        {
+          "pct": 1.4,
+          "total_ms": 1.87,
+          "instances": 10,
+          "med_us": 187.5,
+          "name": "q4_hmma_qsa_gqa_prefill_bq1_bkv32_bf16"
+        },
+        {
+          "pct": 1.1,
+          "total_ms": 1.43,
+          "instances": 240,
+          "med_us": 6.0,
+          "name": "sm120_nvfp4_zstc_dec_bm8_bn16_sk4_coal_f32"
+        },
+        {
+          "pct": 1.0,
+          "total_ms": 1.36,
+          "instances": 12,
+          "med_us": 66.3,
+          "name": "q4_bf16_gemm_tc_prefill_f32"
+        },
+        {
+          "pct": 0.9,
+          "total_ms": 1.23,
+          "instances": 120,
+          "med_us": 1.0,
+          "name": "q4_rmsnorm_gated_sigmoid_f32"
+        },
+        {
+          "pct": 0.9,
+          "total_ms": 1.23,
+          "instances": 120,
+          "med_us": 10.7,
+          "name": "sm120_nvfp4_zstc_multi3_bm8_bn16_sk4_coal_f32"
+        },
+        {
+          "pct": 0.8,
+          "total_ms": 1.01,
+          "instances": 243,
+          "med_us": 4.1,
+          "name": "sm120_nvfp4_hc_down_inj_zstc_bm8_sk8_f32"
+        },
+        {
+          "pct": 0.7,
+          "total_ms": 0.96,
+          "instances": 120,
+          "med_us": 8.0,
+          "name": "sm120_nvfp4_moe_ptrtbl_zstc_gu_bn8_p2_f32"
+        },
+        {
+          "pct": 0.6,
+          "total_ms": 0.81,
+          "instances": 30,
+          "med_us": 27.0,
+          "name": "sm120_bf16_hmma_bm16_bn16_sk4_pair_f32"
+        }
+      ]
+    },
+    "cocoon_mxf4_ttft2k": {
+      "gpu_kern_total_ms": 99.78,
+      "launches": 4184,
+      "top_kernels": [
+        {
+          "pct": 18.2,
+          "total_ms": 18.12,
+          "instances": 40,
+          "med_us": 455.7,
+          "name": "sm89_nvfp4_fp8tc_moe_gu_bn64_k64_2s_tiled_f32"
+        },
+        {
+          "pct": 13.3,
+          "total_ms": 13.28,
+          "instances": 331,
+          "med_us": 46.6,
+          "name": "sm120_mxf4_prefill_128x128_k128_2s_u32_f32"
+        },
+        {
+          "pct": 11.3,
+          "total_ms": 11.32,
+          "instances": 81,
+          "med_us": 141.6,
+          "name": "sm120_hc_combine_norm_nvfp4_inj_f32"
+        },
+        {
+          "pct": 8.5,
+          "total_ms": 8.44,
+          "instances": 40,
+          "med_us": 211.1,
+          "name": "sm89_nvfp4_fp8tc_moe_down_bn128_k64_2s_tiled_f32"
+        },
+        {
+          "pct": 5.2,
+          "total_ms": 5.19,
+          "instances": 10,
+          "med_us": 518.4,
+          "name": "q38_gqa_flash_prefill_tc_f32"
+        },
+        {
+          "pct": 5.1,
+          "total_ms": 5.09,
+          "instances": 81,
+          "med_us": 62.8,
+          "name": "sm120_mxf4_hc_up_gate_mix_64x64_k256_f32"
+        },
+        {
+          "pct": 4.9,
+          "total_ms": 4.89,
+          "instances": 30,
+          "med_us": 162.9,
+          "name": "q4_gdn_chunk64_wy_prep_f32"
+        },
+        {
+          "pct": 4.8,
+          "total_ms": 4.8,
+          "instances": 30,
+          "med_us": 160.1,
+          "name": "q4_gdn_chunk64_wy_scan_f32"
+        },
+        {
+          "pct": 2.9,
+          "total_ms": 2.87,
+          "instances": 40,
+          "med_us": 71.6,
+          "name": "q4_moe_reduce8_v4_f32"
+        },
+        {
+          "pct": 2.6,
+          "total_ms": 2.56,
+          "instances": 30,
+          "med_us": 85.2,
+          "name": "q4_conv1d_silu_par_v4_f32"
+        },
+        {
+          "pct": 2.5,
+          "total_ms": 2.45,
+          "instances": 43,
+          "med_us": 38.3,
+          "name": "sm120_fp8_decode_fast_bm64_bn16_ktree_f32"
+        },
+        {
+          "pct": 1.9,
+          "total_ms": 1.87,
+          "instances": 10,
+          "med_us": 186.3,
+          "name": "q4_hmma_qsa_gqa_prefill_bq1_bkv32_bf16"
+        },
+        {
+          "pct": 1.4,
+          "total_ms": 1.43,
+          "instances": 240,
+          "med_us": 5.9,
+          "name": "sm120_nvfp4_zstc_dec_bm8_bn16_sk4_coal_f32"
+        },
+        {
+          "pct": 1.4,
+          "total_ms": 1.35,
+          "instances": 12,
+          "med_us": 65.9,
+          "name": "q4_bf16_gemm_tc_prefill_f32"
+        },
+        {
+          "pct": 1.3,
+          "total_ms": 1.31,
+          "instances": 241,
+          "med_us": 2.0,
+          "name": "sm120_quant_f32_to_nvfp4_g16"
+        },
+        {
+          "pct": 1.2,
+          "total_ms": 1.23,
+          "instances": 120,
+          "med_us": 1.0,
+          "name": "q4_rmsnorm_gated_sigmoid_f32"
+        },
+        {
+          "pct": 1.2,
+          "total_ms": 1.23,
+          "instances": 120,
+          "med_us": 10.7,
+          "name": "sm120_nvfp4_zstc_multi3_bm8_bn16_sk4_coal_f32"
+        },
+        {
+          "pct": 1.0,
+          "total_ms": 1.01,
+          "instances": 243,
+          "med_us": 4.1,
+          "name": "sm120_nvfp4_hc_down_inj_zstc_bm8_sk8_f32"
+        },
+        {
+          "pct": 1.0,
+          "total_ms": 0.96,
+          "instances": 120,
+          "med_us": 8.0,
+          "name": "sm120_nvfp4_moe_ptrtbl_zstc_gu_bn8_p2_f32"
+        },
+        {
+          "pct": 0.8,
+          "total_ms": 0.83,
+          "instances": 30,
+          "med_us": 27.6,
+          "name": "sm120_bf16_hmma_bm16_bn16_sk4_pair_f32"
+        }
+      ]
+    },
+    "basalt_v080_ttft2k": {
+      "gpu_kern_total_ms": 83.75,
+      "launches": 5784,
+      "top_kernels": [
+        {
+          "pct": 12.9,
+          "total_ms": 10.83,
+          "instances": 170,
+          "med_us": 22.7,
+          "name": "void basalt::prefill::i8::<unnamed>::gemm_kernel<basalt::prefill::i8::<unnamed>::Cfg<(int)128, (int)256, (int)2, (int)4, (int)2>>(basalt::prefill::i8::<unnamed>::Args)"
+        },
+        {
+          "pct": 10.0,
+          "total_ms": 8.39,
+          "instances": 80,
+          "med_us": 105.9,
+          "name": "void basalt::prefill::fp4::<unnamed>::tma::kernel<(bool)1>(basalt::prefill::fp4::<unnamed>::tma::Maps, basalt::prefill::fp4::<unnamed>::tma::Args)"
+        },
+        {
+          "pct": 5.0,
+          "total_ms": 4.22,
+          "instances": 80,
+          "med_us": 51.1,
+          "name": "void basalt::prefill::prefill_a3b::<unnamed>::gr_up_mix_q_kernel<(bool)1>(const signed char *, const float *, const signed char *, const void *, const unsigned short *, const float *, const float *, float *, unsigned short *, unsigned short *, long)"
+        },
+        {
+          "pct": 5.0,
+          "total_ms": 4.19,
+          "instances": 80,
+          "med_us": 52.6,
+          "name": "void basalt::prefill::fp4::<unnamed>::tma::kernel<(bool)0>(basalt::prefill::fp4::<unnamed>::tma::Maps, basalt::prefill::fp4::<unnamed>::tma::Args)"
+        },
+        {
+          "pct": 4.5,
+          "total_ms": 3.77,
+          "instances": 38,
+          "med_us": 99.2,
+          "name": "void basalt::prefill::prefill_a3b::<unnamed>::hc_read_kernel<(bool)1, (bool)1, (bool)1>(unsigned short *, const unsigned short *, float *, const float *, const unsigned short *, float, float *, unsigned short *, signed char *, float *, basalt::prefill::HcCombine)"
+        },
+        {
+          "pct": 4.5,
+          "total_ms": 3.73,
+          "instances": 10,
+          "med_us": 373.0,
+          "name": "void basalt::kernels::<unnamed>::union_attn_kernel<(bool)0, (bool)1, (bool)1>(const void *, basalt::kernels::QsaAttnPools, const basalt::kernels::<unnamed>::UnionTile *, int, int, int, float *, const void *, unsigned short *, basalt::kernels::<unnamed>::RowQ)"
+        },
+        {
+          "pct": 4.0,
+          "total_ms": 3.39,
+          "instances": 120,
+          "med_us": 28.3,
+          "name": "void mkmid_a3b::k_mid<(int)1, (int)1001, (int)1001, (int)1001, (bool)0>(mkmid_a3b::MP)"
+        },
+        {
+          "pct": 3.7,
+          "total_ms": 3.12,
+          "instances": 30,
+          "med_us": 104.0,
+          "name": "void basalt::kernels::<unnamed>::gdn_chunk_kernel<__nv_bfloat16, (int)32, (int)32>(float *, const float *, const T1 *, const float *, const basalt::kernels::<unnamed>::QkChunk *, const basalt::kernels::<unnamed>::Control *, __nv_bfloat16 *, int)"
+        },
+        {
+          "pct": 3.6,
+          "total_ms": 3.02,
+          "instances": 80,
+          "med_us": 37.7,
+          "name": "void basalt::kernels::fp8_tma::fp8_a8_tma_mma_kernel<basalt::kernels::fp8_tma::Fp8A8TmaMmaSchedule<(int)64, (int)128, (int)128, (int)1, (int)4, (int)2, (int)2, (basalt::kernels::fp8_tma::Fp8MmaRaster)0, (int)1>, (bool)0, basalt::kernels::<unnamed>::LinearF32Output, basalt::kernels::fp8_tma::LinearIdentityEpilogue, (bool)0, basalt::kernels::fp8_tma::Fp8IdentityRows>(basalt::kernels::fp8_tma::Fp8TmaDescriptors, basalt::kernels::fp8_tma::Fp8A8Operands, T3, T4, T6, int, int, basalt::kernels::fp8_tma::Fp8TmaSplitKPlan, float *)"
+        },
+        {
+          "pct": 3.4,
+          "total_ms": 2.84,
+          "instances": 200,
+          "med_us": 14.0,
+          "name": "void basalt::kernels::xt::down_tma<(int)512, basalt::kernels::xt::TmaCfg<(int)512, (int)4, (int)8, (int)2, (bool)0, (int)256, (int)4>>(basalt::kernels::xt::Plan, basalt::kernels::NativeExpertLayout, const unsigned short *, float *)"
+        },
+        {
+          "pct": 3.3,
+          "total_ms": 2.74,
+          "instances": 200,
+          "med_us": 11.7,
+          "name": "void basalt::kernels::xt::gate_up_tma<(int)2048, basalt::kernels::xt::TmaCfg<(int)2048, (int)4, (int)8, (int)4, (bool)1, (int)256, (int)4>>(basalt::kernels::xt::Plan, basalt::kernels::NativeExpertLayout, const void *, unsigned short *)"
+        },
+        {
+          "pct": 2.3,
+          "total_ms": 1.96,
+          "instances": 324,
+          "med_us": 6.3,
+          "name": "void basalt::kernels::<unnamed>::grouped_up_kernel<basalt::kernels::<unnamed>::Segment<(int)16, (int)16>, (int)16, (bool)1>(const unsigned char *, const float *, const unsigned char *, const __nv_bfloat16 *, basalt::kernels::<unnamed>::UpOutput, const float *, const float *, float *)"
+        },
+        {
+          "pct": 2.1,
+          "total_ms": 1.79,
+          "instances": 40,
+          "med_us": 44.7,
+          "name": "void basalt::prefill::prefill_a3b::<unnamed>::hc_read_kernel<(bool)1, (bool)0, (bool)1>(unsigned short *, const unsigned short *, float *, const float *, const unsigned short *, float, float *, unsigned short *, signed char *, float *, basalt::prefill::HcCombine)"
+        },
+        {
+          "pct": 1.8,
+          "total_ms": 1.55,
+          "instances": 405,
+          "med_us": 1.8,
+          "name": "basalt::kernels::<unnamed>::native_quantize_q8_1_kernel(const float *, basalt::kernels::<unnamed>::Q81Block *, int)"
+        },
+        {
+          "pct": 1.6,
+          "total_ms": 1.33,
+          "instances": 160,
+          "med_us": 8.3,
+          "name": "void basalt::kernels::<unnamed>::native_i8row_gemv_kernel<(int)1, (bool)1>(basalt::kernels::<unnamed>::I8Mats, const basalt::kernels::<unnamed>::Q81Block *, int, const float *, const float *)"
+        },
+        {
+          "pct": 1.6,
+          "total_ms": 1.32,
+          "instances": 70,
+          "med_us": 18.9,
+          "name": "void basalt::prefill::<unnamed>::thin_kernel<(bool)0>(const unsigned short *, basalt::prefill::<unnamed>::ThinSegs, int, int, float)"
+        },
+        {
+          "pct": 1.5,
+          "total_ms": 1.29,
+          "instances": 160,
+          "med_us": 7.9,
+          "name": "void basalt::kernels::<unnamed>::combine_stream_down<(int)1, (basalt::kernels::<unnamed>::Mode)1, (bool)1>(basalt::kernels::<unnamed>::Inputs, const unsigned char *, const __nv_bfloat16 *, const __nv_bfloat16 *, float *, __nv_bfloat16 *, float *, float *)"
+        },
+        {
+          "pct": 1.4,
+          "total_ms": 1.2,
+          "instances": 152,
+          "med_us": 7.9,
+          "name": "void basalt::kernels::<unnamed>::combine_stream_down<(int)1, (basalt::kernels::<unnamed>::Mode)2, (bool)1>(basalt::kernels::<unnamed>::Inputs, const unsigned char *, const __nv_bfloat16 *, const __nv_bfloat16 *, float *, __nv_bfloat16 *, float *, float *)"
+        },
+        {
+          "pct": 1.3,
+          "total_ms": 1.06,
+          "instances": 120,
+          "med_us": 10.7,
+          "name": "void basalt::kernels::<unnamed>::native_q8p_chain_kernel<(int)1, (int)1, (int)2, (int)1>(basalt::kernels::<unnamed>::Q8Planes, basalt::kernels::<unnamed>::SegArgs, int, int, float)"
+        },
+        {
+          "pct": 1.1,
+          "total_ms": 0.96,
+          "instances": 30,
+          "med_us": 31.8,
+          "name": "void basalt::kernels::<unnamed>::gdn_prepare_kernel<__nv_bfloat16, (int)32>(const float *, const T1 *, const float *, const float *, const float *, float, int, basalt::kernels::<unnamed>::QkChunk *, basalt::kernels::<unnamed>::Control *)"
+        }
+      ]
+    },
+    "cocoon_off_dec_b1": {
+      "gpu_kern_total_ms": 247.23,
+      "launches": 54856,
+      "top_kernels": [
+        {
+          "pct": 12.1,
+          "total_ms": 29.93,
+          "instances": 5040,
+          "med_us": 6.0,
+          "name": "sm120_nvfp4_zstc_dec_bm8_bn16_sk4_coal_f32"
+        },
+        {
+          "pct": 10.4,
+          "total_ms": 25.75,
+          "instances": 2520,
+          "med_us": 10.7,
+          "name": "sm120_nvfp4_zstc_multi3_bm8_bn16_sk4_coal_f32"
+        },
+        {
+          "pct": 9.0,
+          "total_ms": 22.25,
+          "instances": 412,
+          "med_us": 38.2,
+          "name": "sm89_nvfp4_fp8tc_prefill_128m128n_k64_2s_f32"
+        },
+        {
+          "pct": 8.5,
+          "total_ms": 21.05,
+          "instances": 5103,
+          "med_us": 4.1,
+          "name": "sm120_nvfp4_hc_down_inj_zstc_bm8_sk8_f32"
+        },
+        {
+          "pct": 8.1,
+          "total_ms": 20.14,
+          "instances": 2520,
+          "med_us": 8.0,
+          "name": "sm120_nvfp4_moe_ptrtbl_zstc_gu_bn8_p2_f32"
+        },
+        {
+          "pct": 7.9,
+          "total_ms": 19.49,
+          "instances": 103,
+          "med_us": 302.4,
+          "name": "sm120_fp8_decode_fast_bm64_bn16_ktree_f32"
+        },
+        {
+          "pct": 6.7,
+          "total_ms": 16.52,
+          "instances": 2520,
+          "med_us": 6.5,
+          "name": "sm120_fp8_rtr_nvfp4_shgu_shs_bm8_bn8_sk4_f32"
+        },
+        {
+          "pct": 5.9,
+          "total_ms": 14.59,
+          "instances": 2520,
+          "med_us": 5.8,
+          "name": "sm120_nvfp4_moe_ptrtbl_zstc_down_bn8_p2_f32"
+        },
+        {
+          "pct": 5.1,
+          "total_ms": 12.69,
+          "instances": 5103,
+          "med_us": 2.5,
+          "name": "sm120_nvfp4_hc_up_gate_mix_zstc_bm8_f32"
+        },
+        {
+          "pct": 3.8,
+          "total_ms": 9.32,
+          "instances": 5167,
+          "med_us": 1.8,
+          "name": "q4_hc_combine_norm_v4_quant_f32"
+        },
+        {
+          "pct": 2.7,
+          "total_ms": 6.76,
+          "instances": 40,
+          "med_us": 163.9,
+          "name": "sm89_nvfp4_fp8tc_moe_gu_bn64_k64_2s_tiled_f32"
+        },
+        {
+          "pct": 2.7,
+          "total_ms": 6.7,
+          "instances": 2520,
+          "med_us": 2.7,
+          "name": "sm120_q4_router_topk_bucket_par8_f32"
+        },
+        {
+          "pct": 2.5,
+          "total_ms": 6.21,
+          "instances": 756,
+          "med_us": 6.8,
+          "name": "sm120_bf16_hmma_bm64_bn16_sk4_f32"
+        },
+        {
+          "pct": 2.1,
+          "total_ms": 5.1,
+          "instances": 1890,
+          "med_us": 2.7,
+          "name": "q4_bf16_gemm_ab_pair_f32"
+        },
+        {
+          "pct": 2.0,
+          "total_ms": 4.95,
+          "instances": 1890,
+          "med_us": 2.6,
+          "name": "q38_gdn_step_batched_pdl_bf16s"
+        },
+        {
+          "pct": 1.7,
+          "total_ms": 4.2,
+          "instances": 5103,
+          "med_us": 0.8,
+          "name": "sm120_hc_down_inj_sk8_reduce_post_f32"
+        },
+        {
+          "pct": 1.3,
+          "total_ms": 3.13,
+          "instances": 1890,
+          "med_us": 1.6,
+          "name": "q4_conv1d_silu_batched_pdl_f32"
+        },
+        {
+          "pct": 1.1,
+          "total_ms": 2.71,
+          "instances": 2520,
+          "med_us": 1.1,
+          "name": "sm120_moe_reduce8_fma_sh_v4_f32"
+        },
+        {
+          "pct": 0.8,
+          "total_ms": 1.87,
+          "instances": 1920,
+          "med_us": 1.0,
+          "name": "q4_rmsnorm_gated_sigmoid_f32"
+        },
+        {
+          "pct": 0.6,
+          "total_ms": 1.59,
+          "instances": 630,
+          "med_us": 2.5,
+          "name": "q4_tc_qsa_gqa_paged_splitk_bf16"
+        }
+      ]
+    },
+    "basalt_off_dec_b1": {
+      "gpu_kern_total_ms": 372.13,
+      "launches": 54417,
+      "top_kernels": [
+        {
+          "pct": 14.8,
+          "total_ms": 54.96,
+          "instances": 1920,
+          "med_us": 28.7,
+          "name": "void mkmid_a3b::k_mid<(int)1, (int)1001, (int)1001, (int)1001, (bool)0>(mkmid_a3b::MP)"
+        },
+        {
+          "pct": 10.3,
+          "total_ms": 38.26,
+          "instances": 2760,
+          "med_us": 13.4,
+          "name": "void basalt::kernels::xt::down_tma<(int)512, basalt::kernels::xt::TmaCfg<(int)512, (int)4, (int)8, (int)2, (bool)0, (int)256, (int)4>>(basalt::kernels::xt::Plan, basalt::kernels::NativeExpertLayout, const unsigned short *, float *)"
+        },
+        {
+          "pct": 9.3,
+          "total_ms": 34.56,
+          "instances": 2760,
+          "med_us": 11.3,
+          "name": "void basalt::kernels::xt::gate_up_tma<(int)2048, basalt::kernels::xt::TmaCfg<(int)2048, (int)4, (int)8, (int)4, (bool)1, (int)256, (int)4>>(basalt::kernels::xt::Plan, basalt::kernels::NativeExpertLayout, const void *, unsigned short *)"
+        },
+        {
+          "pct": 8.3,
+          "total_ms": 30.85,
+          "instances": 5184,
+          "med_us": 6.2,
+          "name": "void basalt::kernels::<unnamed>::grouped_up_kernel<basalt::kernels::<unnamed>::Segment<(int)16, (int)16>, (int)16, (bool)1>(const unsigned char *, const float *, const unsigned char *, const __nv_bfloat16 *, basalt::kernels::<unnamed>::UpOutput, const float *, const float *, float *)"
+        },
+        {
+          "pct": 5.7,
+          "total_ms": 21.05,
+          "instances": 2560,
+          "med_us": 8.2,
+          "name": "void basalt::kernels::<unnamed>::native_i8row_gemv_kernel<(int)1, (bool)1>(basalt::kernels::<unnamed>::I8Mats, const basalt::kernels::<unnamed>::Q81Block *, int, const float *, const float *)"
+        },
+        {
+          "pct": 5.5,
+          "total_ms": 20.32,
+          "instances": 2560,
+          "med_us": 8.0,
+          "name": "void basalt::kernels::<unnamed>::combine_stream_down<(int)1, (basalt::kernels::<unnamed>::Mode)1, (bool)1>(basalt::kernels::<unnamed>::Inputs, const unsigned char *, const __nv_bfloat16 *, const __nv_bfloat16 *, float *, __nv_bfloat16 *, float *, float *)"
+        },
+        {
+          "pct": 5.3,
+          "total_ms": 19.67,
+          "instances": 5589,
+          "med_us": 2.4,
+          "name": "basalt::kernels::<unnamed>::native_quantize_q8_1_kernel(const float *, basalt::kernels::<unnamed>::Q81Block *, int)"
+        },
+        {
+          "pct": 4.9,
+          "total_ms": 18.25,
+          "instances": 2432,
+          "med_us": 7.5,
+          "name": "void basalt::kernels::<unnamed>::combine_stream_down<(int)1, (basalt::kernels::<unnamed>::Mode)2, (bool)1>(basalt::kernels::<unnamed>::Inputs, const unsigned char *, const __nv_bfloat16 *, const __nv_bfloat16 *, float *, __nv_bfloat16 *, float *, float *)"
+        },
+        {
+          "pct": 4.1,
+          "total_ms": 15.09,
+          "instances": 64,
+          "med_us": 235.7,
+          "name": "void basalt::kernels::<unnamed>::i8p_screen_kernel<(int)1>(const unsigned char *, const float *, const signed char *, const float *, float *, int, const int *, basalt::kernels::<unnamed>::VScratch *)"
+        },
+        {
+          "pct": 4.0,
+          "total_ms": 14.71,
+          "instances": 2560,
+          "med_us": 6.0,
+          "name": "void basalt::kernels::<unnamed>::bf16_f32_mmvf_pair_kernel<(int)256, (int)1, (int)2>(const float *, long, const unsigned short *, float *, long, int, const unsigned short *, float *, long, int, int, int)"
+        },
+        {
+          "pct": 2.7,
+          "total_ms": 9.99,
+          "instances": 1920,
+          "med_us": 2.0,
+          "name": "void basalt::kernels::<unnamed>::dense_sk_kernel<(int)1, (int)4>(const unsigned char *, float *, int, const unsigned char *, float *, int, const unsigned char *)"
+        },
+        {
+          "pct": 2.6,
+          "total_ms": 9.57,
+          "instances": 2560,
+          "med_us": 3.6,
+          "name": "void basalt::kernels::<unnamed>::native_i8row_gemv_kernel<(int)1, (bool)0>(basalt::kernels::<unnamed>::I8Mats, const basalt::kernels::<unnamed>::Q81Block *, int, const float *, const float *)"
+        },
+        {
+          "pct": 2.0,
+          "total_ms": 7.47,
+          "instances": 2560,
+          "med_us": 2.9,
+          "name": "void basalt::kernels::<unnamed>::route_plan1<(int)8, (int)8, (bool)1>(const float *, int *, float *, basalt::kernels::ResidentPlanArgs)"
+        },
+        {
+          "pct": 2.0,
+          "total_ms": 7.26,
+          "instances": 1408,
+          "med_us": 5.1,
+          "name": "void basalt::kernels::<unnamed>::bf16_f32_mmvf_kernel<(int)256>(const float *, const unsigned short *, float *, int)"
+        },
+        {
+          "pct": 1.6,
+          "total_ms": 6.07,
+          "instances": 640,
+          "med_us": 9.4,
+          "name": "void basalt::kernels::<unnamed>::dense_sk_kernel<(int)1, (int)8>(const unsigned char *, float *, int, const unsigned char *, float *, int, const unsigned char *)"
+        },
+        {
+          "pct": 1.6,
+          "total_ms": 6.03,
+          "instances": 690,
+          "med_us": 8.9,
+          "name": "basalt::kernels::q4_moe::<unnamed>::attn_merge_v2(basalt::kernels::q4_moe::<unnamed>::AttnArgs)"
+        },
+        {
+          "pct": 1.4,
+          "total_ms": 5.34,
+          "instances": 690,
+          "med_us": 7.8,
+          "name": "void basalt::kernels::q4_moe::<unnamed>::attn_chunk_v2<(int)0, (bool)0>(basalt::kernels::q4_moe::<unnamed>::AttnArgs)"
+        },
+        {
+          "pct": 1.3,
+          "total_ms": 4.77,
+          "instances": 600,
+          "med_us": 6.2,
+          "name": "void basalt::kernels::<unnamed>::native_q8p_chain_kernel<(int)1, (int)1, (int)2, (int)1>(basalt::kernels::<unnamed>::Q8Planes, basalt::kernels::<unnamed>::SegArgs, int, int, float)"
+        },
+        {
+          "pct": 1.3,
+          "total_ms": 4.68,
+          "instances": 405,
+          "med_us": 5.2,
+          "name": "void basalt::kernels::<unnamed>::down_small<basalt::kernels::<unnamed>::Segment<(int)16, (int)16>, (int)16, (int)4>(basalt::kernels::fp8_tma::Fp8TmaDescriptors, float *, int)"
+        },
+        {
+          "pct": 1.2,
+          "total_ms": 4.63,
+          "instances": 120,
+          "med_us": 39.7,
+          "name": "void mkmid_a3b::k_mid<(int)8, (int)1001, (int)1001, (int)1001, (bool)0>(mkmid_a3b::MP)"
+        }
+      ]
+    },
+    "cocoon_b8_m64": {
+      "gpu_kern_total_ms": 477.75,
+      "launches": 16584,
+      "top_kernels": [
+        {
+          "pct": 21.3,
+          "total_ms": 101.84,
+          "instances": 480,
+          "med_us": 231.0,
+          "name": "sm120_nvfp4_moe_ptrtbl_zstc_gu_l1_f32"
+        },
+        {
+          "pct": 18.3,
+          "total_ms": 87.21,
+          "instances": 540,
+          "med_us": 218.7,
+          "name": "sm120_nvfp4_zstc_multi3_bm32_bn16_sk4_f32"
+        },
+        {
+          "pct": 12.1,
+          "total_ms": 57.88,
+          "instances": 1212,
+          "med_us": 22.5,
+          "name": "sm120_nvfp4_zstc_dec_bm32_bn16_sk4_f32"
+        },
+        {
+          "pct": 12.0,
+          "total_ms": 57.27,
+          "instances": 989,
+          "med_us": 39.6,
+          "name": "sm89_nvfp4_fp8tc_prefill_128m128n_k64_2s_f32"
+        },
+        {
+          "pct": 6.2,
+          "total_ms": 29.72,
+          "instances": 480,
+          "med_us": 65.8,
+          "name": "sm120_nvfp4_moe_ptrtbl_zstc_down_f32"
+        },
+        {
+          "pct": 4.0,
+          "total_ms": 19.03,
+          "instances": 480,
+          "med_us": 45.5,
+          "name": "sm120_fp8_rtr_nvfp4_shgu_shs_bm8_bn8_sk4_f32"
+        },
+        {
+          "pct": 3.7,
+          "total_ms": 17.59,
+          "instances": 80,
+          "med_us": 218.5,
+          "name": "sm89_nvfp4_fp8tc_moe_gu_bn64_k64_2s_tiled_f32"
+        },
+        {
+          "pct": 2.8,
+          "total_ms": 13.45,
+          "instances": 480,
+          "med_us": 31.3,
+          "name": "sm120_q4_router_topk_bucket_par8_f32"
+        },
+        {
+          "pct": 2.7,
+          "total_ms": 12.89,
+          "instances": 972,
+          "med_us": 14.6,
+          "name": "sm120_nvfp4_hc_down_inj_zstc_bm8_sk8_f32"
+        },
+        {
+          "pct": 2.6,
+          "total_ms": 12.46,
+          "instances": 104,
+          "med_us": 14.0,
+          "name": "sm120_fp8_decode_fast_bm64_bn16_ktree_f32"
+        },
+        {
+          "pct": 2.1,
+          "total_ms": 10.02,
+          "instances": 60,
+          "med_us": 186.0,
+          "name": "sm120_nvfp4_zstc_swiglu_bm32_bn16_sk4_f32"
+        },
+        {
+          "pct": 1.9,
+          "total_ms": 9.25,
+          "instances": 360,
+          "med_us": 27.6,
+          "name": "dflash2_gdn_verify_k_bf16s"
+        },
+        {
+          "pct": 1.4,
+          "total_ms": 6.68,
+          "instances": 972,
+          "med_us": 7.4,
+          "name": "sm120_nvfp4_hc_up_gate_mix_zstc_bm8_f32"
+        },
+        {
+          "pct": 1.4,
+          "total_ms": 6.6,
+          "instances": 144,
+          "med_us": 44.1,
+          "name": "sm120_bf16_hmma_bm64_bn16_sk4_f32"
+        },
+        {
+          "pct": 0.8,
+          "total_ms": 3.75,
+          "instances": 80,
+          "med_us": 46.2,
+          "name": "sm89_nvfp4_fp8tc_moe_down_bn128_k64_2s_tiled_f32"
+        },
+        {
+          "pct": 0.6,
+          "total_ms": 2.9,
+          "instances": 986,
+          "med_us": 3.2,
+          "name": "q4_hc_combine_norm_v4_quant_f32"
+        },
+        {
+          "pct": 0.6,
+          "total_ms": 2.71,
+          "instances": 162,
+          "med_us": 14.8,
+          "name": "sm120_hc_combine_norm_nvfp4_inj_f32"
+        },
+        {
+          "pct": 0.5,
+          "total_ms": 2.63,
+          "instances": 781,
+          "med_us": 1.9,
+          "name": "dflash2_restore_step_state_u32"
+        },
+        {
+          "pct": 0.4,
+          "total_ms": 1.77,
+          "instances": 60,
+          "med_us": 29.5,
+          "name": "q4_gdn_chunk64_wy_prep_packed_f32"
+        },
+        {
+          "pct": 0.4,
+          "total_ms": 1.7,
+          "instances": 360,
+          "med_us": 5.1,
+          "name": "q4_bf16_gemm_ab_pair_f32"
+        }
+      ]
+    },
+    "derived_sums_ms": {
+      "cocoon_w4a8_dense_plus_quant_hc_mix_ms": 54.99,
+      "cocoon_mxf4_dense_plus_quant_hc_up_ms": 19.68,
+      "cocoon_b8_m64_fast10_bm32_ms": 155.11,
+      "basalt_fp4_tma_moe_ms": 12.58,
+      "basalt_cu_library_load_ms": 14.3
+    }
+  }
+}

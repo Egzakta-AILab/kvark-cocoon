@@ -1,0 +1,19 @@
+# Kvark Cocoon — Work Order #3 Arena C (Zero-NVLink Multi-GPU EP) Pre-Registered Gates
+# Committed strictly BEFORE any full Arena C EP invariance/throughput run (Rule R1).
+# Built directly from Work Order #3 Section 6 templates; gates_v4.toml stays byte-identical.
+schema = "cocoon-gates/arena-c-1"
+registered_by = "controller-template-wo3-sec6"
+
+[invariance.arena_c.h200_pcie_only.deepseek_v41_flash]
+input_set = "benchmarks/inputs/frozen/arena_c_ep_256.jsonl:6939ea6e8dd43f7276a30bb2d382699b05c46c5c49c2ef6ca10215286198130d"
+gpu_counts = [1, 2, 4]
+min_pairs = 2000                          # 256 prompts x 4 prefill+decode steps x 2 multi-GPU configs = 2,048 raw F32 logit vector pairs
+max_mismatches = 0
+nvlink_total_kib_max = 0                  # verified via nvidia-smi nvlink -gt d before/after + NCCL_P2P_DISABLE=1
+axes = ["gpu_count"]
+
+[invariance.arena_b.rtx5070_8gb.qwen4_35b_a3b_nvfp4]
+input_set = "benchmarks/inputs/frozen/i1_http_prompts_320.jsonl"
+min_pairs = 2000                          # consumer card requirement (Section 6)
+max_mismatches = 0
+axes = ["placement", "batch_composition", "prefix_cache", "sampling_seeded"]

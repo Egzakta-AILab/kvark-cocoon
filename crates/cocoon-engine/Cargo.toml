@@ -1,0 +1,21 @@
+[package]
+name = "cocoon-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["enterprise"]
+enterprise = ["dep:cocoon-enterprise-ep"]
+
+[[bin]]
+name = "cocoon-moe-bench"
+path = "src/main.rs"
+
+[dependencies]
+cocoon-actor.workspace = true
+cocoon-core.workspace = true
+cocoon-format.workspace = true
+cocoon-nv.workspace = true
+cocoon-spec.workspace = true
+cocoon-enterprise-ep = { workspace = true, optional = true }

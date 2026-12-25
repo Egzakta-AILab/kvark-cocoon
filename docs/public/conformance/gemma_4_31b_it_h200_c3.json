@@ -1,0 +1,213 @@
+{
+  "schema": "cocoon-evidence/3",
+  "experiment": "w1_model_conformance_c3",
+  "model_name": "Gemma-4-31B-IT",
+  "model_path": "/models/gemma-4-31b-it",
+  "tier": "Runs",
+  "batch_invariant": true,
+  "git_commit": "f373807487840ca2a51d22369b254a8be9faf9af",
+  "engine_build_id": "404cb3bdff6f0f5a30832d11ada8d79efbe9b219ef9958489bb9fd9414036797",
+  "dirty": false,
+  "binary_sha256": "c0ecf8f5cdc515901a295e65647580db426b54d4531f4be1b4283eda159a9e0f",
+  "numeric_profile_sha256": "4a45dc7145342be890ddfdeb670882bd62d919ec5563fc1b938ac2146e520b28",
+  "manifest_verified": false,
+  "manifest_sha256": "",
+  "ptx_module_hashes": {
+    "ptx": "9e43aaf3477d4ea5ea88b3cc3b372b5692b8c46f85dca88d867531980e274a04",
+    "ptx_decode_hmma": "577ac0f4c5b6186bf0eaf2a3a4f0c05bccd6c0e873c853cbd1ed995cd8ff1423",
+    "ptx_exl3": "ec6053884edb5c538ba721867140d1a5fef41cfe9a16af4c207308e1a892e430",
+    "ptx_fp8_tc": "cfb54550a5d4c204060d8faebbd9e2b0a40a4e776c75d672b6364317b3e995a4",
+    "ptx_gdn_wy": "ef1814731553202cd1d390079b857643b8083d378a7817d3e1e5122833dde9fb",
+    "ptx_gdn_wy64": "853a18cf4e30a7f3d5f912cef71e1ee13d8ce6d574383dd1cfa5fd1de56d1d1e",
+    "ptx_gemma4": "060c6038e5906df124c80276374c6e2b20b96a91f7a6a4c3e8c6217c649b0d5e",
+    "ptx_hopper_wgmma": "5e5e7fcef5affd427948bbbb40639c5bdb30eae6018ce0ba2689ffa27219db5b",
+    "ptx_inkling2": "6004d6832260e7e6a178aa841e95e4c9360b50875656644a23ef1da4c438403d",
+    "ptx_ops": "d6a30cd8dc6c03cf92d3aa682b5edab3261c2d5eb3fed49ee8d1363ae4dc6f99",
+    "ptx_qsa": "ef30cb5191d062bf4fa7cc58f2abc214ae9f6155412bbb2f3c4ce28a6968756b",
+    "ptx_qwen4": "4f438271f478868209490f3c32af765184ddfed4488ffea23256d679b68b8b5c",
+    "ptx_v115_fast": "eb52480e4bfa0eee83c3ba994cf45daab468ecb4e16e7abe8ce3cd3ef442c03b"
+  },
+  "cocoon_env": {},
+  "command_line": "/tmp/cocoon-cycle3-build/scripts/model_conformance.py --model-dir /models/gemma-4-31b-it --model-name Gemma-4-31B-IT --model-id gemma4 --cocoon-bin /tmp/cocoon-cycle3-build/target/release/cocoon-serve --gpu-index 3 --port 18603 --t0-utc 2026-12-05T00:22:00Z --git-commit f373807487840ca2a51d22369b254a8be9faf9af --hf-docker-image vllm/vllm-openai:nightly --hf-ref-f32 /tmp/cocoon_conf_oddw8orf/hf_fid_200.f32 --hf-ref-ids /tmp/cocoon_conf_oddw8orf/fid_200.jsonl --out /tmp/c3_r3_out/conformance/gemma_4_31b_it_h200_c3.json",
+  "input_set_sha256": "aca62f57959af5ec77082f4672cd638b6f7541715f7820ed0780289d6b2b8f4d",
+  "weights_manifest": {
+    "model_path": "/models/gemma-4-31b-it",
+    "file_count": 9,
+    "total_bytes": 62578639658,
+    "weights_manifest_sha256": "c9d7da78dfb561ef342320bf39d6c97ac6298bc9c501928c00402b9dddaa68e8",
+    "files": [
+      {
+        "rel_path": ".cache/huggingface/trees/842da3794eaa0b77d5f08bae87a17459d91ff475.json",
+        "size_bytes": 1938,
+        "sha256": "3fa67782eec548c98490b57b95b7dc363d9ff1fc4ae192b6f606af3a2167463a"
+      },
+      {
+        "rel_path": "config.json",
+        "size_bytes": 4621,
+        "sha256": "e967dd38bc5cfd38bd09a995a7bf4a754075df2b46aba68f7fbb5a791e6d8dd1"
+      },
+      {
+        "rel_path": "generation_config.json",
+        "size_bytes": 208,
+        "sha256": "d4226bbe3117d2d253ba4609720ba82c6c4ce4627a9a6ae05387c78983ac03de"
+      },
+      {
+        "rel_path": "model-00001-of-00002.safetensors",
+        "size_bytes": 49784788364,
+        "sha256": "eeef8791537bc04f110967c513149e037d2a9ae97d49add7291ebfa62806bbfa"
+      },
+      {
+        "rel_path": "model-00002-of-00002.safetensors",
+        "size_bytes": 12761549884,
+        "sha256": "018912220f559f7025d60333e0996183cd538aa77ad6f4988a89ce47be681f10"
+      },
+      {
+        "rel_path": "model.safetensors.index.json",
+        "size_bytes": 120246,
+        "sha256": "d4aff3b976d69c123a29d1c085d7ba4de1ac3f4ca1726a7f81e1b11462a64ea2"
+      },
+      {
+        "rel_path": "processor_config.json",
+        "size_bytes": 1689,
+        "sha256": "32bdf45d2ad4cc29a0822ddd157a182de76644f0419a6228d151495256e9813c"
+      },
+      {
+        "rel_path": "tokenizer.json",
+        "size_bytes": 32169626,
+        "sha256": "cc8d3a0ce36466ccc1278bf987df5f71db1719b9ca6b4118264f45cb627bfe0f"
+      },
+      {
+        "rel_path": "tokenizer_config.json",
+        "size_bytes": 3082,
+        "sha256": "9f4fec4b1dc6ecddf8f4a92e9caea5971c0e67d81309f3f9066a2bee8c362633"
+      }
+    ]
+  },
+  "weights_manifest_sha256": "c9d7da78dfb561ef342320bf39d6c97ac6298bc9c501928c00402b9dddaa68e8",
+  "gpu_model": "NVIDIA H200 NVL",
+  "driver_version": "580.178.04",
+  "gpu_pcie_link_gen": 5,
+  "gpu_pcie_link_gen_max": 5,
+  "gpu_pcie_link_width": 8,
+  "gpu_pcie_link_width_max": 16,
+  "gpu_power_limit_w": 600.0,
+  "gpu_default_power_limit_w": 600.0,
+  "power_limited": false,
+  "x1_link": false,
+  "gpu_compute_apps_before": [],
+  "other_gpu_processes": "0, 134233 MiB, 66 %; 1, 90247 MiB, 100 %; 2, 73277 MiB, 0 %; 3, 0 MiB, 0 %; 4, 138611 MiB, 0 %; 5, 82575 MiB, 0 %; 6, 0 MiB, 0 %; 7, 0 MiB, 0 %",
+  "eligibility_labels": [],
+  "scoreboard_eligible": true,
+  "utc_timestamp": "2026-12-11T06:09:43Z",
+  "tokenizer_parity": {
+    "total": 185,
+    "passed": 185,
+    "exact_match_pct": 100.0,
+    "template_total": 84,
+    "template_passed": 84,
+    "template_exact_match_pct": 100.0,
+    "sample_mismatches": []
+  },
+  "streamed_decode_parity": {
+    "total": 16,
+    "passed": 16,
+    "exact_match_pct": 100.0
+  },
+  "fidelity_runs_tier": {
+    "n_prompts": 200,
+    "vocab_size": 262144,
+    "top1_match_pct": 100.0,
+    "top5_match_pct": 100.0,
+    "mean_cosine": 0.999942,
+    "mean_kl": 0.000479
+  },
+  "invariance_runs_tier": {
+    "pairs": 559,
+    "mismatches": 0,
+    "ub95_failure_rate": 0.005367,
+    "axes": {
+      "batch_composition": {
+        "pairs": 199,
+        "mismatches": 0,
+        "ub95_failure_rate": 0.015075
+      },
+      "arrival_timing": {
+        "pairs": 136,
+        "mismatches": 0,
+        "ub95_failure_rate": 0.022059
+      },
+      "prefix_cache": {
+        "pairs": 128,
+        "mismatches": 0,
+        "ub95_failure_rate": 0.023438
+      },
+      "sampling_seeded": {
+        "pairs": 96,
+        "mismatches": 0,
+        "ub95_failure_rate": 0.03125
+      }
+    }
+  },
+  "onboarding_clock": {
+    "t0_weights_on_disk": "2026-12-05T00:22:00Z",
+    "t_runs": "2026-12-11T06:09:43Z",
+    "t_certified": null
+  },
+  "per_item": [
+    {
+      "stage": "tokenizer_parity",
+      "total": 185,
+      "passed": 185,
+      "exact_match_pct": 100.0,
+      "template_total": 84,
+      "template_passed": 84,
+      "template_exact_match_pct": 100.0,
+      "sample_mismatches": []
+    },
+    {
+      "stage": "streamed_decode_parity",
+      "total": 16,
+      "passed": 16,
+      "exact_match_pct": 100.0
+    },
+    {
+      "stage": "fidelity_runs_tier",
+      "n_prompts": 200,
+      "vocab_size": 262144,
+      "top1_match_pct": 100.0,
+      "top5_match_pct": 100.0,
+      "mean_cosine": 0.999942,
+      "mean_kl": 0.000479
+    },
+    {
+      "stage": "invariance_runs_tier",
+      "pairs": 559,
+      "mismatches": 0,
+      "ub95_failure_rate": 0.005367,
+      "axes": {
+        "batch_composition": {
+          "pairs": 199,
+          "mismatches": 0,
+          "ub95_failure_rate": 0.015075
+        },
+        "arrival_timing": {
+          "pairs": 136,
+          "mismatches": 0,
+          "ub95_failure_rate": 0.022059
+        },
+        "prefix_cache": {
+          "pairs": 128,
+          "mismatches": 0,
+          "ub95_failure_rate": 0.023438
+        },
+        "sampling_seeded": {
+          "pairs": 96,
+          "mismatches": 0,
+          "ub95_failure_rate": 0.03125
+        }
+      }
+    }
+  ],
+  "status": "provisional",
+  "evidence_signature": null
+}

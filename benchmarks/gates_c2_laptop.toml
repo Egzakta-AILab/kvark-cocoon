@@ -1,0 +1,30 @@
+# Kvark Cocoon — Work Order #3, Amendment 3, Item C2: Arena B Laptop (8 GB RTX 5070) Gates
+# Committed strictly before the first C2 head-to-head run (Rule R1).
+# Previously registered gate files remain byte-identical.
+
+schema = "cocoon-gates/c2-laptop-1"
+registered_by = "controller-template-wo3-amendment3-c2"
+bands_ref = "benchmarks/gates_bands.toml"
+
+[speed.arena_b.rtx5070_8gb.qwen4_35b_a3b_4bit]
+comparators = ["llama_cpp", "flyx", "basalt", "strata"]
+win_modes = ["off_off", "best_best"]
+task_types = ["code", "structured_tool", "prose"]
+mix = "benchmarks/inputs/frozen/spec_mix_s0_short600.jsonl:3434a15946dab2c31194ff4df0a24de5a9aebe2bfabbfd49f036cbf8e6783781"
+runs_min = 5
+tpot_ratio_max = 1.00                    # banded verdict per gates_bands.toml (not behind best comparator)
+ttft_http_ratio_max = 1.00               # banded verdict per gates_bands.toml
+power_limit_default_or_above = true      # Amendment 1 B5 / Amendment 3 C2: >= 55 W verified under load
+
+[fidelity.qwen4_35b_a3b_4bit.rtx5070_8gb]
+quality_equal_bits = "KLD <= competitor and top-1 >= competitor - 0.5 pp"
+
+[invariance.rtx5070_8gb.qwen4_35b_a3b_nvfp4]
+min_pairs = 2000
+max_mismatches = 0
+axes = ["batch_composition", "prefill_segmentation", "placement", "drafter"]
+
+[rashomon.rtx5070_8gb.qwen4_35b_a3b_4bit]
+comparators = ["cocoon", "llama_cpp", "flyx", "basalt", "strata"]
+axes = ["b1_vs_b8_parallel", "spec_on_vs_off", "vram_reserve_placement"]
+record = ["distinct_answer_count", "outcome_flip_rate", "text_flip_rate"]

@@ -1,0 +1,95 @@
+{
+  "schema": "cocoon-input-meta/1",
+  "gate_file": "benchmarks/gates_equal_bits_quality.toml",
+  "generated_utc": "2026-12-13T11:37:00Z",
+  "selection_rule": "Deterministic dataset-level stratified draw (seed=20261213, 100 items each from GSM8K, HumanEval+, BFCL, SQuAD, Belebele; zero outcome filtering)",
+  "seed": 20261213,
+  "source_f5c_meta": "benchmarks/inputs/frozen/f5c_public_tasks_meta.json",
+  "source_f5c_sha256": "df9e3d6fd688d850607ea2e8d5602bb2864dc1358f3aea5b07a1c683019e7bd6",
+  "jsonl_gz_path": "benchmarks/inputs/frozen/c2_equal_bits_500.jsonl.gz",
+  "jsonl_gz_sha256": "0b09de647a11c9eff84e092eced2ad55d5b0e09f29bb60db98fcaf507fc939a0",
+  "jsonl_raw_sha256": "c966cafa5264af7f9be7fc521738fbf19ddaf123be5cfce517509f409d379657",
+  "total_items": 500,
+  "counts_by_dataset": {
+    "GSM8K": 100,
+    "HumanEval+": 100,
+    "BFCL": 100,
+    "SQuAD": 100,
+    "Belebele": 100
+  },
+  "datasets": [
+    {
+      "dataset_name": "GSM8K",
+      "hf_repo": "openai/gsm8k",
+      "hf_revision_or_commit": "740312add88f781978c0658806c59bc2815b9866",
+      "license": "mit",
+      "category": "math",
+      "n_items": 500,
+      "n_families": 500
+    },
+    {
+      "dataset_name": "HumanEval+",
+      "hf_repo": "evalplus/humanevalplus",
+      "hf_revision_or_commit": "d32357cf319e50e9c8d8dab5ea876c72b0fd321b",
+      "license": "apache-2.0",
+      "category": "code",
+      "n_items": 164,
+      "n_families": 164
+    },
+    {
+      "dataset_name": "BFCL",
+      "hf_repo": "gorilla-llm/Berkeley-Function-Calling-Leaderboard",
+      "hf_revision_or_commit": "61fc0608cfd831fcfbbaa676ebdfef0ed963eeda",
+      "license": "apache-2.0",
+      "category": "tool_calling",
+      "n_items": 800,
+      "n_families": 800
+    },
+    {
+      "dataset_name": "SQuAD",
+      "hf_repo": "rajpurkar/squad",
+      "hf_revision_or_commit": "7b6d24c440a36b6815f21b70d25016731768db1f",
+      "license": "cc-by-sa-4.0",
+      "category": "long_context_qa",
+      "n_items": 500,
+      "n_families": 48
+    },
+    {
+      "dataset_name": "Belebele",
+      "hf_repo": "facebook/belebele",
+      "hf_revision_or_commit": "c8e56b6fb6e58e7000e648ffb8828375ac7c059b",
+      "license": "cc-by-sa-4.0",
+      "category": "multilingual",
+      "n_items": 600,
+      "n_families": 24
+    }
+  ],
+  "h200_fp8_references": {
+    "Qwen4-35B-A3B-FP8": {
+      "evidence_file": "docs/public/fidelity/qwen4_f5c_public_tasks_h200_c3.json",
+      "n_items": 500,
+      "vllm_fp8_run1_correct": 440,
+      "vllm_fp8_run1_accuracy_pct": 88.0,
+      "vllm_fp8_run1_truncated": 0,
+      "vllm_fp8_run2_correct": 442,
+      "vllm_fp8_run2_accuracy_pct": 88.4,
+      "vllm_fp8_run2_truncated": 0,
+      "cocoon_fp8_correct": 441,
+      "cocoon_fp8_accuracy_pct": 88.2,
+      "cocoon_fp8_truncated": 0
+    },
+    "Qwen3.8-27B-FP8": {
+      "evidence_file": "docs/public/fidelity/qwen38_f5c_public_tasks_h200_c3.json",
+      "n_items": 500,
+      "vllm_fp8_run1_correct": 456,
+      "vllm_fp8_run1_accuracy_pct": 91.2,
+      "vllm_fp8_run1_truncated": 0,
+      "vllm_fp8_run2_correct": 456,
+      "vllm_fp8_run2_accuracy_pct": 91.2,
+      "vllm_fp8_run2_truncated": 0,
+      "cocoon_fp8_correct": 455,
+      "cocoon_fp8_accuracy_pct": 91.0,
+      "cocoon_fp8_truncated": 0
+    }
+  }
+}

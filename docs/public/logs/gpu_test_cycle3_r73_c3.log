@@ -1,0 +1,737 @@
+cargo :    Compiling cocoon-format v0.9.0-beta (crates/cocoon-format)
+At line:1 char:122
++ ... coding } catch {}; cargo test --workspace -- --nocapture 2>&1 | Tee-O ...
++                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (   Compiling co...\cocoon-format):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+   Compiling cocoon-tok v0.9.0-beta (crates/cocoon-tok)
+   Compiling cocoon-rashomon v0.9.0-beta (crates/cocoon-rashomon)
+   Compiling cocoon-actor v0.9.0-beta (crates/cocoon-actor)
+   Compiling cocoon-nv v0.9.0-beta (crates/cocoon-nv)
+   Compiling cocoon-spec v0.9.0-beta (crates/cocoon-spec)
+   Compiling cocoon-amd v0.9.0-beta (crates/cocoon-amd)
+   Compiling cocoon-uni v0.9.0-beta (crates/cocoon-uni)
+   Compiling cocoon-pack v0.9.0-beta (crates/cocoon-pack)
+   Compiling cocoon-horizon-calib v0.9.0-beta (crates/cocoon-horizon-calib)
+   Compiling cocoon-core v0.9.0-beta (crates/cocoon-core)
+   Compiling cocoon-verify v0.9.0-beta (crates/cocoon-verify)
+   Compiling cocoon-engine v0.9.0-beta (crates/cocoon-engine)
+   Compiling cocoon-bench v0.9.0-beta (crates/cocoon-bench)
+   Compiling cocoon-serve-core v0.9.0-beta (crates/cocoon-serve-core)
+   Compiling cocoon-enterprise v0.9.0-beta (crates/cocoon-enterprise)
+   Compiling cocoon-serve v0.9.0-beta (crates/cocoon-serve)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 13.18s
+     Running unittests src\lib.rs (target\debug\deps\cocoon_actor-915513dfe73292d3.exe)
+
+running 2 tests
+test tests::kimi_k3_latent_packet_fits_inside_single_4kb_rdma_mtu ... ok
+test tests::elevator_micro_batcher_coalesces_across_requests ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\lib.rs (target\debug\deps\cocoon_amd-97f0e32109889cc4.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\main.rs (target\debug\deps\cocoon_bench-56ceb1ff0ea2dbc3.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\lib.rs (target\debug\deps\cocoon_core-944bc84acef94942.exe)
+
+running 2 tests
+test tests::opword64_is_exact_cache_line ... ok
+test tests::hybrid_cow_state_ring_rolls_back_kda_and_mla_exactly ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\lib.rs (target\debug\deps\cocoon_engine-c472fc76cd9f6d51.exe)
+
+running 43 tests
+test blocks::attention::tests::cpu_f64_attention_row_independence_and_sliding_window ... ok
+test blocks::dense::tests::cpu_f64_dense_and_swiglu_row_independence ... ok
+test blocks::dflash2::tests::mtp_governor_throttles_seeded_b8 ... ok
+test blocks::dflash2::tests::governor_throttles_load_and_cools_down_low_acceptance ... ok
+test blocks::dflash2::tests::multi_drafter_governor_steps_down_block8_to_mtp2_to_off_and_probes_back ... ok
+test blocks::dflash2::tests::non_hopper_dflash2_governor_protects_b8_breakeven ... ok
+test blocks::dflash2::tests::test_s1_dflash2_real_vllm_28of28_parity ... ok
+test blocks::draft::tests::cpu_f64_mtp_norm_cat_row_independence ... ok
+test blocks::draft::tests::drafter_catalog_respects_block_len_cap_and_dflash2_cpu_refs ... ok
+test blocks::embeddings::tests::cpu_f64_embedding_and_ngram_row_independence ... ok
+test blocks::moe::tests::cpu_f64_router_tie_break_and_row_independence ... ok
+test blocks::norms::tests::cpu_f64_reference_row_independence_fuzz ... ok
+test blocks::lm_head::tests::cpu_f64_lm_head_softcap_row_independence ... ok
+test blocks::paged_batch::tests::canonical_prefix_index_alignment_and_lru_eviction ... ok
+test blocks::pp_stage::tests::pp_layer_partitions_cover_all_target_models_and_gpu_counts ... ok
+test blocks::recurrent::tests::cpu_f64_shortconv_and_gdn_row_independence ... ok
+test blocks::qwen4_exp::tests::qwen38_flash_next_config_and_model_spec_assembly ... ok
+test blocks::sam_lookup::tests::sam_lookup_finds_exact_code_continuation_and_ignores_short_noise ... ok
+test blocks::sam_lookup::tests::sam_lookup_prefers_most_recent_occurrence ... ok
+test blocks::tp_comm::tests::tp_topology_validates_power_of_two_and_duplicates ... ok
+test blocks::sam_lookup::tests::sam_quorum_triggers_at_75pct_for_b4_and_b8 ... ok
+test dsv41::tests::dsv41_mhc_sinkhorn_converges_to_doubly_stochastic_birkhoff_matrix ... ok
+test dsv41::tests::dsv41_real_grouped_moe_parity_and_speed ... ok
+test dsv41::tests::dsv41_real_shards_1_38_39_gpu_benchmark ... ok
+test model_spec::tests::loop_schedule_virtual_layer_count_matches_inkling2 ... ok
+test dsv41::tests::dsv41_yarn_rope_table_is_unit_circle ... ok
+test sampling::tests::full_logits_fallback_preserves_gpu_lse ... ok
+test qwen38::tests::test_modelopt_per_tensor_fp8_broadcast_dequant ... ok
+test sampling::tests::sampling_determinism_and_exact_logprobs ... ok
+test qwen4::tests::test_ple_row_cache_0ulp_parity ... ok
+test cpu_nvfp4_moe::tests::test_cpu_nvfp4_moe_single_phase_fused_0ulp ... ok
+test blocks::pp_stage::tests::pp_gpu_count_invariance_zero_ulp_1_vs_2_vs_4_vs_6_vs_8 ... ok
+test sampling::tests::a3_4_sampler_parity_vs_vllm_pytorch_reference ... ok
+[cocoon-gpu-test] gpu="NVIDIA GeForce RTX 5070 Laptop GPU" arch=sm_120 driver=595.95 cuda=13.2 engine_build_id=c2cc4756
+ffd20a655990365a1307556ff27111b9bca52e4dc6d8a7c50debfe45 git_commit=9b2a4c84ea17c6b440644bb1a824a51db923cddd dirty=true
+[block-bench] embeddings   bf16_embed_gather             0.0 GB/s |   0.00 TFLOP/s | 0.062 ms
+[block-bench] norms        rmsnorm_std                   5.2 GB/s |   0.00 TFLOP/s | 0.007 ms
+[block-bench] lm_head      bf16_lm_head_softcap          0.3 GB/s |   0.00 TFLOP/s | 0.124 ms
+[hybrid-mailbox M=1 n_cold=3] 40-layer single-graph roundtrip = 10.611 ms (265.3 us/layer) — BIT-EXACT!
+test blocks::norms::tests::gpu_rmsnorm_parity_and_row_independence ... ok
+[hybrid-mailbox M=8 n_cold=24] 40-layer single-graph roundtrip = 9.025 ms (225.6 us/layer) — BIT-EXACT!
+[RTX-8GB-TEST] GPU=NVIDIA GeForce RTX 5070 Laptop GPU (7.96 GiB total, 5.73 GiB free) | Tier-0 slab=2055 NVFP4 slots (3
+.39 GiB) | Pinned RAM=256/256 slots | Async PCIe HtoD: 108.0 MiB in 4.93ms (22.98 GB/s)
+test blocks::lm_head::tests::gpu_lm_head_parity_and_row_independence ... ok
+test blocks::embeddings::tests::gpu_bf16_embed_parity_and_row_independence ... ok
+test cpu_nvfp4_moe::tests::test_cpu_nvfp4_e4m3_subnormal_lut_regression_humaneval_131_42 ... ok
+[cocoon-dsv41] Booted DeepSeek-V4.1-Flash-1017 in 0.18s | VRAM: 0.12 GiB (phys 0.00 / 7.96 GiB, arena 1 slabs, Q4_TC=L1) | L=2 E=4 (top-2) | Tier-0 VRAM: 4 slots (2-2/L) | Tier-1 RAM: 4 slots (2/L, 0.00 GiB, 0.00 GiB zero-copy DMA 2/2L) | DSpark MTP: ACTIVE (2 blocks, block=3, vram=8) | Engram NVMe: ACTIVE (190 GB direct-NVMe) | Graphs: ON (warmed 22 in 1ms)
+[v8.1 E2E M=4 vs M=1 batch-invariance] max_logit_diff = 0.000e0
+test cpu_nvfp4_moe::tests::test_sm120_hybrid_mailbox_graph_roundtrip ... ok
+test sampling::tests::sample_batch_verify_matches_sample_batch_gpu ... ok
+test qwen4::tests::rtx5070_8gb_tiered_pool_dma_and_lfu_lru ... ok
+[cpu-moe] threads=12 avx2_fma=true blob=1.69 MiB
+[v10.0 KV PREFIX CACHE] PASS: Case 1 live (42/47 tok cached) & Case 2 ring_ckpt (20/24 tok cached) 100% BIT-EXACT!
+[dma_allreduce_w2_and_w4_0ulp_and_graph_capture] PASS: W=2 & W=4 eager + CUDA Graph DMA AllReduce 0-ULP (count=1048579,
+ tail=3)!
+test dsv41::tests::dsv41_end_to_end_3tier_gpu_forward_and_generate_smoke ... ok
+test blocks::tp_comm::tests::dma_allreduce_w2_and_w4_0ulp_and_graph_capture ... ok
+[cpu-moe M=1] 0-ULP EXACT (0/16384) | exp=8 | GPU_CANON=57.7 us (245.2 GB/s) | GPU_DEF=52.0 us (272.3 GB/s) | CPU_AVX2=
+14834.7 us (1.0 GB/s)
+[cpu-moe M=8] 0-ULP EXACT (0/131072) | exp=24 | GPU_CANON=370.9 us (114.5 GB/s) | GPU_DEF=162.8 us (260.9 GB/s) | CPU_A
+VX2=120087.5 us (0.4 GB/s)
+test cpu_nvfp4_moe::tests::test_cpu_nvfp4_moe_0ulp_vs_gpu_and_bw ... ok
+
+test result: ok. 43 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.63s
+
+     Running unittests src\main.rs (target\debug\deps\cocoon_moe_bench-cdb3a1c0e0af334a.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\f5_qwen4_exp_probe.rs (target\debug\deps\f5_qwen4_exp_probe-4fe962f69ee178e7.exe)
+
+running 1 test
+test test_f5_qwen4_exp_block_vs_monolith_200_f2 ... ignored
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\lib.rs (target\debug\deps\cocoon_enterprise-1ba4963f67a1edd1.exe)
+
+running 6 tests
+test enterprise_server::tests::s7_kv_admission_returns_429_with_retry_after_above_high_water ... ok
+test enterprise_server::tests::s7_age_weighted_srpt_prevents_long_prompt_starvation ... ok
+test enterprise_server::tests::w03_auto_prefix_snapshot_rules ... ok
+test enterprise_server::tests::s7_prefix_history_skips_cold_burst_and_detects_shared_prefix ... ok
+test enterprise_server::tests::a8_b4_server_metrics_prometheus_fields ... ok
+test enterprise_server::tests::enterprise_metrics_and_health_derive_profile_invariance ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\lib.rs (target\debug\deps\cocoon_enterprise_ep-de8f34bf9fa80398.exe)
+
+running 2 tests
+test tests::ep_wire_headers_have_stable_layout_and_size ... ok
+[cocoon-ep] Worker listening on 127.0.0.1:53904 (awaiting Master handshake)...
+[cocoon-ep] Worker accepted Master from 127.0.0.1:53905
+test tests::ep_tcp_loopback_layer_req_resp_and_oversize_rejection ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\lib.rs (target\debug\deps\cocoon_format-68db2cc6a7c2f2a6.exe)
+
+running 31 tests
+test crypto::tests::os_crypto_provider_active ... ok
+test crypto::tests::sha256_nist_kat_vectors_and_streaming_clone ... ok
+test crypto::tests::hmac_sha256_rfc4231_vectors_and_ct_eq ... ok
+test crypto::tests::aes256_gcm_nist_kat_vectors ... ok
+test crypto::tests::ulid_format_valid ... ok
+test exl3::tests::hadamard_128_is_exact_involution ... ok
+test exl3::tests::fp8_e4m3_ue8m0_matches_deepseek_reference ... ok
+test http_client::tests::parse_http_and_https_urls ... ok
+test json::tests::json_handles_unicode_escapes_and_nested_objects ... ok
+test exl3::tests::engram_primes_match_exact_deepseek_v41_table_rows ... ok
+test json::tests::json_rejects_deeply_nested_dos_payload ... ok
+test profile::tests::batch_invariant_is_derived_across_profiles_and_health_and_metrics ... ok
+test profile::tests::table_driven_every_field_changes_profile_hash ... ok
+test crypto::tests::ecdsa_p256_sign_verify_pem_and_tamper_rejection ... ok
+test profile::tests::attested_env_validation_and_manifest_gate ... ok
+test exl3::tests::exl3_mul1_codebook_has_zero_mean_unit_variance_gaussian_shape ... ok
+test json::tests::w5_fuzz_json_parser_std_only_zero_panics ... ok
+test http_client::tests::plain_http_post_roundtrip_and_chunked ... ok
+test gguf::tests::gguf_v3_parser_reads_metadata_and_q8_0_weights ... ok
+test safetensors::tests::w5_fuzz_safetensors_header_parser_std_only_zero_panics ... ok
+test safetensors::tests::direct_io_unaligned_reads_match_buffered_bit_exactly ... ok
+test safetensors::tests::safetensors_roundtrip_parses_real_format_bit_exactly ... ok
+test record::tests::appendix_a_erasure_probe_finds_no_match ... ok
+test record::tests::tier1_record_chain_tamper_and_gdpr_shred_end_to_end ... ok
+test record::tests::truncation_and_regeneration_detected ... ok
+test tests::tca_tbe_is_bit_exact_and_compresses_over_28_percent ... ok
+test record::tests::a5_probes_g1_and_h1_regression ... ok
+test tests::stratum_a_roundtrip_and_ccn_mmap_integrity ... ok
+test record::tests::a5_ciphertext_bucket_padding_hides_payload_length ... ok
+test record::tests::wp6_asymmetric_ecdsa_p256_external_anchor_and_regeneration_regression ... ok
+test gguf::tests::w5_fuzz_gguf_header_parser_std_only_zero_panics ... ok
+
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.20s
+
+     Running unittests src\main.rs (target\debug\deps\cocoon_horizon_calib-1710f456a0584a13.exe)
+
+running 2 tests
+test tests::calib24_answers_and_schema_are_valid ... ok
+test tests::grid_and_gate_match_horizon_methodology ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\lib.rs (target\debug\deps\cocoon_nv-dcf741a99be7d5c2.exe)
+
+running 134 tests
+test ptx_hopper_blocks_pdl::tests::predicated_return_preserves_guard ... ok
+test ptx_hopper_blocks_pdl::tests::all_hopper_block_and_inkling2_modules_inject_race_free_pdl ... ok
+[cocoon-gpu-test] gpu="NVIDIA GeForce RTX 5070 Laptop GPU" arch=sm_120 driver=595.95 cuda=13.2 engine_build_id=c2cc4756
+ffd20a655990365a1307556ff27111b9bca52e4dc6d8a7c50debfe45 git_commit=9b2a4c84ea17c6b440644bb1a824a51db923cddd dirty=true
+[c3-w0] SKIP: requires Hopper SM90a WY64 kernels
+[c3-r3] SKIP: requires SM90a Hopper WGMMA MoE down n128 m8 kernel
+[gpu-test-skip] cycle3_r3_moe_decode_hybrid_zero_ulp: requires SM90a Hopper WGMMA
+[c3-r3] PASS: NVFP4 decode phase (gemm + fused hc_down/hc_up/shared_gu) 0-ULP row-independent across M={1..32}
+[c3-r3-rtpar] PASS: multi-CTA parallel router+bucket 0-ULP vs w8 across M={9..64} + M=1 invariance
+test dflash2_launch::tests::test_wp5_dflash2_sliding_gqa_cpu_ref_and_invariance ... ok
+test tests::c3_w0_inline_gdn_snap_zero_ulp ... ok
+[c3-r3-gdn-bf16s] PASS: q38_gdn_step_batched[_pdl]_bf16s + q4_gdn_step_bf16s + wy64_scan[_packed]_bf16s (CPU FP64 + 0-U
+LP batch/M/seg/packed)
+test dflash2_launch::tests::test_wp5_dflash2_qsa_prep_verify_k_0ulp_and_invariance ... ok
+test tests::cycle3_r3_moe_down_n128_m8_zero_ulp_and_invariance ... ok
+test dflash2_launch::tests::test_wp5_dflash2_restore_step_state_cpu_ref_and_invariance ... ok
+test tests::cycle3_r3_nvfp4_decode_phase_row_independent ... ok
+test tests::cycle3_r3_moe_decode_hybrid_zero_ulp ... ok
+test dflash2_launch::tests::test_wp5_dflash2_grouped_conv_cpu_ref_and_invariance ... ok
+[Gemma4 Parity] hd=256 win=3 k_eq_v=false: max_err=2.614e-7 + bit-exact single==batched!
+test dflash2_launch::tests::test_wp5_dflash2_conv1d_silu_verify_k_0ulp_and_invariance ... ok
+[Gemma4 Parity] hd=512 win=0 k_eq_v=true: max_err=2.499e-6 + bit-exact single==batched!
+[wp3-nv-check] gpu=NVIDIA GeForce RTX 5070 Laptop GPU | driver=595.95 | cuda_api=13.2 | ptx_modules=47
+test tests::cycle3_r3_router_sk_topk_bucket_par_zero_ulp ... ok
+test dflash2_launch::tests::test_wp5_dflash2_topk16_and_selector_walk_cpu_ref_and_invariance ... ok
+test dflash2_launch::tests::test_dflash2_gen_dynamic_dims_and_non_causal ... ok
+test tests::qsa_cpu_reference_and_tiebreak_unit_test ... ok
+test dflash2_launch::tests::test_wp5_dflash2_gdn_verify_k_bf16s_0ulp_vs_step_and_row_invariance ... ok
+test tests::cycle3_r3_gdn_bf16_state_cpu_ref_and_invariance ... ok
+test dflash2_launch::tests::test_wp5_dflash2_gdn_verify_k_f32_0ulp_vs_step_and_row_invariance ... ok
+test tests::gemma4_ptx_kernels_match_cpu_f64_reference ... ok
+test tests::driver_version_and_ptx_hashes_populated ... ok
+test tests::gpu_aligned_host_slab_zero_copy_dma_roundtrip ... ok
+[skip] Hopper SM90a WGMMA unavailable on this GPU
+[skip] s3_b2_moe_sk2_cpu_ref_and_invariance: requires Hopper sm_90a
+[Inkling2 Parity] i2_attn_res_mix: max_err=1.918e-7
+[Inkling2 Parity] i2_msg_gate prep=2.388e-7 apply=3.703e-7
+[Inkling2 Parity] sconv static=1.061e-7 dynamic=1.680e-7 + bit-exact single==batched!
+test tests::gpu_exl3_mul1_and_dsv41_kernels_match_cpu_reference ... ok
+[wp2-qsa-test] single_err=5.215e-8 paged_err=2.269e-4 topk=exact chunk_inv=0-ULP batch_inv=0-ULP PASS
+[Inkling2 Parity] QKVR+RelSinkGQA full=false win=3: max_err=5.016e-7 + bit-exact!
+[Inkling2 Parity] QKVR+RelSinkGQA full=true win=0: max_err=3.336e-7 + bit-exact!
+[Inkling2 Parity] router_topk8 (128 exp): exact IDs, weight err=1.517e-7
+[GDN WY C=32] M=  1: max_o=1.478e-4 (rel=5.131e-3), max_s=4.340e-4 (rel=3.446e-3), det=true/true
+test tests::s1_bf16_wgmma_decode_sk_cpu_ref_and_phase_invariance ... ok
+[v12.0 Tensor Core Flash-MQA vs FP32 ref] max_diff = 3.999e-5
+[GDN WY C=32] M= 17: max_o=2.128e-4 (rel=6.539e-3), max_s=4.594e-4 (rel=4.055e-3), det=true/true
+[s3a] PASS: q4_tc_qsa_gqa_paged_splitk_bf16 + q4_wgmma_fp8_multi_decode_preq CPU FP64 ref & 0-ULP B=1..64 invariance
+[V8 Paged-KV Parity] (16Q/2KV) B=4 splits= 1: max_diff_vs_contig=3.725e-8
+[V8 Paged-KV Parity] (16Q/2KV) B=4 splits= 4: max_diff_vs_contig=3.725e-8
+[V8 Paged-KV Parity] (16Q/2KV) B=4 splits=16: max_diff_vs_contig=3.725e-8
+[V8 Paged-KV Invariance] (16Q/2KV) B=1 vs B=4 (seq_len=197, splits=16): 0 ULP (BIT-EXACT)!
+[s3-b1] PASS: PDL conv1d(err=1.96e-8, 0-ULP B1==B9) + PDL gdn_step(err=9.01e-10, 0-ULP B1==B9)
+test tests::gpu_rmsnorm_swiglu_and_kda_match_cpu_reference ... ok
+[Inkling2 Parity] NVFP4 Softcapped SwiGLU MoE Direct vs TC: rel=4.071e-4
+[GDN WY C=32] M= 32: max_o=2.128e-4 (rel=6.342e-3), max_s=4.332e-4 (rel=4.116e-3), det=true/true
+test tests::s3_b2_moe_sk2_cpu_ref_and_invariance ... ok
+[Qwen4 PTX Parity] GDN M=3 max_out_diff=6.522e-9, max_state_diff=1.370e-8
+[Qwen4 PTX Parity] GQA+RoPE+Gate max_diff=2.690e-4
+[Qwen4 V2 Parity] Bitwise FP8 GEMM M=3 max_diff=0.000e0
+[Qwen4 V2 Parity] Bitwise NVFP4 GEMM M=3 max_diff=5.963e-4
+[Qwen4 V2 Parity] GPU Router Top-8 M=2 PASS (exact IDs & weights!)
+test tests::qsa_gpu_matches_cpu_ref_and_is_invariant ... ok
+test tests::gpu_q4_tc_hadamard_matches_exl3_reference ... ok
+[GDN WY C=32] M= 64: max_o=2.128e-4 (rel=6.342e-3), max_s=4.135e-4 (rel=3.871e-3), det=true/true
+test tests::gpu_v11_csa2_indexer_and_grouped_experts_match_reference ... ok
+[Inkling2 Parity] MXFP8 Softcapped SwiGLU MoE vs CPU f64: max_err=4.008e-11
+[skip] Hopper SM90a S3b kernels unavailable on this GPU
+test tests::s3a_tc_qsa_splitk_decode_and_multi_decode_cpu_ref_and_invariance ... ok
+[V8 Paged-KV Parity] (24Q/4KV) B=4 splits= 1: max_diff_vs_contig=2.282e-8
+[V8 Paged-KV Parity] (24Q/4KV) B=4 splits= 4: max_diff_vs_contig=2.282e-8
+[V8 Paged-KV Parity] (24Q/4KV) B=4 splits=16: max_diff_vs_contig=2.282e-8
+[V8 Paged-KV Invariance] (24Q/4KV) B=1 vs B=4 (seq_len=197, splits=16): 0 ULP (BIT-EXACT)!
+[GDN WY C=32] M=137: max_o=2.291e-4 (rel=6.827e-3), max_s=5.317e-4 (rel=5.078e-3), det=true/true
+test tests::s3_b1_gdn_pdl_cpu_ref_and_invariance ... ok
+test tests::gpu_v62_transpose_and_batched_gemm_match_cpu_reference ... ok
+[s4_3] SKIP: Hopper WGMMA / S4-3 kernels unavailable
+test tests::s3b_hopper_bf16_and_moe4s_cpu_ref_and_invariance ... ok
+[skip] s4_4_fp8_kv_cpu_ref_and_invariance: requires Hopper sm_90a
+[s4-2] SKIP: Hopper WGMMA hc_up_2wg_bf16xn unavailable on this GPU
+test tests::inkling2_ptx_kernels_match_cpu_f64_reference ... ok
+[Qwen4 V2 Parity] Direct Slab Zero-Atomic NVFP4 MoE M=2 max_diff=1.295e-8
+[GDN WY C=32] M=256: max_o=2.291e-4 (rel=6.625e-3), max_s=4.072e-4 (rel=4.104e-3), det=true/true
+[GDN WY Bench M=256] seq=0.416 ms, wy_c32=0.195 ms, speedup=2.14x
+test tests::q38_paged_kv_splitk_matches_contiguous_reference ... ok
+[Qwen4 V3 Parity] hc_down_inj_post FP8 M=3: down_diff=0.000e0, inj_diff=9.902e-8
+test tests::s4_3_hc_hbf16_and_quant_bf16_cpu_ref_and_invariance ... ok
+[Embed BF16->HC] M=37, H=2048, HC=4: 0-ULP bit-exact!
+[Qwen4 V3 Parity] hc_down_inj_post NVFP4 M=3: down_diff=1.040e-7
+[s4-ple] PASS: q4_ple_dilated_conv_add_par + update_state (0-ULP vs serial, CPU FP64, M=1/5/9/17/135 + canonical seg in
+variance)
+test tests::s4_hc_up_2wg_bf16xn_cpu_ref_and_invariance ... ok
+test tests::s4_4_fp8_kv_cpu_ref_and_invariance ... ok
+[Qwen4 V3 Parity] hc_up_gate_mix M=3: fp8_diff=0.000e0, nvfp4_diff=4.076e-5
+[Qwen4 V3 Parity] shared_gu_swiglu+accum NVFP4 M=3: gu=8.240e-4, sc=5.001e-8, acc=1.734e-4
+[Qwen4 V6.1 FP8 TC MMA Parity] M=1==M=8 BIT-EXACT (0 ULP)! gemm_diff=3.339e-7, swiglu_diff=5.666e-7
+test tests::q4_gdn_chunk32_wy_matches_sequential_reference ... ok
+[Qwen4 V7 Parity] FP8 TC Prefill M=37: gemm=5.209e-7, accum=4.900e-7, gu_swiglu=2.548e-6
+[Qwen4 V7 Parity] NVFP4 TC Prefill M=37: gemm=5.935e-8, accum=8.380e-8, gu_swiglu=8.233e-8
+[Qwen4 V7.3 Parity] BF16 Prefill M=77 N=1: gemm=0.000e0, accum=4.075e-9
+[Qwen4 V7.3 Parity] BF16 Prefill M=77 N=32: gemm=0.000e0, accum=5.245e-8
+test tests::s4_ple_dilated_conv_par_cpu_ref_and_invariance ... ok
+[Qwen4 V7.3 Parity] BF16 Prefill M=77 N=256: gemm=0.000e0, accum=5.570e-8
+[Qwen4 V7.3 Parity] Small-N TC M=77 N=256 K=1024: fp8=6.217e-7/3.395e-7, nvfp4=3.835e-9/3.065e-8
+[s6b] SKIP: Hopper WGMMA unavailable on this GPU
+[Qwen4 V7 Parity] FP8 Grouped TC MoE M=37: max_abs=1.045e-1, max_ref=2.244e2, rel=4.658e-4 (sample tc=60.0368 ref=60.04
+80)
+[s5-qsa-tc] PASS: q4_wgmma_qsa_scores_bf16 + q4_qsa_topk_radix_f32 + q4_tc_qsa_sparse_gqa_bf16 + q4_wgmma_gqa_flash_pre
+fill_bf16 CPU FP64 ref & 0-ULP invariance
+[Qwen4 V7 Parity] NVFP4 Grouped TC MoE M=37: max_abs=3.095e-6, max_ref=8.596e-3, rel=3.600e-4 (sample tc=0.0003 ref=0.0
+003)
+[s6a] skipped (Hopper SM90a WGMMA unavailable)
+[Qwen4 V7 Parity] FlashAttn-2 BF16 TC (16Q/2KV) pos=19 M=37: max_diff_vs_ref=1.795e-4
+test tests::s6b_moe_prefill_fused_gu_and_3s_down_cpu_ref_and_invariance ... ok
+[Qwen4 V7 Parity] FlashAttn-2 BF16 TC (24Q/4KV) pos=19 M=37: max_diff_vs_ref=1.805e-4
+[Qwen4 V7 Parity] GPU LogSumExp+Filter B=4 V=248320: max_logZ_err=9.451e-8
+[s6a2] SKIP: Hopper WGMMA unavailable on this GPU
+[s6c5] SKIP: Hopper WGMMA unavailable on this GPU
+test tests::s5_qsa_tc_scores_and_sparse_gqa_cpu_ref_and_invariance ... ok
+test tests::s6a_bf16_2wg_128x128_and_hc_down_silu_cpu_ref_and_invariance ... ok
+[s6c] SKIP: requires Hopper SM90a WGMMA
+[s6d1] SKIP: Hopper WGMMA / S6-D1 kernels unavailable
+test tests::qwen4_ptx_kernels_match_cpu_f64_reference ... ok
+[s6-d6a] SKIP: requires Hopper SM90a 2-WG 128x256 kernels
+test tests::s6a2_hc_prefill_64x128_and_2wg_up_cpu_ref_and_invariance ... ok
+test tests::s6c5_qsa_scores_k8_cpu_ref_and_invariance ... ok
+[s6-d7] SKIP: requires Hopper SM90a packed WY64 N64 kernel
+[s6-d8] SKIP: requires Hopper SM90a S6-D8 kernels
+[s6-d9b] PASS: conv1d v4 (single+packed) + QSA PDL kernels 0-ULP bit-exact + CPU ref + invariance
+[s6-d9c] SKIP: requires SM90a Hopper WGMMA MoE 8-stage m<=8 kernel
+test tests::s6c_qsa_wgmma_bq8_cpu_ref_and_invariance ... ok
+[s6d-prep] SKIP: requires Hopper SM90a WGMMA GDN prep
+test tests::s6d6a_bf16_2wg_128x256_cpu_ref_and_invariance ... ok
+test tests::test_b1_3_fp8_act_gran_cpu_ref ... ok
+test tests::s6d1_prefill_surge_cpu_ref_and_invariance ... ok
+test tests::s6d7_wy64n64_packed_cpu_ref_and_invariance ... ok
+test tests::s6d8_hcup64x256_packed_flash_and_conv1d_cpu_ref_and_invariance ... ok
+[s6d] SKIP: requires Hopper SM90a WGMMA GDN scan
+[s8] PASS: q4_batch_copy_indexed_f32 CPU ref, masked scatter, and B=1 vs B=4 invariance
+[s6-d9] PASS: packed full_attn_prep_fp8kv + packed qsa_pool_k + update_tail 0-ULP bit-exact + invariance
+test tests::s6d9b_conv1d_v4_and_qsa_pdl_cpu_ref_and_invariance ... ok
+test tests::s6d9c_moe_gu_8s_m8_zero_ulp_and_invariance ... ok
+test tests::s6d_gdn_wy64_prep_hopper_cpu_ref_and_invariance ... ok
+test tests::s8_batch_copy_indexed_cpu_ref_and_invariance ... ok
+test tests::s6d_gdn_wy64_scan_hopper_cpu_ref_and_invariance ... ok
+test tests::s6d9_packed_full_attn_prep_and_qsa_pool_k_cpu_ref_and_invariance ... ok
+test tests::test_fp8_mma_ptx_loader_version_upgrade ... ok
+test tests::test_ada_wpt32_ptrtbl_placement_0ulp_parity ... ok
+[s8] PASS: q4_mtp_chain_step_f32 CPU ref, tie-break, pos increment, and 0-ULP invariance
+[test_ada_bm32] bm32 rel=2.7290e-4 (0-ULP slab==ptrtbl==bm8==M1 PASS!) | hc_ktree M=1==M=512 0-ULP cos=0.999710 PASS!
+test tests::s8_mtp_chain_step_cpu_ref_and_invariance ... ok
+[blocks_fast-gdn_wy64 (16K/32V)] PASS: out_cos=0.999998 state_cos=0.999996 | 0-ULP 64-tok chunk-cut invariant
+[SKIP non-SM90] test_b1_3_hopper_fp8_act_gran_and_w8a16_gpu requires Hopper SM90
+test tests::test_ada_bm32_moe_prefill_and_hc_ktree_parity_and_invariance ... ok
+[blocks_fast-rel_sink_flash win=0] PASS: cos=0.999996 max_abs=5.585364997386932e-4 | 0-ULP 64-tok chunk-cut invariant
+[blocks_fast-rel_sink_flash win=64] PASS: cos=0.999996 max_abs=5.585364997386932e-4 | 0-ULP 64-tok chunk-cut invariant
+[s6c4] PASS: q4_qsa_topk_radix_smem_f32 (0-ULP vs ref+CPU) + q4_hmma_qsa_gqa_prefill_bq1_bkv32_bf16 (CPU FP64 max_err=4
+.60e-4/5.92e-4, 0-ULP paged==contig, 0-ULP M=1==M=17)
+[test_blocks_moe_fast] E=512 K=10 max_rel=1.162e-3 0-ULP M=1==M=8 PASS | old=57.4us new=68.8us (0.83x)
+[blocks_fast-gdn_wy64 (16K/48V)] PASS: out_cos=0.999997 state_cos=0.999996 | 0-ULP 64-tok chunk-cut invariant
+test tests::test_blocks_fast_hopper_fp8_4s_k5120_invariance ... ok
+test tests::test_b1_3_hopper_fp8_act_gran_and_w8a16_gpu ... ok
+test tests::test_blocks_fast_gqa_rel_sink_flash_prefill_cpu_ref_and_invariance ... ok
+[fast16 dflash2_draft_vocab] PASS (fp8=7.53e-5, nvfp4=2.16e-4, bf16=1.02e-5, topk16_merge 0-ULP) | Qwen4 s=7 FP8 full24
+8K=2677.8us vs sub16K+1K=269.3us (9.94x speedup!)
+[SKIP non-SM90] test_hopper_b32_fast_zero_ulp_vs_baseline_and_invariance requires Hopper SM90
+[c3-w0-qsa] PASS: grid-stride q4_qsa_scores_pdl_f32 (0-ULP) + q4_hmma_qsa_gqa_prefill_bq1_bkv16_fp8kv + q4_qsa_build_un
+ion_bq8 + q4_wgmma_qsa_gqa_prefill_bq8_3wg_fp8kv (CPU FP64 + paged 0-ULP + WP-5 invariance)
+[test_gemma4_fast_attn_and_embed_parity] PASS: hd=256/512 parity <1e-5, 0-ULP BI, 0-ULP GPU embed gather!
+[fast16 hc_combine_norm_nvfp4_inj] PASS (d_h/d_xn/d_xq/d_xs 0-ULP, inj max_err=7.10e-5, M=1==M=137 0-ULP) | M=1024 unfu
+sed=814.0us vs fused=485.6us (1.68x speedup!)
+[small-N mxf4 M=1024 N=256 K=8192] 128x128_k128=61.6us | 128x64_2s=49.0us | 64x64=76.5us
+[small-N mxf4 M=1024 N=512 K=2048] 128x128_k128=18.2us | 128x64_2s=27.5us | 64x64=44.7us
+test tests::test_blocks_moe_fast_cpu_ref_and_invariance ... ok
+test tests::test_blocks_fast_gdn_wy64_gen_cpu_ref_and_invariance ... ok
+test tests::s6c4_qsa_1warp_bq1_and_smem_topk_cpu_ref_and_invariance ... ok
+[test_gdn_f32_v4_cpu_ref_and_bi] bi=0 PASS: max_o_err=5.985e-9 max_s_err=3.537e-8 B1_vs_B16=0-ULP
+[test_gdn_f32_v4_cpu_ref_and_bi] bi=11 PASS: max_o_err=7.517e-9 max_s_err=4.127e-8 B1_vs_B16=0-ULP
+test tests::test_blocks_moe_router_bucket_reduce_cpu_ref_and_invariance ... ok
+test tests::test_hopper_b32_fast_zero_ulp_vs_baseline_and_invariance ... ok
+[gpu-test-skip] test_hopper_blocks_wgmma_cpu_f64_and_row_invariance (non-Hopper)
+test tests::test_g4_hopper_fused_norm_geglu_and_flash_d256_parity ... ok
+test tests::c3_w0_qsa_bq1_fp8kv_and_scores_gridstride ... ok
+[test_hopper_gemm_decode_2wg_64x128_sk_3s_cpu_ref_and_bi] SKIP: requires sm_90a
+test tests::test_fast16_dflash2_extra_vocab_parity_and_bw ... ok
+test tests::test_fast16_hc_combine_norm_nvfp4_inj_and_smalln_prefill ... ok
+test tests::test_gemma4_fast_attn_and_embed_parity ... ok
+test tests::test_sm120_decode_ptx_ascii_and_macros_expanded ... ok
+test tests::test_gdn_f32_v4_cpu_ref_and_bi ... ok
+[gpu-test-skip] test_hopper_i2_fast_cpu_parity_and_invariance (non-Hopper)
+[gpu-test-skip] test_hopper_i2_attn_and_fast2_upgrades_parity_and_bi (non-Hopper)
+[test_hopper_multi_decode_2wg_64x128_3s_cpu_ref_and_bi] SKIP: requires sm_90a
+test tests::test_hopper_blocks_wgmma_cpu_f64_and_row_invariance ... ok
+test tests::test_hopper_gemm_decode_2wg_64x128_sk_3s_cpu_ref_and_bi ... ok
+test tests::test_hopper_i2_attn_and_fast2_upgrades_parity_and_bi ... ok
+test tests::test_hopper_i2_fast_cpu_parity_and_invariance ... ok
+[test_hopper_swiglu_gu_1wg_64x64_3s_cpu_ref_and_bi] SKIP: requires sm_90a
+test tests::test_hopper_multi_decode_2wg_64x128_3s_cpu_ref_and_bi ... ok
+test tests::test_hopper_r35_shared_fork_join_0ulp ... ok
+test tests::test_hopper_q38_fast_and_i2_fast2_parity_and_bi ... ok
+test tests::test_hopper_q38_fast2_and_smalln_dec_parity_and_bi ... ok
+[test_ptx_hopper_q38_tma_parity_and_bi] SKIP: requires sm_90a with Hopper TMA
+test tests::test_hopper_swiglu_gu_1wg_64x64_3s_cpu_ref_and_bi ... ok
+test tests::test_nvfp4_compact_vs_grouped_vs_tasks_zero_ulp ... ok
+test tests::test_ptx_hopper_q38_tma_parity_and_bi ... ok
+[test_sm120_fast11] PASS: RMSNorm 0-ULP | Canon BN8/W16 MoE 0-ULP | INT8-TC prefill cos=0.999977 & M128==M256 0-ULP!
+test tests::test_sm120_fast2_ptx_ascii_and_macros_expanded ... ok
+[test_sm120_fast10] ALL 13 kernels 0-ULP PASS (prefill_128x128_2s cos=1.000000, SK8/SK4 BM8==BM32==fast9, moe_gu_l1==fa
+st9, portable sm89/sm86 LIVE GPU 0-ULP == native)!
+test tests::test_nvfp4_dense_hmma_cpu_ref_and_invariance_zero_ulp ... ok
+test tests::test_sm120_decode_cpu_ref_and_invariance ... ok
+test tests::test_sm120_fast11_0ulp_and_int8tc_prefill ... ok
+test tests::test_sm120_fast10_0ulp_parity_and_invariance ... ok
+[test_sm120_fast14] PASS: conv1d_s0 + gdn_s0 (F32 & BF16s) 0-ULP identical + zero snap[0] overrun!
+[test_sm120_fast12] PASS: SMEM-ZSTC dec/swiglu(+scalar)/multi3 0-ULP==fast9 & BI16 | F32-accum HC down/inj/up CPU f64 p
+arity <1e-4 & BI10!
+[bf16-hmma lm_head_tp4 M=1 ] old= 3739.7us -> new= 3386.3us (187.7 GB/s) -> 1.10x
+[test_sm120_fast14] PASS: par8 0-ULP==m64 (M=1,3,8,17,64) | hc_down cos=1.000000 hc_inj cos=1.000000 hc_up cos=1.000000
+ | fp8_rtr cos=0.999999 shgu cos=1.000000 shs err=2.98e-8 | ALL 0-ULP BI(M=1==M=8)!
+[test_sm120_fast14_q38_s0_k15_and_b8_rollback_zero_ulp] PASS: B=1 k=15 and B=8 k=7 mixed-rejection rollback 0-ULP ident
+ical!
+[test_sm120_fast14_r65] PASS: smem_bn8 0-ULP==fast13 (cos=1.000000) | hc_down_sk8 (K=8192, cos=1.000000) | hc_inj_sk8 (
+cos=1.000000) | ALL 0-ULP BI(M=1==M=8==M=16)!
+[test_sm120_fast13] PASS: BN=8 dec/router_shgu_shs/moe_gu/moe_down 0-ULP==fast9/fast12 + placement + BI13 | reduce8_fma
+_sh_v4 0-ULP | QSA BF16 TC contig==paged==row_off 0-ULP & CPU f64 parity!
+test tests::test_sm120_fast14_verify_k_s0_zero_ulp ... ok
+test tests::test_sm120_fast12_smem_zstc_and_hc_f32acc ... ok
+[bf16-hmma lm_head_tp4 M=32] old=11026.6us -> new= 3133.8us (202.8 GB/s) -> 3.52x
+[bf16-hmma in_proj_a M=512 ] old=  392.3us -> new=  174.2us (  2.8 GB/s) -> 2.25x
+[test_sm120_bf16_hmma_0ulp_and_bw] PASS: max_rel=8.279e-7, 0-ULP BI(M=1..64==128), per-row accum_scale exact!
+[sm120-fp8-norm 128x H=5120 M=1] old=3.890ms -> new=3.132ms (1.24x) | max_rn=3.00e-7 | swiglu+gdn 0-ULP PASS!
+test tests::test_sm120_fast14_q38_s0_k15_and_b8_rollback_zero_ulp ... ok
+test tests::test_sm120_fast14_par8_hc_zstc_and_fp8_rtr_parity_and_invariance ... ok
+test tests::test_sm120_fast14_r65_smem_bn8_and_hc_sk8_parity_and_bi64 ... ok
+test tests::test_sm120_fast13_bn8_qsa_and_reduce8 ... ok
+[test_sm120_fast3] fp8_prefill_preq_64x128 cos=0.999688 (0-ULP M=1==M=137 + reuse_prequant PASS)
+test tests::test_sm120_fp4_ptx_builders_cpu ... ok
+[test_sm120_fast4] nvfp4_decode_bn1_v2 cos=1.0000000 (0-ULP M=1==M=8==M=64 PASS)
+[test_sm120_fast3] nvfp4_moe_prefill_mxf4 cos=1.000000 (0-ULP M=1==M=73 PASS)
+[test_sm120_fast5] sm86_fp8_reg_hmma cos=1.0000000 (0-ULP M=1==17==64 PASS)
+[test_sm120_fast4] nvfp4_swiglu_bn1_v2 cos=1.0000000 (0-ULP M=1==M=64 PASS)
+[test_sm120_fast4] fp8_decode_ktree_w8a8 cos=0.9996673 (0-ULP M=1==M=64 odd-N PASS)
+test tests::test_sm120_fast2_cpu_ref_and_invariance ... ok
+test tests::test_sm80_decode_hmma_and_nvfp4_fast_ptx ... ok
+[test_sm120_fast4] AlignedHostSlab DEVICEMAP registered=true dev_ptr=0x210400000
+[test_sm120_fast5] mxf4_sk8_dec cos=0.994371 | mxf4_sk8_sw cos=0.991966 | 128x128_k128 cos=0.994371 | sw64x128_k128 cos
+=0.991966 (0-ULP PASS)
+test tests::test_sm80_e4m3x2_to_f16x2_exhaustive_256 ... ok
+test tests::test_sm120_bf16_hmma_0ulp_and_bw ... ok
+[test_sm120_fast7] ALL 8 kernels 0-ULP PASS (w1_m1==coop_bn4==fast6 cos=1.000000, multi3 0-ULP, swiglu 0-ULP, prefill_1
+28m64n & swiglu_prefill_128m64i 0-ULP == ptx_qwen4, sm89+sm86 PTXAS PASS)!
+[test_sm120_fast8] ALL 5 kernels 0-ULP PASS (tc_dec cos=1.000000, tc_swiglu cos=1.000000, multi3 0-ULP, prefill_v2 & sw
+iglu_prefill_v2 0-ULP == ptx_qwen4, sm89+sm86 PTXAS PASS)!
+test tests::test_sm120_fast3_ptx_ascii_and_cpu_ref_invariance ... ok
+[test_sm120_fast9] ALL 5 kernels 0-ULP PASS (zstc_dec cos=1.000000, zstc_swiglu cos=1.000000, multi3 0-ULP, moe slab==p
+trtbl M=1==17 cos=1.000000, sm89+sm86 PTXAS PASS)!
+test tests::test_sm120_fast5_parity_and_invariance ... ok
+test tests::test_sm120_fast8_0ulp_parity_and_invariance ... ok
+test tests::test_sm120_fast7_0ulp_parity_and_invariance ... ok
+test tests::test_sm120_fast9_0ulp_parity_and_invariance ... ok
+[test_sm120_fast4] MoE ptrtbl 0-ULP PASS | VRAM M=1: 59.6us (237.6 GB/s) | DEVICEMAP 100% Host M=1: 811.7us (17.4 GB/s)
+ | Host M=8 (15 exp): 2105.5us (12.6 GB/s)
+[test_sm120_fast4] mxf4_prefill_128x64_2s cos=0.993617 | swiglu_64x64_2s cos=0.986191 (0-ULP M=1==M=137 PASS)
+test tests::test_sm120_fast4_parity_invariance_and_devicemap_bw ... ok
+[test_sm120_fast6] coop_bn16==bn8==multi3 cos=1.000000 | swiglu cos=1.000000 | hc_up cos=1.000000 | ab_pair cos=(0.9999
+99,0.999999) | coop_moe cos=1.000000 (0-ULP slab==ptrtbl==M1) | rtb_m64 & mxf4_swz 0-ULP | sm89+sm86 PTXAS PASS!
+[ptx_sm120_fp4] target=sm_120a mxf4_tc=true
+[test_sm120_tp_prefill_incta_0ulp_and_bw] PASS: 0-ULP in-CTA prefill == old+reduce == decode across nc=1/2/4/8 (M=131, 
+N=390, K=1024)!
+[fast15 dec_bn8 M=1 5120x17408] ref=328.5us (152.6 GB/s) vs p2=323.4us (155.0 GB/s, 1.02x)
+[ptx_sm120_fp4] mxf4nvf4 m16n8k64 PASS: max_abs_err=0.000e0, M=1 vs M=13 0-ULP bit-identical
+[V11.11] PDL enabled=true
+[V11.10 quant_f32_to_fp8_b128_scalar M=131] 0-ULP quant + scalar_diff=4.172e-7 PASS!
+[ktree-ref] max_quant_rel=1.472e-7 max_unquant_rel=8.861e-2
+[V11.8b GDN WY C=64] M=  1: max_o=1.478e-4 (rel=5.131e-3), max_s=4.131e-4 (rel=3.280e-3), det=true/true
+[MICROBENCH SwiGLU Q38 17408x5120 M=1] old_bm64=542.1us (185.0 GB/s) | new_reg_bm8=315.1us (318.2 GB/s) | speedup=1.72x
+[V11.7 bf16_gemm_ab_pair] ea=2.161e-6, eb=6.407e-7, B=1==64: 0-ULP
+[V11.7 v4.u32 moe_bucket_par M=2048] 100% BIT-EXACT across all 256 experts!
+test tests::test_sm120_fast6_parity_and_invariance ... ok
+[ktree-bench N=5120 K=8704 M= 1] ktree= 214.8us (207.5 GB/s) vs cur= 335.6us (132.8 GB/s) -> 1.56x
+[V11.8b GDN WY C=64] M= 17: max_o=2.128e-4 (rel=6.539e-3), max_s=4.592e-4 (rel=4.054e-3), det=true/true
+test tests::test_sm120_tp_prefill_incta_0ulp_and_bw ... ok
+[ktree-bench N=5120 K=8704 M= 8] ktree= 233.7us (190.7 GB/s) vs cur= 204.6us (217.8 GB/s) -> 0.88x
+[V11.8b router_topk_bucket M= 1] 0-ULP BIT-EXACT vs router_topk + moe_bucket PASS!
+[ktree-bench N=5120 K=8704 M=32] ktree= 161.9us (275.3 GB/s) vs cur= 173.2us (257.4 GB/s) -> 1.07x
+[skip] requires Hopper SM90a
+[ktree-bench N=5120 K=8704 M=64] ktree= 419.3us (106.3 GB/s) vs cur= 353.5us (126.1 GB/s) -> 0.84x
+[test_sm120_tp_fp8_ktree_0ulp_and_bw] PASS: max_rel=8.861e-2, 0-ULP BI(M=1==17==64), 0-ULP Decode==Prefill, 0-ULP Multi
+3==Single, 0-ULP TP1==TP2==TP4==TP8!
+[V11.8b router_topk_bucket M= 8] 0-ULP BIT-EXACT vs router_topk + moe_bucket PASS!
+[V11.8b router_topk_bucket M=32] 0-ULP BIT-EXACT vs router_topk + moe_bucket PASS!
+[V11.8b router_topk_bucket M=64] 0-ULP BIT-EXACT vs router_topk + moe_bucket PASS!
+[ktree-fast nc=1 M=8] old= 147.9us (283.6 GB/s) -> fast= 153.9us (272.6 GB/s) (0.96x)
+test tests::test_v1110_2wg128_and_quant_scalar ... ok
+[ktree-fast nc=2 M=8] old= 160.2us (261.8 GB/s) -> fast= 139.7us (300.3 GB/s) (1.15x)
+test tests::test_v117_kernels_accuracy_and_bi64 ... ok
+[ktree-fast nc=4 M=8] old= 150.2us (279.3 GB/s) -> fast= 172.6us (243.1 GB/s) (0.87x)
+[V11.8b GDN WY C=64] M= 32: max_o=2.128e-4 (rel=6.342e-3), max_s=4.332e-4 (rel=4.116e-3), det=true/true
+test tests::test_sm120_fp4_reg_and_mxf4_parity_invariance_and_bw ... ok
+[ktree-fast nc=8 M=8] old= 536.0us ( 78.2 GB/s) -> fast= 154.5us (271.4 GB/s) (3.47x)
+[test_sm120_tp_fast_2phase_and_prefetch_0ulp] PASS: 0-ULP 2-phase O(W) RS+AG (W=2/4/8, tail=3) & 0-ULP dynamic-SMEM pre
+fetched decode!
+[c3-r4-dsv41-slots] PASS: CPU f64 ref (max_diff=5.9620357921452705e-9) + 0-ULP 6-expert tier/order/EP partition invaria
+nce
+[V11.8b GDN WY C=64] M= 64: max_o=2.128e-4 (rel=6.342e-3), max_s=4.106e-4 (rel=3.844e-3), det=true/true
+test tests::test_v119_hopper_hc64x128_and_moe_tiled ... ok
+test tests::test_sm120_tp_fp8_ktree_0ulp_and_bw ... ok
+test tests::test_sm120_tp_fast_2phase_and_prefetch_0ulp ... ok
+[V11.8b GDN WY C=64] M= 65: max_o=2.128e-4 (rel=6.342e-3), max_s=4.530e-4 (rel=4.582e-3), det=true/true
+test tests::test_v118b_router_topk_bucket ... ok
+test tests::test_wp5_dsv41_grouped_slot_invariance ... ok
+[V11.8b GDN WY C=64] M=137: max_o=2.293e-4 (rel=6.833e-3), max_s=5.319e-4 (rel=5.080e-3), det=true/true
+[V11.9 GQA-8 Paged Decode v2 seq=2048 B=4] max_d=8.877e-10, 0-ULP BI PASS | v1=0.359ms -> v2=0.079ms (4.57x faster!)
+[skip] Not Hopper SM90a
+[V11.3 HMMA BM64_BN16_SK4] max_err=2.989e-5, rel=3.235e-5
+[V11.3 HMMA BM64_BN16_SK4] B=1==8==16==32==64: 0-ULP BIT-EXACT!
+[V10 BI64 Parity] FP8 dense + BF16 dense + Fused HC (B=1 vs B=64): 0-ULP BIT-EXACT!
+[V11.3 HMMA Fused HC SK=8] down_rel=2.072e-4 inj_rel=9.524e-8 up_mix_rel=2.795e-7 | B=1==8==16==32==64: 0-ULP!
+test tests::v114_hopper_wgmma_sk_and_guarded_x_parity_and_bi64 ... ok
+[V11.8b GDN WY C=64] M=256: max_o=2.293e-4 (rel=6.632e-3), max_s=4.093e-4 (rel=4.125e-3), det=true/true
+[c3-r4-3tier-nvfp4] PASS: CPU f64 ref (max_diff=4.57636772300134e-2) + 0-ULP 8-expert hot/cold/solo placement invarianc
+e
+test tests::v113_hmma_bm64_and_hc_sk8_parity_and_bi64 ... ok
+[V11.5 conv1d_silu_par M=137 C=512] 0-ULP BIT-EXACT (output + state) vs serial!
+[V11.6 embed_gather_bf16_to_hc M=19] 0-ULP BIT-EXACT!
+[V11.6 ple_gather_fp8_vram M=17] 0-ULP BIT-EXACT!
+[V11.5 hc_combine_norm_v4_quant H=2048] max_err=3.536e-7 + fused FP8 quant + 0-ULP B=1==64!
+[V11.5 bf16_gemm_n4 N=4 K=8192] max_err=4.170e-6 + 0-ULP B=1==64!
+[V11.6 hc_combine_norm_quant_inj] xn=0-ULP, inj_err=3.576e-7, B=1==64: 0-ULP!
+[V11.5 wy_scan_packed (2 slots, grid.z=2)] 0-ULP BIT-EXACT vs per-slot WY!
+test tests::v116_fused_hc_shared_moe_ple_parity_and_bi64 ... ok
+test tests::v115_fast_prefill_kernels_parity_and_bi64 ... ok
+[c3-r4-3tier-fp8] PASS: CPU f64 ref (max_diff=1.5958348496825092e-9) + 0-ULP 8-expert hot/cold/solo placement invarianc
+e
+[test_sm120_fast14_r66] PASS: mxf4_moe 2-stage BN64/128 0-ULP==fast5 (0/2097152 GU, 0/8388608 DN) | fast5=1.207ms vs 2s
+=1.994ms (0.61x speedup!)
+[r67-moe-tiled] PASS 0-ULP (0/2097152 GU, 0/8388608 DN) | loop=1979.9us vs tiled=1566.1us (1.26x)
+[V10.1 BI64 Parity] FP8 MoE Grouped TC (compacted grid_y, B=1 vs B=64): 0-ULP BIT-EXACT!
+[V10.1/V11 MoE M=128 (native_fp8=true, hopper_wgmma=false)] max_abs=7.439e-5, rel=1.147e-2 (tol=2.5e-2)
+[V10.1 Bucket M=2048] 16,384 pairs bucketed + 256 active experts compacted cleanly!
+[V11.8b GDN WY C=64] M=512: max_o=2.293e-4 (rel=6.632e-3), max_s=4.287e-4 (rel=4.161e-3), det=true/true
+test tests::test_wp5_q4_3tier_moe_down_slots_cpu_ref_and_invariance ... ok
+test tests::v10_bi64_zero_ulp_and_m2048_bucket_parity ... ok
+test tests::test_sm120_fast14_r66_mxf4_moe_2s_0ulp_and_bw ... ok
+[V11.8b GDN WY C=64 Packed 3-slot] 0-ULP BIT-EXACT vs per-slot PASS!
+test tests::test_v119_gqa_paged_decode_v2 ... ok
+[r67-bq8-fp8kv] PASS (0-ULP on aligned rows, cos=1.00000000, max_abs=3.97e-7) | bq1=401.6us vs bq8=172.9us (2.32x)
+[r67-hc-down M=1] scalar=12.9us vs zstc_bm8=22.3us (0.58x)
+[r67-hc-down M=8] scalar=31.4us vs zstc_bm8=23.4us (1.34x)
+test tests::test_sm120_fast14_r67_tiled_moe_and_bq8_fp8kv_0ulp ... ok
+[V11 FP8 Prefill M=77] max_err=6.578e-8, rel=6.011e-8
+[V11.8b GDN WY M=2048 Breakdown] C=32: prep=0.550ms + scan=0.660ms = 1.209ms | C=64: prep=0.751ms + scan=0.516ms = 1.26
+7ms
+[c3-r4-tiered] PASS: NVFP4 + FP8 zero-atomic tiered MoE CPU f64 ref + 0-ULP placement/permutation/batch invariance
+test tests::test_wp5_tiered_moe_invariance_fuzz ... ok
+[V11 FP8 BM64_BN16_SK4] max_err=3.609e-8, rel=8.111e-8
+[V11 FP8 BM64_BN16_SK4] B=1==8==16==32==64: 0-ULP BIT-EXACT!
+test tests::test_v118b_gdn_chunk64_wy ... ok
+[fast15 swiglu_bn8 M=1 17408x5120] fast13=503.0us (199.3 GB/s) vs p2=530.7us (189.0 GB/s, 0.95x)
+[V11 FP8 Fused HC Up+Gate+Mix] max_err=3.161e-8, rel=1.898e-7, B=1==64==97: 0-ULP!
+[V11 Parallel MoE Bucket M=2048] 256-CTA par+compact == 1-CTA ref: 100% BIT-EXACT across 16,384 pairs!
+[wp5-kernel-fuzz] PASS: all Attested Qwen4 kernel families (BF16 GEMM 7 shapes, ab_pair, FP8 GEMM 3 shapes, HC combine+
+norm+mix, MoE 256x8 FP8, GDN WY64 segmentation, Conv1D+SiLU segmentation, logits LSE) 0-ULP bit-identical across 15 fuz
+zed M values + random permutations
+[fast15 moe M=8 16exp] fast13=103.6us vs p2=82.2us (1.26x)
+test tests::wp5_attested_kernel_property_fuzz_suite ... ok
+[V11 FP8 MoE Exact E4M3] prefill(M=128) rel=6.711e-7, decode(M=64) rel=6.711e-7
+test tests::v11_native_fp8_e4m3_tc_parity_and_bi64 ... ok
+[fast15 fp8_bm8 M=1 131072x2048] bm64=785.5us vs bm8=790.9us (0.99x)
+[fast15 ab_pair_tc M=2048] cos=(0.999999,0.999999) | scalar=355.4us vs tc=41.3us (8.60x)
+[fast15 hc_gate_mix_v4 M=512] PASS 0-ULP | scalar=103.0us vs v4=99.8us (1.03x)
+[fast15 mxf4_k128_2s_tiled M=182] PASS 0-ULP | GU: f14=552.6us vs f15=280.8us (1.97x) | DN: f14=170.4us vs f15=139.6us 
+(1.22x)
+[fast15 mxf4_k128_2s_tiled M=1024] PASS 0-ULP | GU: f14=687.2us vs f15=356.4us (1.93x) | DN: f14=380.7us vs f15=358.5us
+ (1.06x)
+[fast15 mxf4_hc_up_gate_mix M=182] PASS 0-ULP | unfused=36.2us vs fused=35.6us (1.02x)
+[fast15 mxf4_hc_up_gate_mix M=2048] PASS 0-ULP | unfused=687.9us vs fused=298.9us (2.30x)
+test tests::test_sm120_fast15_all_kernels_zero_ulp_and_bw ... ok
+[V11.11 MonoMoE FP8 + PDL CUDA-Graph] max_err=5.831e-11, 0-ULP B=1==B=64 PASS!
+[V11.11 MonoMoE Bench (1 layer)] M=1=0.0551ms (40L=2.20ms) | M=64=2.6851ms (40L=107.40ms)
+test tests::test_v1111_monomoe_and_pdl ... ok
+
+test result: ok. 134 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.41s
+
+     Running unittests src\main.rs (target\debug\deps\cocoon_pack-1d67ac1ba8e8c83f.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\main.rs (target\debug\deps\cocoon_rashomon-ff479b307222a406.exe)
+
+running 6 tests
+test tests::math_and_agent_outcome_grading_matches_spec ... ok
+test tests::chunked_http_decoding_works ... ok
+test tests::wilson_and_clopper_pearson_bounds_valid ... ok
+test tests::report_sha256_detects_tampering ... ok
+test tests::extract_outcome_and_https_url_and_ecdsa_signed_report ... ok
+test tests::bundled_prompt_sets_parse_cleanly ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\main.rs (target\debug\deps\cocoon_serve-72eb62b5f32aff0c.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\lib.rs (target\debug\deps\cocoon_serve_core-996e4c2ec9708a9b.exe)
+
+running 7 tests
+test tests::f3_position_sampling_and_log_softmax_top10 ... ok
+test tests::w5_hf_model_uri_parser_and_validation ... ok
+test tests::think_splitter_stop_strings_and_sse_framing ... ok
+test tests::http_security_auth_matrix_and_cors_defaults ... ok
+test tests::logprob_formatting_matches_ledger_half_away_from_zero ... ok
+test tests::http_head_parser_handles_valid_malformed_and_oversized_headers ... ok
+test tests::w5_fuzz_http_and_sse_parsers_std_only_zero_panics ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src\lib.rs (target\debug\deps\cocoon_spec-e7a40ae387aa8404.exe)
+
+running 3 tests
+test tests::adaptive_k_drops_to_zero_under_low_acceptance ... ok
+test tests::chen_yao_k2_preserves_mass_without_overamplifying ... ok
+test tests::speculative_rejection_sampling_matches_exact_target_distribution ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running unittests src\lib.rs (target\debug\deps\cocoon_tok-f9c1b6af3bb5b114.exe)
+
+running 9 tests
+test tests::real_deepseek_v41_tokenizer_roundtrips_chat_prompt ... ignored, requires local DeepSeek-V4.1 checkpoint via COCOON_DSV41_DIR
+test tests::real_olmoe_tokenizer_roundtrips_chat_prompt ... ignored, requires local OLMoE checkpoint via COCOON_OLMOE_DIR
+test tests::gpt2_pretokenizer_splits_contractions_and_spaces_exactly ... ok
+test tests::o200k_pretokenizer_and_inkling2_tool_calls ... ok
+test tests::parse_qwen4_and_hermes_tool_calls ... ok
+test tests::embedded_bpe_roundtrip_unicode_specials_and_stream_decoder ... ok
+test tests::fast_integer_bpe_matches_string_bpe_bit_exactly ... ok
+test tests::dsv41_chat_template_matches_encoding_py ... ok
+test tests::w5_fuzz_tokenizer_and_stream_decoder_std_only_zero_panics ... ok
+
+test result: ok. 7 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running unittests src\lib.rs (target\debug\deps\cocoon_uni-63cd52d58affcd6f.exe)
+
+running 1 test
+test tests::avx2_four_russians_vlut_matches_dequantized_reference ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\main.rs (target\debug\deps\cocoon_verify-9497eafe54532942.exe)
+
+running 4 tests
+test tests::replay_logprob_canonical_neg_zero ... ok
+test tests::strict_verifier_rejects_partial_and_truncated_ledgers_by_default ... ok
+test tests::wp6_cli_appendix_a_and_pubkey_external_anchor_regeneration_regression ... ok
+test tests::e3_replay_and_e4_evidence_and_manifest_signing ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+   Doc-tests cocoon_actor
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests cocoon_amd
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests cocoon_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests cocoon_engine
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests cocoon_enterprise
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests cocoon_enterprise_ep
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests cocoon_format
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests cocoon_nv
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests cocoon_serve_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests cocoon_spec
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests cocoon_tok
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests cocoon_uni
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

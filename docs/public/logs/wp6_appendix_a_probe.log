@@ -1,0 +1,11 @@
+# Standalone Appendix A Erasure Probe Output (WP-6, cocoon-record/3)
+# Command: cargo run --release (standalone crate depending solely on crates/cocoon-format)
+schema: cocoon-record/3
+payload status after shred (no keys available): "encrypted_key_unchecked"
+(a) subject_ref in ledger      = sref_44a04663cc273f8a50678f076127cd7b
+    recomputed legacy guess    = subj_8837709fc7da21b27c11efbf89de24b2 -> no match
+(b) request_commitment         = 8abbce3693c3514041972a27901985302e0c1ddc20e45b96bce8f8fbabec0e63
+    sha256(guessed request)    = 135e7ba96bea94ff9f26f1e7b07e0c4465a67b7be388dc44469a38c981614329 -> no match
+(c) response == APPROVED? no match
+(c) response == REJECTED? no match
+    plaintext metadata check: created_utc_ms=true, finish_reason_present=false, temperature_present=false, prompt_len_present=false

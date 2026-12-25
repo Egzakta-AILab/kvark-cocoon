@@ -1,0 +1,92 @@
+{
+  "schema": "cocoon-input-manifest/1",
+  "generators": {
+    "f1_f2_i1": "benchmarks/inputs/generate_eval_inputs.py",
+    "f3_real_docs": "benchmarks/inputs/build_real_docs_f3.py",
+    "f4_needles": "benchmarks/inputs/build_needles_f4.py",
+    "f5_tasks": "benchmarks/inputs/build_tasks_f5.py",
+    "d2_extract": "benchmarks/inputs/build_d2_extract_500.py",
+    "spec_mix_s0": "benchmarks/inputs/build_spec_mix_s0.py"
+  },
+  "datasets": {
+    "f1_teacher_forced_200": {
+      "path": "benchmarks/inputs/frozen/f1_teacher_forced_200.jsonl",
+      "count": 200,
+      "sha256": "b89291803651b9574d267779b2838fe53af1aaf307da704d6cf79a259c271ef8"
+    },
+    "f2_heldout_1000": {
+      "path": "benchmarks/inputs/frozen/f2_heldout_1000.jsonl",
+      "count": 1000,
+      "sha256": "aca62f57959af5ec77082f4672cd638b6f7541715f7820ed0780289d6b2b8f4d"
+    },
+    "i1_http_prompts_320": {
+      "path": "benchmarks/inputs/frozen/i1_http_prompts_320.jsonl",
+      "count": 320,
+      "sha256": "1cf89b19d2295bb80c10b2ba38b48c68cfbc1e543607635672a1b86b61ee4b70"
+    },
+    "f3_real_docs_8192": {
+      "generator": "benchmarks/inputs/build_real_docs_f3.py",
+      "seed": 2026120804,
+      "count": 30,
+      "sha256": "da512e0a44a49a757a755b8f4245023b472911806f734b9286665e8f9035f450"
+    },
+    "f3_real_docs_32768": {
+      "generator": "benchmarks/inputs/build_real_docs_f3.py",
+      "seed": 2026120804,
+      "count": 30,
+      "sha256": "be192b6a418abcf7352746a6e5a70ab68bf846dd72f41665cbc58896ab8e4750"
+    },
+    "f3_real_docs_131072": {
+      "generator": "benchmarks/inputs/build_real_docs_f3.py",
+      "seed": 2026120804,
+      "count": 30,
+      "sha256": "1829cc7c8241a029e69f501ea0fafff8a1158bdd36b83e04507b20aeed1183e1"
+    },
+    "f4_needles_32768": {
+      "generator": "benchmarks/inputs/build_needles_f4.py",
+      "seed": 2026120844,
+      "count": 200,
+      "sha256": "c0db13ef1b6be826e665514c4436c726be16ea32dd15d09378d5b0379aae4714"
+    },
+    "f4_needles_131072": {
+      "generator": "benchmarks/inputs/build_needles_f4.py",
+      "seed": 2026120844,
+      "count": 200,
+      "sha256": "2bfa182145c944f605da5e82d26f857272f0d2f4f2b4d9a43a05b7e5f613ca3e"
+    },
+    "f4_needles_1000000_smoke": {
+      "generator": "benchmarks/inputs/build_needles_f4.py",
+      "seed": 2026120844,
+      "count": 20,
+      "sha256": "3e3318ee79fb01338a63ec3396992d7e9959b330bd812bd296be169848a4bc3a"
+    },
+    "f5_tasks_2600": {
+      "path": "benchmarks/inputs/frozen/f5_tasks_2600.jsonl",
+      "generator": "benchmarks/inputs/build_tasks_f5.py",
+      "seed": 2026121056,
+      "count": 2600,
+      "sha256": "742eb87636017a50fde0a0ca9b0be7396dd4c1a7a2b318b76a4c453c46ee53cc"
+    },
+    "d2_extract_500": {
+      "path": "benchmarks/inputs/frozen/d2_extract_500.jsonl",
+      "generator": "benchmarks/inputs/build_d2_extract_500.py",
+      "seed": 2026121022,
+      "count": 500,
+      "sha256": "5e75878e3be5d86019ef110268498083f4666af2fdc6b4e54382deea9310d673"
+    },
+    "spec_mix_s0_800": {
+      "generator": "benchmarks/inputs/build_spec_mix_s0.py",
+      "meta": "benchmarks/inputs/frozen/spec_mix_s0_meta.json",
+      "seed": 2026121101,
+      "count": 800,
+      "sha256": "cffac2be736f83230fc6bd65deec5932d60c3c563b0aa48d45aab91b719d6ef1"
+    },
+    "spec_mix_s0_short600": {
+      "path": "benchmarks/inputs/frozen/spec_mix_s0_short600.jsonl",
+      "generator": "benchmarks/inputs/build_spec_mix_s0.py",
+      "seed": 2026121101,
+      "count": 600,
+      "sha256": "3434a15946dab2c31194ff4df0a24de5a9aebe2bfabbfd49f036cbf8e6783781"
+    }
+  }
+}

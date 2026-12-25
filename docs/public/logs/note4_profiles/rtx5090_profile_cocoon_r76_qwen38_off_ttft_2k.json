@@ -1,0 +1,152 @@
+{
+  "name": "cocoon_r76_qwen38_off",
+  "mode": "ttft_2k",
+  "server_cmd": "/tmp/work_r76/infer-bin-core --model /tmp/models/qwen38-27b-nvfp4 --profile attested --max-seq 8192 --host 127.0.0.1 --port 18955 --no-ledger",
+  "request_result": {
+    "ttft_ms": 242.378,
+    "total_ms": 242.514,
+    "tpot_ms": 0.0,
+    "n_chunks": 1,
+    "prompt_tokens": 2147,
+    "completion_tokens": 1,
+    "t0_perf_s": 885841.823695314,
+    "t_first_perf_s": 885842.066073776,
+    "t1_perf_s": 885842.066208843
+  },
+  "timeline": {
+    "wall_ms": 242.378,
+    "gpu_span_ms": 240.806,
+    "gpu_kernel_busy_ms": 240.278,
+    "gpu_kernel_sum_ms": 240.278,
+    "between_kernels_in_span_ms": 0.527,
+    "host_overhead_plus_gaps_ms": 2.1,
+    "total_kernel_launches": 2182,
+    "launches_per_prompt_token": 1.016,
+    "memcpy": {
+      "h2d_ms": 0.003,
+      "h2d_bytes": 8740,
+      "h2d_calls": 8,
+      "d2h_ms": 0.002,
+      "d2h_bytes": 512,
+      "d2h_calls": 2,
+      "d2d_ms": 0.0,
+      "d2d_bytes": 0,
+      "d2d_calls": 0
+    },
+    "top_cuda_runtime_apis": [
+      {
+        "layer": "runtime",
+        "api": "cuLaunchKernel",
+        "calls": 2086,
+        "total_ms": 194.657
+      },
+      {
+        "layer": "runtime",
+        "api": "cuStreamSynchronize",
+        "calls": 1,
+        "total_ms": 36.357
+      },
+      {
+        "layer": "runtime",
+        "api": "cuLaunchKernelEx",
+        "calls": 96,
+        "total_ms": 8.309
+      },
+      {
+        "layer": "runtime",
+        "api": "cuMemcpyHtoDAsync_v2",
+        "calls": 8,
+        "total_ms": 0.672
+      },
+      {
+        "layer": "runtime",
+        "api": "cuMemsetD8Async",
+        "calls": 96,
+        "total_ms": 0.535
+      },
+      {
+        "layer": "runtime",
+        "api": "cuMemcpyDtoH_v2",
+        "calls": 2,
+        "total_ms": 0.061
+      }
+    ],
+    "top_kernels": [
+      {
+        "name": "sm120_mxf4_prefill_128x128_k12_2...",
+        "total_ms": 72.123,
+        "calls": 544,
+        "avg_us": 132.58,
+        "pct_of_gpu_busy": 30.02,
+        "pct_of_wall": 29.76,
+        "dominant_geometry": "grid=(40,16,1) block=(256,1,1) regs=132 smem=36864"
+      },
+      {
+        "name": "sm120_mxf4_swiglu_gu_64x128_k1_4...",
+        "total_ms": 71.687,
+        "calls": 128,
+        "avg_us": 560.05,
+        "pct_of_gpu_busy": 29.83,
+        "pct_of_wall": 29.58,
+        "dominant_geometry": "grid=(272,16,1) block=(256,1,1) regs=158 smem=36864"
+      },
+      {
+        "name": "sm120_bf16_hmma_bm64_bn16_sk4__3...",
+        "total_ms": 26.903,
+        "calls": 192,
+        "avg_us": 140.12,
+        "pct_of_gpu_busy": 11.2,
+        "pct_of_wall": 11.1,
+        "dominant_geometry": "grid=(3,32,1) block=(128,1,1) regs=86 smem=16384"
+      },
+      {
+        "name": "q38_gqa_flash_prefill_tc_f32",
+        "total_ms": 16.792,
+        "calls": 32,
+        "avg_us": 524.75,
+        "pct_of_gpu_busy": 6.99,
+        "pct_of_wall": 6.93,
+        "dominant_geometry": "grid=(24,128,1) block=(128,1,1) regs=64 smem=21696"
+      },
+      {
+        "name": "gdn_chunk64_wy_prep_gen_f32",
+        "total_ms": 11.967,
+        "calls": 96,
+        "avg_us": 124.66,
+        "pct_of_gpu_busy": 4.98,
+        "pct_of_wall": 4.94,
+        "dominant_geometry": "grid=(48,32,1) block=(128,1,1) regs=50 smem=43520"
+      },
+      {
+        "name": "sm120_res_add_gemma_rmsnorm_qu_1...",
+        "total_ms": 11.956,
+        "calls": 258,
+        "avg_us": 46.34,
+        "pct_of_gpu_busy": 4.98,
+        "pct_of_wall": 4.93,
+        "dominant_geometry": "grid=(2048,1,1) block=(256,1,1) regs=46 smem=32"
+      },
+      {
+        "name": "gdn_chunk64_wy_scan_gen_f32",
+        "total_ms": 9.379,
+        "calls": 96,
+        "avg_us": 97.7,
+        "pct_of_gpu_busy": 3.9,
+        "pct_of_wall": 3.87,
+        "dominant_geometry": "grid=(48,4,1) block=(128,1,1) regs=64 smem=47104"
+      },
+      {
+        "name": "sm120_quant_f32_to_nvfp4_g16",
+        "total_ms": 8.175,
+        "calls": 512,
+        "avg_us": 15.97,
+        "pct_of_gpu_busy": 3.4,
+        "pct_of_wall": 3.37,
+        "dominant_geometry": "grid=(20480,1,1) block=(128,1,1) regs=19 smem=0"
+      }
+    ]
+  },
+  "nsys_rep": "/tmp/out/note4_5090/nsys_cocoon_r76_qwen38_off_ttft_2k.nsys-rep",
+  "diagnostic_only": true,
+  "gpu_family_card": "rtx5090"
+}

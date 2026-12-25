@@ -1,0 +1,39 @@
+{
+  "engine": "cocoon-fp8-27b",
+  "model": "Kvark-Sparkle-1.0-27B-FP8",
+  "quant_class": "FP8-W8A8",
+  "mtp": "0",
+  "target_context_tokens": 2048,
+  "verified_prompt_tokens": 2003,
+  "max_tokens": 128,
+  "results": {
+    "B=1": {
+      "batch": 1,
+      "prompt_tokens_mean": 2000.0,
+      "gen_tokens_total": 128,
+      "wall_s": 7.561,
+      "decode_window_s": 6.202,
+      "ttft_p50_ms": 1357.96,
+      "ttft_p95_ms": 1357.96,
+      "tpot_p50_ms": 48.83,
+      "per_user_decode_tok_s": 20.48,
+      "agg_decode_tok_s": 20.64,
+      "total_tok_s": 281.44
+    },
+    "B=8": {
+      "batch": 8,
+      "prompt_tokens_mean": 2005.1,
+      "gen_tokens_total": 1024,
+      "wall_s": 18.131,
+      "decode_window_s": 8.204,
+      "ttft_p50_ms": 10345.78,
+      "ttft_p95_ms": 10656.54,
+      "tpot_p50_ms": 59.85,
+      "per_user_decode_tok_s": 16.71,
+      "agg_decode_tok_s": 124.81,
+      "total_tok_s": 941.23
+    }
+  },
+  "timestamp_utc": "2026-12-07T04:36:29Z",
+  "report_sha256": "d21d16eab905f555ed072ca676c7680961e6ddbb0fd2150da2a42c5d19e92b9f"
+}

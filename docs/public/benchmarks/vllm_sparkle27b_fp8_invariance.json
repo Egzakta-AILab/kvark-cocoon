@@ -1,0 +1,15 @@
+{
+  "mode": "invariance",
+  "model": "Kvark-Sparkle-1.0-27B-FP8",
+  "max_tokens": 64,
+  "batches": {
+    "B=8": {
+      "exact_text_matches": "2/8",
+      "exact_logprob_matches": "0/8",
+      "pass": false
+    }
+  },
+  "all_pass": false,
+  "timestamp_utc": "2026-12-07T04:42:07Z",
+  "report_sha256": "25f4a3597a9887a24d8c6487df04f20e7e62117f8da8462210d0ca488fa97286"
+}

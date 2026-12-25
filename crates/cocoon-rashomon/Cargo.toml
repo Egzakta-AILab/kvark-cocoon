@@ -1,0 +1,9 @@
+[package]
+name = "cocoon-rashomon"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Zero-dependency pure-Rust batch-invariance & concurrency-drift probe (K=1 vs K=8) with tamper-evident SHA-256 reports"
+
+[dependencies]
+cocoon-format = { workspace = true }

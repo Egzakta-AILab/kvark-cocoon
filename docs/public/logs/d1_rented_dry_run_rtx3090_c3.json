@@ -1,0 +1,50 @@
+{
+  "schema": "cocoon-evidence/3",
+  "experiment": "amendment4_d1_rented_dry_run",
+  "hardware_source": "rented",
+  "scoreboard_eligible": false,
+  "eligibility_labels": [
+    "d1_dry_run_only",
+    "gpu_frac_lt_1"
+  ],
+  "utc_timestamp": "2026-12-12T16:42:29Z",
+  "git_commit": "15a93999b05e5343d6fe162ebd6387e7ed72c51c",
+  "tag": "cycle3-r16",
+  "dirty": false,
+  "binary_sha256": "409962b1a3ae5a2f762cdac73f3f19e732270b0f7864b714b11ff4cfc3233089",
+  "part_a_deadman": {
+    "deadman_timer_seconds": 150,
+    "deadman_self_destroyed": true,
+    "probe": "VAST_CONTAINERLABEL=MISSING\nCONTAINER_API_KEY=MISSING\n/usr/bin/curl\n/usr/bin/python3\nroot         382  0.0  0.0   4364  3244 ?        S    16:39   0:00 bash -c sleep 150; IID=\"${VAST_CONTAINERLABEL#C.}\"; if command -v curl >/dev/null 2>&1; then   curl -sS -X DELETE -H \"Authorization: Bearer ${CONTAINER_API_KEY}\" \"https://console.vast.ai/api/v0/instances/${IID}/\" >/tmp/dm.log 2>&1; elif command -v python3 >/dev/null 2>&1; then   python3 -c \"import os,urllib.request; iid=os.environ.get(\\\"VAST_CONTAINERLABEL\\\",\\\"\\\").replace(\\\"C.\\\",\\\"\\\"); req=urllib.request.Request(f\\\"https://console.vast.ai/api/v0/instances/{iid}/\\\",method=\\\"DELETE\\\",headers={\\\"Authorization\\\":\\\"Bearer \\\"+os.environ.get(\\\"CONTAINER_API_KEY\\\",\\\"\\\")}); urllib.request.urlopen(req).read()\" >/tmp/dm.log 2>&1; fi\nroot         383  0.0  0.0   2792  1628 ?        S    16:39   0:00 sleep 150",
+    "start_utc": "2026-12-12T16:38:33Z",
+    "end_utc": "2026-12-12T16:41:44Z"
+  },
+  "part_b_smoke": {
+    "machine_record": {
+      "country": "Czechia, CZ",
+      "gpu_model": "RTX 3090",
+      "num_gpus": 1,
+      "gpu_frac": 0.125,
+      "vcpus_granted": 12.0,
+      "cpu_total": 96,
+      "ram_gb_granted": 257574,
+      "dph_total_usd": 0.2696481481481482,
+      "storage_cost_gb_mo": 0.3333333333333333,
+      "inet_down_cost_tb": 0.01171875,
+      "disk_bw_offer_mb_s": 2073.1000000000004,
+      "sys_probe": "===GPU===\n0, NVIDIA GeForce RTX 3090, 610.57.04, 1, 4, 16, 16, 250.00 W, 350.00 W, 24576 MiB, 1 MiB\n===APPS===\n===CPU===\nCPU(s):                                  96\nModel name:                              AMD EPYC 7K62 48-Core Processor\nNUMA node0 CPU(s):                       0-95\n===MEM===\n               total        used        free      shared  buff/cache   available\nMem:          257573       59439      100336         937       97797      193695\nSwap:           8191          15        8176\n===DISK===\noverlay          20G   89M   20G   1% /\nNAME    MODEL                                    TRAN     SIZE\nloop0                                                    63.8M\nloop1                                                    63.8M\nloop2                                                    92.3M\nloop3                                                    92.3M\nloop4                                                    44.7M\nloop5                                                    32.5M\nnvme0n1 SAMSUNG MZ1LB3T8HMLA-000MV               nvme     3.5T\nnvme1n1 SAMSUNG MZVLB256HAHQ-000L7               nvme   238.5G\n256+0 records out\n268435456 bytes (268 MB, 256 MiB) copied, 0.223311 s, 1.2 GB/s\n256+0 records out\n268435456 bytes (268 MB, 256 MiB) copied, 0.137257 s, 2.0 GB/s\n"
+    },
+    "smoke_output": "409962b1a3ae5a2f762cdac73f3f19e732270b0f7864b714b11ff4cfc3233089  /tmp/work/infer-bin\n/tmp/work/infer-bin: /lib/x86_64-linux-gnu/libc.so.6: weak version `GLIBC_2.39' not found (required by /tmp/work/infer-bin)\n[kvark-cocoon] error: unknown flag '--version' (run --help for supported options)\n/tmp/work/infer-bin: /lib/x86_64-linux-gnu/libc.so.6: weak version `GLIBC_2.39' not found (required by /tmp/work/infer-bin)\nUsage: cocoon-serve --model <model.ccn | dsv41_dir> [--tokenizer <dir>] [options]\nOptions:\n--port <8080>           HTTP server port (OpenAI /v1/chat/completions)\n--host <127.0.0.1>      Bind address\n--profile <attested|fast> Numeric execution profile (default: attested)\n--attested              Refuse startup unless signed external attested_manifest.json verifies (profile_sha256, engine_build_id) and no experimental/unknown COCOON_* env vars are set\n--attested-manifest <f> Path to signed external attested_manifest.json (or COCOON_ATTESTED_MANIFEST)\n--api-key <token>       Require Authorization: Bearer <token> (or COCOON_API_KEY)\n--admin-key <token>     Required Bearer token for POST /v1/records/shred (or COCOON_ADMIN_KEY)\n--cors-origin <origin>  Optional Access-Control-Allow-Origin (default: none/disabled)\n--mode <spec|exact|cartridge|cartridge-spec|draft> Decode engine mode (default: spec)",
+    "wipe_output": "ls: cannot access '/tmp/work': No such file or directory",
+    "start_utc": "2026-12-12T16:41:47Z",
+    "end_utc": "2026-12-12T16:42:29Z"
+  },
+  "fleet_accounting": {
+    "balance_start_usd": 200.0,
+    "balance_end_usd": 199.9823,
+    "total_spend_usd": 0.0177,
+    "instances_alive_after": 0
+  },
+  "evidence_signature": null,
+  "status": "provisional"
+}

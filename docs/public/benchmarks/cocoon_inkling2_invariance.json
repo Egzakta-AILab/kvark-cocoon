@@ -1,0 +1,15 @@
+{
+  "mode": "invariance",
+  "model": "inkling-2-mini",
+  "max_tokens": 64,
+  "batches": {
+    "B=8": {
+      "exact_text_matches": "8/8",
+      "exact_logprob_matches": "8/8",
+      "pass": true
+    }
+  },
+  "all_pass": true,
+  "timestamp_utc": "2026-12-07T04:38:34Z",
+  "report_sha256": "8c8c1d2fcdc8cef496637676a84250300504239c974c650df3230d30f0e88916"
+}

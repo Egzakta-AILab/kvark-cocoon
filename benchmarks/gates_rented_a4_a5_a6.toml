@@ -1,0 +1,195 @@
+# Kvark Cocoon — Registered Gates for Rented Hardware (Work Order #3 Amendments 4, 5, 6)
+# Committed BEFORE the first rented Wave 1 run (Standing Rule R1).
+# Existing gate files (gates.toml, gates_v3.toml, gates_v4.toml, gates_bands.toml,
+# gates_stack_a6.toml) remain byte-identical.
+#
+# All speed ratios are judged under Amendment 3 A1 3-state verdict bands
+# (benchmarks/gates_bands.toml: band = max(0.01, range_ours/med_ours + range_theirs/med_theirs),
+# valid <= 0.03) and Amendment 4 D3 eligibility rules (gpu_frac=1, x16, default+ power limit,
+# interleaved 5 runs, start/end drift <= 3%, hardware_source="rented").
+
+schema = "cocoon-gates/rented-a4-a5-a6-v1"
+registered_utc = "2026-12-13T04:55:00Z"
+
+# ---------------------------------------------------------------------------
+# Arena B — Single-Card Consumer & Workstation (Amendment 4 E.1-E.2, Amendment 5 B1/B5/D/E)
+# ---------------------------------------------------------------------------
+[speed.arena_b.rtx3090.qwen4_35b_a3b_q4]
+hardware_source = "rented"
+model = "Qwen4-35B-A3B"
+quant_class = "4-bit"
+opponents = ["llama.cpp", "HyperQwen", "FLYX", "Magnitude", "Strata"]
+workloads = ["prose", "code", "structured"]
+batches = [1, 8]
+speculation_modes = ["off_vs_off", "best_vs_best"]
+decode_tpot_ratio_max = 1.00
+ttft_http_ratio_max = 1.00
+quality_equal_bits = "KLD <= competitor and top-1 >= competitor - 0.5 pp"
+runs_min = 5
+interleaved = true
+session_drift_pct_max = 3.0
+
+[speed.arena_b.rtx3090.qwen38_27b_q4]
+hardware_source = "rented"
+model = "Qwen3.8-27B"
+quant_class = "4-bit"
+opponents = ["llama.cpp", "HyperQwen", "FLYX", "Magnitude", "Strata"]
+workloads = ["prose", "code", "structured"]
+batches = [1, 8]
+speculation_modes = ["off_vs_off", "best_vs_best"]
+decode_tpot_ratio_max = 1.00
+ttft_http_ratio_max = 1.00
+quality_equal_bits = "KLD <= competitor and top-1 >= competitor - 0.5 pp"
+runs_min = 5
+interleaved = true
+session_drift_pct_max = 3.0
+
+[speed.arena_b.rtx4090.qwen4_35b_a3b_q4]
+hardware_source = "rented"
+model = "Qwen4-35B-A3B"
+quant_class = "4-bit"
+opponents = ["llama.cpp", "HyperQwen", "FLYX", "Magnitude", "Strata"]
+workloads = ["prose", "code", "structured"]
+batches = [1, 8]
+speculation_modes = ["off_vs_off", "best_vs_best"]
+decode_tpot_ratio_max = 1.00
+ttft_http_ratio_max = 1.00
+quality_equal_bits = "KLD <= competitor and top-1 >= competitor - 0.5 pp"
+runs_min = 5
+interleaved = true
+session_drift_pct_max = 3.0
+
+[speed.arena_b.rtx4090.qwen38_27b_q4]
+hardware_source = "rented"
+model = "Qwen3.8-27B"
+quant_class = "4-bit"
+opponents = ["llama.cpp", "HyperQwen", "FLYX", "Magnitude", "Strata"]
+workloads = ["prose", "code", "structured"]
+batches = [1, 8]
+speculation_modes = ["off_vs_off", "best_vs_best"]
+decode_tpot_ratio_max = 1.00
+ttft_http_ratio_max = 1.00
+quality_equal_bits = "KLD <= competitor and top-1 >= competitor - 0.5 pp"
+runs_min = 5
+interleaved = true
+session_drift_pct_max = 3.0
+
+[speed.arena_b.card_12gb.qwen4_35b_a3b_q4]
+hardware_source = "rented"
+model = "Qwen4-35B-A3B"
+quant_class = "4-bit"
+expert_placement = true
+opponents = ["llama.cpp", "Strata", "Basalt", "NInfer", "FLYX", "Magnitude", "HyperQwen"]
+workloads = ["prose", "code", "structured"]
+batches = [1, 8]
+speculation_modes = ["off_vs_off", "best_vs_best"]
+decode_tpot_ratio_max = 1.00
+ttft_http_ratio_max = 1.00
+runs_min = 5
+interleaved = true
+session_drift_pct_max = 3.0
+
+[speed.arena_b.card_16gb.qwen4_35b_a3b_q4]
+hardware_source = "rented"
+model = "Qwen4-35B-A3B"
+quant_class = "4-bit"
+expert_placement = true
+opponents = ["llama.cpp", "Strata", "Basalt", "NInfer", "FLYX", "Magnitude", "HyperQwen"]
+workloads = ["prose", "code", "structured"]
+batches = [1, 8]
+speculation_modes = ["off_vs_off", "best_vs_best"]
+decode_tpot_ratio_max = 1.00
+ttft_http_ratio_max = 1.00
+runs_min = 5
+interleaved = true
+session_drift_pct_max = 3.0
+
+[speed.arena_b.rtx5090_rented.qwen4_35b_a3b_q4]
+hardware_source = "rented"
+model = "Qwen4-35B-A3B"
+quant_class = "4-bit"
+opponents = ["llama.cpp", "Strata", "Basalt", "NInfer", "FLYX", "Magnitude", "HyperQwen"]
+workloads = ["prose", "code", "structured"]
+batches = [1, 8]
+speculation_modes = ["off_vs_off", "best_vs_best"]
+decode_tpot_ratio_max = 1.00
+ttft_http_ratio_max = 1.00
+quality_equal_bits = "KLD <= competitor and top-1 >= competitor - 0.5 pp"
+runs_min = 5
+interleaved = true
+session_drift_pct_max = 3.0
+
+[speed.arena_b.rtx5090_rented.qwen38_27b_q4]
+hardware_source = "rented"
+model = "Qwen3.8-27B"
+quant_class = "4-bit"
+opponents = ["llama.cpp", "Strata", "Basalt", "NInfer", "FLYX", "Magnitude", "HyperQwen"]
+workloads = ["prose", "code", "structured"]
+batches = [1, 8]
+speculation_modes = ["off_vs_off", "best_vs_best"]
+decode_tpot_ratio_max = 1.00
+ttft_http_ratio_max = 1.00
+quality_equal_bits = "KLD <= competitor and top-1 >= competitor - 0.5 pp"
+runs_min = 5
+interleaved = true
+session_drift_pct_max = 3.0
+
+[speed.arena_b.rtx_pro_6000_1x.qwen4_35b_a3b_q4]
+hardware_source = "rented"
+model = "Qwen4-35B-A3B"
+quant_class = "4-bit"
+opponents = ["llama.cpp", "Strata", "Basalt", "NInfer", "FLYX", "Magnitude", "HyperQwen", "vLLM"]
+workloads = ["prose", "code", "structured"]
+batches = [1, 8]
+speculation_modes = ["off_vs_off", "best_vs_best"]
+decode_tpot_ratio_max = 1.00
+ttft_http_ratio_max = 1.00
+runs_min = 5
+interleaved = true
+session_drift_pct_max = 3.0
+
+# ---------------------------------------------------------------------------
+# Arena C — Multi-GPU PCIe-Only Nodes (Amendment 4 E.3, Amendment 5 B2/D, Amendment 6 B)
+# ---------------------------------------------------------------------------
+[speed.arena_c.rtx_pro_6000_multi]
+hardware_source = "rented"
+card_counts = [2, 4, 8]
+models = ["Qwen4-35B-A3B", "Qwen3.8-27B", "DeepSeek-V4.1-Flash-1017", "Qwen3.8-Flash-Next", "GLM-5.3-Flash", "Kimi-K3.1-Pro"]
+opponents = ["vLLM", "Hyperflare", "local-inference-lab-vllm", "vLLM-Moet"]
+batches = [1, 8, 32]
+throughput_ratio_min = 1.00
+nvlink_bytes_delta_max = 0
+runs_min = 5
+interleaved = true
+session_drift_pct_max = 3.0
+
+[speed.arena_c.rtx5090_multi]
+hardware_source = "rented"
+card_counts = [2, 4, 6, 8]
+models = ["Qwen4-35B-A3B", "Qwen3.8-27B", "Qwen3.8-Flash-Next", "GLM-5.3-Flash", "DeepSeek-V4.1-Flash-1017"]
+opponents = ["vLLM", "Hyperflare", "local-inference-lab-vllm", "vLLM-Moet"]
+batches = [1, 8, 32]
+throughput_ratio_min = 1.00
+nvlink_bytes_delta_max = 0
+runs_min = 5
+interleaved = true
+session_drift_pct_max = 3.0
+
+# ---------------------------------------------------------------------------
+# Invariance Gates for Rented Fleet (Amendment 4 D4 & E.1-E.3, Amendment 6 B)
+# ---------------------------------------------------------------------------
+[invariance.rented_placement]
+min_pairs = 2000
+max_mismatches = 0
+axes = ["placement"]
+
+[invariance.rented_cross_machine_driver]
+min_pairs = 200
+max_mismatches = 0
+axes = ["machine", "driver_version"]
+
+[invariance.rented_gpu_count]
+min_pairs = 2000
+max_mismatches = 0
+axes = ["gpu_count"]
+card_counts_required = [1, 2, 4, 8]

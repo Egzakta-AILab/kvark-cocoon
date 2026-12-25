@@ -1,0 +1,639 @@
+{
+  "schema": "cocoon-evidence/3",
+  "experiment": "rented_cross_machine_driver_os_placement_d4_invariance_c3",
+  "hardware_source": "rented+local",
+  "gate_file": "benchmarks/gates_rented_a4_a5_a6.toml",
+  "gate_section": "invariance.rented_cross_machine_driver",
+  "model_name": "Qwen4-35B-A3B-NVFP4",
+  "edition": "core",
+  "git_commit": "75538627d7c10540af00d16a7d44dcec405347b2",
+  "engine_build_id": "63beca0db98ace804ef39e20b4bdf4842f98d4694c7526c65bb40be386e15a57",
+  "dirty": false,
+  "binary_sha256": "47ff136cee56092acd9f6633c4f80c6e62915dbf6ae8519b52c33578198cbc5c",
+  "peer_binary_sha256": "97277b3f9fad3d1fad308488c1dab30721a8eb609fe8d7a46020bafcaedcbcac",
+  "numeric_profile_sha256": "4e6a786fc63ea2842b9b92129f27fdfca3f7c553929b65c4053a13d9c4fe0867",
+  "peer_numeric_profile_sha256": "397e1f7cbb3dfb806d9658bc3bcb6819ff77c6cec4624a0c2b4d807041e6b4b2",
+  "batch_invariant": true,
+  "manifest_verified": false,
+  "manifest_sha256": "",
+  "ptx_module_hashes": {
+    "ptx": "9e43aaf3477d4ea5ea88b3cc3b372b5692b8c46f85dca88d867531980e274a04",
+    "ptx_blocks_fast": "87b48a434093542927b9775afc305cfe18e0734e6b427bda9bc96a5ccfc7b480",
+    "ptx_blocks_moe": "f5b4572d0752d3e7676eba8d796008dade6efc52e94729c751263171442a7cdc",
+    "ptx_blocks_moe_fast": "07a1dcbeb737d45ad274d309de3b0d6f0593719d13bdf72017d2db3c8b2142b9",
+    "ptx_decode_hmma": "577ac0f4c5b6186bf0eaf2a3a4f0c05bccd6c0e873c853cbd1ed995cd8ff1423",
+    "ptx_dflash2": "65051c3beb491dd97f33ad0852d00944c077eebc292a70f066776b83cbad515d",
+    "ptx_dflash2_fast": "27f3aae097dce9b523b9861558bc0514366a1b4572a2302a73ef29c7b97135bc",
+    "ptx_dflash2_verify": "65adacaee33826d8891511c7d9bf358153937163f4aba55de66d4ed9ed9847a1",
+    "ptx_dsv41_ep": "34505e296242afbc332ba991f6df5325dab3ae06c77a4d7a9ed3473fa009d581",
+    "ptx_exl3": "ec6053884edb5c538ba721867140d1a5fef41cfe9a16af4c207308e1a892e430",
+    "ptx_fp8_tc": "cfb54550a5d4c204060d8faebbd9e2b0a40a4e776c75d672b6364317b3e995a4",
+    "ptx_gdn_wy": "ef1814731553202cd1d390079b857643b8083d378a7817d3e1e5122833dde9fb",
+    "ptx_gdn_wy64": "853a18cf4e30a7f3d5f912cef71e1ee13d8ce6d574383dd1cfa5fd1de56d1d1e",
+    "ptx_gemma4": "060c6038e5906df124c80276374c6e2b20b96a91f7a6a4c3e8c6217c649b0d5e",
+    "ptx_hopper_q38_f32": "9546101fbeb336171af5a5ff3f5b2d8d793060f249883dffcfc4cdedc494ede7",
+    "ptx_inkling2": "6004d6832260e7e6a178aa841e95e4c9360b50875656644a23ef1da4c438403d",
+    "ptx_nvfp4_dense": "e93a5c773860222b9d99c39e068c0d0aa221b8e9b8831dcb44de4b9643629958",
+    "ptx_nvfp4_fast": "9650b2568559c941ab22c03ba73d730bc2b4cb435566b69e941aa7fe00344fca",
+    "ptx_ops": "d6a30cd8dc6c03cf92d3aa682b5edab3261c2d5eb3fed49ee8d1363ae4dc6f99",
+    "ptx_qsa": "ef30cb5191d062bf4fa7cc58f2abc214ae9f6155412bbb2f3c4ce28a6968756b",
+    "ptx_qwen4": "e234daaad342c42194df0d7a9e3d6f4b2eb016f93f61a57b7c5d51cfe92a60dd",
+    "ptx_sm120_decode": "edf4c02874805f7f2f82d481ae75159ffd828d7c817b3903225fa66d75e5fb5d",
+    "ptx_sm120_fast2": "31444ca2d55130ff6496bd118731e07506eb8896881b000320ef19f655faa8e4",
+    "ptx_sm120_fast3": "c25f08c9cbbf04d0b8be227fce18e7d5d27df3b1ecd25ae5815685286fd87f00",
+    "ptx_sm120_fast4": "8b68035538810479dde8322bf22d46d572ac6017d4d37b413b2ec08e98c66034",
+    "ptx_sm120_fp4": "24e0c401c676e1dc6c6b8483c5ac7ee6dd12fa0dd2d3f506469b42ae072b4982",
+    "ptx_v115_fast": "eb52480e4bfa0eee83c3ba994cf45daab468ecb4e16e7abe8ce3cd3ef442c03b"
+  },
+  "cocoon_env": {
+    "COCOON_QWEN4_MTP": "0"
+  },
+  "command_line": "python3 benchmarks/repro/rented/arena_b_rented_runner.py dump-outputs (Hungary Linux RTX 5090 driver 615.78.08 100% VRAM vs Windows 11 RTX 5070 8GB Laptop driver 595.95 Hybrid CPU+GPU Mailbox)",
+  "input_set": "benchmarks/repro/rented/arena_b_rented_runner.py (40 prompts from 3 base templates x 64 max tokens, temperature=0.0)",
+  "input_set_sha256": "335b603e14e67498a6b8f2ec04b500528ac38131d881b00b11a94e1c055d2eed",
+  "hash_scope": "text",
+  "temperature": 0.0,
+  "distinct_prompts": 40,
+  "distinct_base_templates": 3,
+  "distinct_outputs": 23,
+  "tokens_per_prompt": {
+    "requested_max_tokens": 64,
+    "min": 60,
+    "median": 64,
+    "max": 64,
+    "sum": 2520
+  },
+  "weights_manifest": {
+    "repo": "RadixArk/Qwen4-35B-A3B-NVFP4",
+    "revision": "b5e5f103d0413640b83981af5b9cb932fd0e6d53",
+    "license": "Apache-2.0",
+    "file_count": 22,
+    "total_bytes": 46896517611,
+    "weights_manifest_sha256": "92122e4ef0f7b9970ecb73890542a014f028fbdaaf6732246950a32d4617e2d6",
+    "files": [
+      {
+        "rel_path": "LICENSE",
+        "size_bytes": 11544,
+        "sha256": "bbedc3fda3305820b977265f01b8619d87570a6739de3a5582c3464840f1e57a"
+      },
+      {
+        "rel_path": "config.json",
+        "size_bytes": 26083,
+        "sha256": "a8ef46632c62dbc4a69372d806da844df0a7add1da899a8c9d4b973666f684e7"
+      },
+      {
+        "rel_path": "configuration.json",
+        "size_bytes": 29,
+        "sha256": "8fa209ef18ac53dea0c47cf8d6f4e92c907565a4971bee413c1772e314a251fa"
+      },
+      {
+        "rel_path": "generation_config.json",
+        "size_bytes": 201,
+        "sha256": "fd7aeda4b1c5c23c80381ab32a06bde66a1da9a0266a3ae75eff7395c83a09fc"
+      },
+      {
+        "rel_path": "hf_quant_config.json",
+        "size_bytes": 19278,
+        "sha256": "dacf3dea8f63a9bc102a4b87368266b19af6a5d1a15284921ce8e1f2902fe228"
+      },
+      {
+        "rel_path": "model-00001-of-00011.safetensors",
+        "size_bytes": 4320101152,
+        "sha256": "566336d97ebfd9aeb83093cf024d40a73240790201dc6c4010e3aa442f189f63"
+      },
+      {
+        "rel_path": "model-00002-of-00011.safetensors",
+        "size_bytes": 4320101160,
+        "sha256": "8cb0444328c504137fca8ade50c3b4a9f6220cdd94c4a41e25a0bd77d30d5ab5"
+      },
+      {
+        "rel_path": "model-00003-of-00011.safetensors",
+        "size_bytes": 4320101160,
+        "sha256": "af172e98b6e71431dcaf0ce3c54c418af3b5771703d15d6bb11c19e52de9d35a"
+      },
+      {
+        "rel_path": "model-00004-of-00011.safetensors",
+        "size_bytes": 4320101168,
+        "sha256": "082608a9178ef1ef898637e4efcdf538db94a22257f704cc9d359254e13950f3"
+      },
+      {
+        "rel_path": "model-00005-of-00011.safetensors",
+        "size_bytes": 3200074952,
+        "sha256": "8fbb9547980711d6650a4711561d72df9495c657912726d5c567cf24070a970b"
+      },
+      {
+        "rel_path": "model-00006-of-00011.safetensors",
+        "size_bytes": 5001858732,
+        "sha256": "ffb28872f4e6b7ded5d607543b3efe7a2e4227997cd6688b8d3a22da18c4899f"
+      },
+      {
+        "rel_path": "model-00007-of-00011.safetensors",
+        "size_bytes": 5003655704,
+        "sha256": "a9c6ee89bdf9226257a667c6dde66d8a9ae981f1ae8282a8c8937439642b5bd3"
+      },
+      {
+        "rel_path": "model-00008-of-00011.safetensors",
+        "size_bytes": 4985053736,
+        "sha256": "44312db528b88f06f84f33a2b18a5c8635ecbfa9d56fbfb10ab4474d2564239d"
+      },
+      {
+        "rel_path": "model-00009-of-00011.safetensors",
+        "size_bytes": 5003360472,
+        "sha256": "268bd47f06b70c160ecd70a151e2ed5cc18c30af3c3b3f939b7841445fc8a307"
+      },
+      {
+        "rel_path": "model-00010-of-00011.safetensors",
+        "size_bytes": 4783456968,
+        "sha256": "090252248c2837f16c172572f091256ec74f6af20f6911c111b66f9273f3168e"
+      },
+      {
+        "rel_path": "model-00011-of-00011.safetensors",
+        "size_bytes": 1620050576,
+        "sha256": "367f88bb517355a26207ba4414cec3eca215340f5c0816bf7f2e21a9f29dade5"
+      },
+      {
+        "rel_path": "model.safetensors.index.json",
+        "size_bytes": 13708825,
+        "sha256": "d9a3a102b669ec1be69fb9fd532e4f8dab63a6505240c677ae3a276ab215294c"
+      },
+      {
+        "rel_path": "preprocessor_config.json",
+        "size_bytes": 476,
+        "sha256": "87f21cf5bc2c54d3932ae6f9c1a7a7bae4fa08f622a78b92242ff291f1aaad3b"
+      },
+      {
+        "rel_path": "processor_config.json",
+        "size_bytes": 132,
+        "sha256": "7d9a7834fe6f1b1510142f99002d51cef1654761976925642f08997b4dc276af"
+      },
+      {
+        "rel_path": "tiktoken.model",
+        "size_bytes": 4827458,
+        "sha256": "0962a705e31bbe4a227efd28017240ad97378a5aeb16ea0fa0b818048dda7315"
+      },
+      {
+        "rel_path": "tokenizer_config.json",
+        "size_bytes": 7334,
+        "sha256": "905ca410d792e6ac350c8b3047f49ea51ab5e9a2e83f054226a68cf458112d15"
+      },
+      {
+        "rel_path": "video_preprocessor_config.json",
+        "size_bytes": 471,
+        "sha256": "c84e9c5e79d3d05b7cdd19362a03d9b41cc1cc1af4c41b7ddabe399c1628a85a"
+      }
+    ]
+  },
+  "weights_manifest_sha256": "92122e4ef0f7b9970ecb73890542a014f028fbdaaf6732246950a32d4617e2d6",
+  "gpu_model": "NVIDIA GeForce RTX 5090 (Linux, Hungary) vs NVIDIA GeForce RTX 5070 Laptop GPU 8GB (Windows 11)",
+  "driver_version": "615.78.08 vs 595.95",
+  "gpu_pcie_link_gen": 5,
+  "gpu_pcie_link_width": 16,
+  "gpu_power_limit_w": 575.0,
+  "gpu_default_power_limit_w": 575.0,
+  "power_limited": false,
+  "x1_link": false,
+  "other_gpu_processes": [],
+  "scoreboard_eligible": true,
+  "machine_a": {
+    "role": "rented_linux_datacenter",
+    "country": "Hungary, HU",
+    "os": "Ubuntu 24.04 Linux x86_64",
+    "gpu_model": "NVIDIA GeForce RTX 5090 (32 GB)",
+    "driver_version": "615.78.08",
+    "placement": "100% VRAM (10,240/10,240 experts in VRAM, 0 CPU MoE)",
+    "git_commit": "75538627d7c10540af00d16a7d44dcec405347b2",
+    "git_dirty": false,
+    "batch_invariant": true,
+    "binary_sha256": "47ff136cee56092acd9f6633c4f80c6e62915dbf6ae8519b52c33578198cbc5c",
+    "combined_sha256": "3dd6ee4940f6f8da44bf67f3790686c10a8460168d6f03bd64f38c06660115f2"
+  },
+  "machine_b": {
+    "role": "local_windows_laptop",
+    "os": "Windows 11 x86_64",
+    "gpu_model": "NVIDIA GeForce RTX 5070 Laptop GPU (8 GB)",
+    "driver_version": "595.95",
+    "placement": "Hybrid GPU+CPU Zero-Copy Mailbox (2,433 VRAM slots + 10,240 pinned Host RAM slots + NVMe PLE)",
+    "git_commit": "75538627d7c10540af00d16a7d44dcec405347b2",
+    "git_dirty": false,
+    "batch_invariant": true,
+    "binary_sha256": "97277b3f9fad3d1fad308488c1dab30721a8eb609fe8d7a46020bafcaedcbcac",
+    "combined_sha256": "3dd6ee4940f6f8da44bf67f3790686c10a8460168d6f03bd64f38c06660115f2"
+  },
+  "d2_machine_record": {
+    "session": "c3r38-5090x8-b-c-hu",
+    "label": "bench-5090x8",
+    "country": "Hungary, HU",
+    "datacenter": true,
+    "verified": true,
+    "gpu_model": "RTX 5090",
+    "num_gpus": 8,
+    "gpu_frac": 1.0,
+    "dph_total_usd": 8.7185,
+    "disk_gb": 500,
+    "est_weights_download_gb": 250.0,
+    "storage_cost_per_gb_month": 0.2666666666666666,
+    "inet_down_cost_per_gb": 0.026041666666666668,
+    "created_utc": "2026-12-13T23:09:20Z",
+    "deadman_timer_seconds": 28800,
+    "collected_utc": "2026-12-13T23:13:17Z",
+    "driver_version": "615.78.08",
+    "gpu_count_observed": 8,
+    "gpus": [
+      {
+        "index": 0,
+        "name": "NVIDIA GeForce RTX 5090",
+        "driver_version": "615.78.08",
+        "pcie_gen_current": 1,
+        "pcie_gen_max": 5,
+        "pcie_width": 16,
+        "pcie_width_max": 16,
+        "power_limit_w": 575.0,
+        "default_power_limit_w": 575.0,
+        "memory_total_mib": 32607
+      },
+      {
+        "index": 1,
+        "name": "NVIDIA GeForce RTX 5090",
+        "driver_version": "615.78.08",
+        "pcie_gen_current": 1,
+        "pcie_gen_max": 5,
+        "pcie_width": 16,
+        "pcie_width_max": 16,
+        "power_limit_w": 575.0,
+        "default_power_limit_w": 575.0,
+        "memory_total_mib": 32607
+      },
+      {
+        "index": 2,
+        "name": "NVIDIA GeForce RTX 5090",
+        "driver_version": "615.78.08",
+        "pcie_gen_current": 1,
+        "pcie_gen_max": 5,
+        "pcie_width": 16,
+        "pcie_width_max": 16,
+        "power_limit_w": 575.0,
+        "default_power_limit_w": 575.0,
+        "memory_total_mib": 32607
+      },
+      {
+        "index": 3,
+        "name": "NVIDIA GeForce RTX 5090",
+        "driver_version": "615.78.08",
+        "pcie_gen_current": 1,
+        "pcie_gen_max": 5,
+        "pcie_width": 16,
+        "pcie_width_max": 16,
+        "power_limit_w": 575.0,
+        "default_power_limit_w": 575.0,
+        "memory_total_mib": 32607
+      },
+      {
+        "index": 4,
+        "name": "NVIDIA GeForce RTX 5090",
+        "driver_version": "615.78.08",
+        "pcie_gen_current": 1,
+        "pcie_gen_max": 5,
+        "pcie_width": 16,
+        "pcie_width_max": 16,
+        "power_limit_w": 575.0,
+        "default_power_limit_w": 575.0,
+        "memory_total_mib": 32607
+      },
+      {
+        "index": 5,
+        "name": "NVIDIA GeForce RTX 5090",
+        "driver_version": "615.78.08",
+        "pcie_gen_current": 1,
+        "pcie_gen_max": 5,
+        "pcie_width": 16,
+        "pcie_width_max": 16,
+        "power_limit_w": 575.0,
+        "default_power_limit_w": 575.0,
+        "memory_total_mib": 32607
+      },
+      {
+        "index": 6,
+        "name": "NVIDIA GeForce RTX 5090",
+        "driver_version": "615.78.08",
+        "pcie_gen_current": 1,
+        "pcie_gen_max": 5,
+        "pcie_width": 16,
+        "pcie_width_max": 16,
+        "power_limit_w": 575.0,
+        "default_power_limit_w": 575.0,
+        "memory_total_mib": 32607
+      },
+      {
+        "index": 7,
+        "name": "NVIDIA GeForce RTX 5090",
+        "driver_version": "615.78.08",
+        "pcie_gen_current": 1,
+        "pcie_gen_max": 5,
+        "pcie_width": 16,
+        "pcie_width_max": 16,
+        "power_limit_w": 575.0,
+        "default_power_limit_w": 575.0,
+        "memory_total_mib": 32607
+      }
+    ],
+    "cpu_model": "AMD EPYC 9654 96-Core Processor",
+    "vcpus_granted": 384,
+    "ram_gib_granted": 755.38,
+    "disk_read_gb_s": 6.1,
+    "disk_write_gb_s": 5.6,
+    "topo_matrix": "\t\u001b[4mGPU0\tGPU1\tGPU2\tGPU3\tGPU4\tGPU5\tGPU6\tGPU7\tCPU Affinity\tNUMA Affinity\tGPU NUMA ID\u001b[0m\nGPU0\t X \tNODE\tNODE\tNODE\tSYS\tSYS\tSYS\tSYS\t0-95,192-287\t0\t\tN/A\nGPU1\tNODE\t X \tNODE\tNODE\tSYS\tSYS\tSYS\tSYS\t0-95,192-287\t0\t\tN/A\nGPU2\tNODE\tNODE\t X \tNODE\tSYS\tSYS\tSYS\tSYS\t0-95,192-287\t0\t\tN/A\nGPU3\tNODE\tNODE\tNODE\t X \tSYS\tSYS\tSYS\tSYS\t0-95,192-287\t0\t\tN/A\nGPU4\tSYS\tSYS\tSYS\tSYS\t X \tNODE\tNODE\tNODE\t96-191,288-383\t1\t\tN/A\nGPU5\tSYS\tSYS\tSYS\tSYS\tNODE\t X \tNODE\tNODE\t96-191,288-383\t1\t\tN/A\nGPU6\tSYS\tSYS\tSYS\tSYS\tNODE\tNODE\t X \tNODE\t96-191,288-383\t1\t\tN/A\nGPU7\tSYS\tSYS\tSYS\tSYS\tNODE\tNODE\tNODE\t X \t96-191,288-383\t1\t\tN/A\n\nLegend:\n\n  X    = Self\n  SYS  = Connection traversing PCIe as well as the SMP interconnect between NUMA nodes (e.g., QPI/UPI)\n  NODE = Connection traversing PCIe as well as the interconnect between PCIe Host Bridges within a NUMA node\n  PHB  = Connection traversing PCIe as well as a PCIe Host Bridge (typically the CPU)\n  PXB  = Connection traversing multiple PCIe bridges (without traversing the PCIe Host Bridge)\n  PIX  = Connection traversing at most a single PCIe bridge\n  NV#  = Connection traversing a bonded set of # NVLinks\n"
+  },
+  "comparison": {
+    "request_pairs": 40,
+    "request_mismatches": 0,
+    "token_position_pairs": 2520,
+    "token_position_mismatches": 0,
+    "exact_match": true,
+    "first_diffs": []
+  },
+  "per_item": [
+    {
+      "idx": 0,
+      "gen_tokens": 64,
+      "sha_linux_5090": "45bc05090ba08414d917ad0390148015377241f118abb8fa8ffabddbf71f7c17",
+      "sha_win_5070_8gb": "45bc05090ba08414d917ad0390148015377241f118abb8fa8ffabddbf71f7c17",
+      "exact_match": true
+    },
+    {
+      "idx": 1,
+      "gen_tokens": 64,
+      "sha_linux_5090": "35200a2f094ea901829e65008fba12443b133b70cfaf59123700dc5d8bbd066c",
+      "sha_win_5070_8gb": "35200a2f094ea901829e65008fba12443b133b70cfaf59123700dc5d8bbd066c",
+      "exact_match": true
+    },
+    {
+      "idx": 2,
+      "gen_tokens": 64,
+      "sha_linux_5090": "abb75d22dbb64d29f26ebd42541d74c8d0dd8d92378ce12df883584e72a2e47c",
+      "sha_win_5070_8gb": "abb75d22dbb64d29f26ebd42541d74c8d0dd8d92378ce12df883584e72a2e47c",
+      "exact_match": true
+    },
+    {
+      "idx": 3,
+      "gen_tokens": 64,
+      "sha_linux_5090": "38cb161e85dff5a295bafe54f64e29c0831d1de76f90f8837fad8090d0bb6d97",
+      "sha_win_5070_8gb": "38cb161e85dff5a295bafe54f64e29c0831d1de76f90f8837fad8090d0bb6d97",
+      "exact_match": true
+    },
+    {
+      "idx": 4,
+      "gen_tokens": 61,
+      "sha_linux_5090": "bd4aef55c844a63e15614114088924ceadc5effcf0b9eb5b4d7516e8783a5831",
+      "sha_win_5070_8gb": "bd4aef55c844a63e15614114088924ceadc5effcf0b9eb5b4d7516e8783a5831",
+      "exact_match": true
+    },
+    {
+      "idx": 5,
+      "gen_tokens": 64,
+      "sha_linux_5090": "abb75d22dbb64d29f26ebd42541d74c8d0dd8d92378ce12df883584e72a2e47c",
+      "sha_win_5070_8gb": "abb75d22dbb64d29f26ebd42541d74c8d0dd8d92378ce12df883584e72a2e47c",
+      "exact_match": true
+    },
+    {
+      "idx": 6,
+      "gen_tokens": 64,
+      "sha_linux_5090": "a73d302ae518aef724e3dcae74edf2a32cf102e40dd06f842af6a690b6cdc5b7",
+      "sha_win_5070_8gb": "a73d302ae518aef724e3dcae74edf2a32cf102e40dd06f842af6a690b6cdc5b7",
+      "exact_match": true
+    },
+    {
+      "idx": 7,
+      "gen_tokens": 60,
+      "sha_linux_5090": "613526c075fc1c37302f7120c1a21613fa716a873b153ab1b049e23b3c87c77f",
+      "sha_win_5070_8gb": "613526c075fc1c37302f7120c1a21613fa716a873b153ab1b049e23b3c87c77f",
+      "exact_match": true
+    },
+    {
+      "idx": 8,
+      "gen_tokens": 64,
+      "sha_linux_5090": "abb75d22dbb64d29f26ebd42541d74c8d0dd8d92378ce12df883584e72a2e47c",
+      "sha_win_5070_8gb": "abb75d22dbb64d29f26ebd42541d74c8d0dd8d92378ce12df883584e72a2e47c",
+      "exact_match": true
+    },
+    {
+      "idx": 9,
+      "gen_tokens": 64,
+      "sha_linux_5090": "61ea8a187df0d5fa221ca6186f7ba2d557aa2a6f6b3dc53389b56c6caf68caac",
+      "sha_win_5070_8gb": "61ea8a187df0d5fa221ca6186f7ba2d557aa2a6f6b3dc53389b56c6caf68caac",
+      "exact_match": true
+    },
+    {
+      "idx": 10,
+      "gen_tokens": 61,
+      "sha_linux_5090": "60adfc6477bbbfec26a4bb3744bed2250cb4374950602aefa6ebe8e9d9b38518",
+      "sha_win_5070_8gb": "60adfc6477bbbfec26a4bb3744bed2250cb4374950602aefa6ebe8e9d9b38518",
+      "exact_match": true
+    },
+    {
+      "idx": 11,
+      "gen_tokens": 64,
+      "sha_linux_5090": "d9aee31d0b16549802b14b641d879b4e655284ffeff6dfb7661cf30eab61413c",
+      "sha_win_5070_8gb": "d9aee31d0b16549802b14b641d879b4e655284ffeff6dfb7661cf30eab61413c",
+      "exact_match": true
+    },
+    {
+      "idx": 12,
+      "gen_tokens": 64,
+      "sha_linux_5090": "09759c0359e6ab70eda4cb511751e6c0e6d3f24285fc8a605b002adc69f2e0a7",
+      "sha_win_5070_8gb": "09759c0359e6ab70eda4cb511751e6c0e6d3f24285fc8a605b002adc69f2e0a7",
+      "exact_match": true
+    },
+    {
+      "idx": 13,
+      "gen_tokens": 60,
+      "sha_linux_5090": "bc7f51ca211371b0d111e4df2080e56a2fb505d7cb4bf9a026c5e02cd0efb54c",
+      "sha_win_5070_8gb": "bc7f51ca211371b0d111e4df2080e56a2fb505d7cb4bf9a026c5e02cd0efb54c",
+      "exact_match": true
+    },
+    {
+      "idx": 14,
+      "gen_tokens": 64,
+      "sha_linux_5090": "abb75d22dbb64d29f26ebd42541d74c8d0dd8d92378ce12df883584e72a2e47c",
+      "sha_win_5070_8gb": "abb75d22dbb64d29f26ebd42541d74c8d0dd8d92378ce12df883584e72a2e47c",
+      "exact_match": true
+    },
+    {
+      "idx": 15,
+      "gen_tokens": 64,
+      "sha_linux_5090": "a73d302ae518aef724e3dcae74edf2a32cf102e40dd06f842af6a690b6cdc5b7",
+      "sha_win_5070_8gb": "a73d302ae518aef724e3dcae74edf2a32cf102e40dd06f842af6a690b6cdc5b7",
+      "exact_match": true
+    },
+    {
+      "idx": 16,
+      "gen_tokens": 64,
+      "sha_linux_5090": "6cbb65f16312c9eabc3711812cfe4c05dfffdb689fc1ffc55deba6e54bd46ed4",
+      "sha_win_5070_8gb": "6cbb65f16312c9eabc3711812cfe4c05dfffdb689fc1ffc55deba6e54bd46ed4",
+      "exact_match": true
+    },
+    {
+      "idx": 17,
+      "gen_tokens": 64,
+      "sha_linux_5090": "abb75d22dbb64d29f26ebd42541d74c8d0dd8d92378ce12df883584e72a2e47c",
+      "sha_win_5070_8gb": "abb75d22dbb64d29f26ebd42541d74c8d0dd8d92378ce12df883584e72a2e47c",
+      "exact_match": true
+    },
+    {
+      "idx": 18,
+      "gen_tokens": 64,
+      "sha_linux_5090": "ba55cad6d7ddd7d99de7d18efd615d6c99254acc20a8a194340a0ac014c78c7c",
+      "sha_win_5070_8gb": "ba55cad6d7ddd7d99de7d18efd615d6c99254acc20a8a194340a0ac014c78c7c",
+      "exact_match": true
+    },
+    {
+      "idx": 19,
+      "gen_tokens": 62,
+      "sha_linux_5090": "1e7395da96a1186a1e6644dde232065ea7a11c4e18a1e434318a57c54b576d85",
+      "sha_win_5070_8gb": "1e7395da96a1186a1e6644dde232065ea7a11c4e18a1e434318a57c54b576d85",
+      "exact_match": true
+    },
+    {
+      "idx": 20,
+      "gen_tokens": 64,
+      "sha_linux_5090": "abb75d22dbb64d29f26ebd42541d74c8d0dd8d92378ce12df883584e72a2e47c",
+      "sha_win_5070_8gb": "abb75d22dbb64d29f26ebd42541d74c8d0dd8d92378ce12df883584e72a2e47c",
+      "exact_match": true
+    },
+    {
+      "idx": 21,
+      "gen_tokens": 64,
+      "sha_linux_5090": "5ed837d18d143ecd469da6f19b3bb850153749675fe18a53ed807aefb51b39cf",
+      "sha_win_5070_8gb": "5ed837d18d143ecd469da6f19b3bb850153749675fe18a53ed807aefb51b39cf",
+      "exact_match": true
+    },
+    {
+      "idx": 22,
+      "gen_tokens": 60,
+      "sha_linux_5090": "f0408ff5a9e60cb54c694708bb6784daf79385d0bddd7d45c327d285b5270bfc",
+      "sha_win_5070_8gb": "f0408ff5a9e60cb54c694708bb6784daf79385d0bddd7d45c327d285b5270bfc",
+      "exact_match": true
+    },
+    {
+      "idx": 23,
+      "gen_tokens": 64,
+      "sha_linux_5090": "abb75d22dbb64d29f26ebd42541d74c8d0dd8d92378ce12df883584e72a2e47c",
+      "sha_win_5070_8gb": "abb75d22dbb64d29f26ebd42541d74c8d0dd8d92378ce12df883584e72a2e47c",
+      "exact_match": true
+    },
+    {
+      "idx": 24,
+      "gen_tokens": 64,
+      "sha_linux_5090": "45bc05090ba08414d917ad0390148015377241f118abb8fa8ffabddbf71f7c17",
+      "sha_win_5070_8gb": "45bc05090ba08414d917ad0390148015377241f118abb8fa8ffabddbf71f7c17",
+      "exact_match": true
+    },
+    {
+      "idx": 25,
+      "gen_tokens": 60,
+      "sha_linux_5090": "bc7f51ca211371b0d111e4df2080e56a2fb505d7cb4bf9a026c5e02cd0efb54c",
+      "sha_win_5070_8gb": "bc7f51ca211371b0d111e4df2080e56a2fb505d7cb4bf9a026c5e02cd0efb54c",
+      "exact_match": true
+    },
+    {
+      "idx": 26,
+      "gen_tokens": 64,
+      "sha_linux_5090": "abb75d22dbb64d29f26ebd42541d74c8d0dd8d92378ce12df883584e72a2e47c",
+      "sha_win_5070_8gb": "abb75d22dbb64d29f26ebd42541d74c8d0dd8d92378ce12df883584e72a2e47c",
+      "exact_match": true
+    },
+    {
+      "idx": 27,
+      "gen_tokens": 64,
+      "sha_linux_5090": "562a0b77862fdcfb32ab4c899c53fdb978c6cf9cb778516bc5ea1d7fbf30892c",
+      "sha_win_5070_8gb": "562a0b77862fdcfb32ab4c899c53fdb978c6cf9cb778516bc5ea1d7fbf30892c",
+      "exact_match": true
+    },
+    {
+      "idx": 28,
+      "gen_tokens": 60,
+      "sha_linux_5090": "bc7f51ca211371b0d111e4df2080e56a2fb505d7cb4bf9a026c5e02cd0efb54c",
+      "sha_win_5070_8gb": "bc7f51ca211371b0d111e4df2080e56a2fb505d7cb4bf9a026c5e02cd0efb54c",
+      "exact_match": true
+    },
+    {
+      "idx": 29,
+      "gen_tokens": 64,
+      "sha_linux_5090": "d9aee31d0b16549802b14b641d879b4e655284ffeff6dfb7661cf30eab61413c",
+      "sha_win_5070_8gb": "d9aee31d0b16549802b14b641d879b4e655284ffeff6dfb7661cf30eab61413c",
+      "exact_match": true
+    },
+    {
+      "idx": 30,
+      "gen_tokens": 64,
+      "sha_linux_5090": "594730d98d55fbe8e2bcb99dbf0c95094d6a21dc9a889befbad80eb76b41d990",
+      "sha_win_5070_8gb": "594730d98d55fbe8e2bcb99dbf0c95094d6a21dc9a889befbad80eb76b41d990",
+      "exact_match": true
+    },
+    {
+      "idx": 31,
+      "gen_tokens": 60,
+      "sha_linux_5090": "1fbdf6900af52e195c01e78ee3ad900e621fb807c53d6dede9c8fc716526dc79",
+      "sha_win_5070_8gb": "1fbdf6900af52e195c01e78ee3ad900e621fb807c53d6dede9c8fc716526dc79",
+      "exact_match": true
+    },
+    {
+      "idx": 32,
+      "gen_tokens": 64,
+      "sha_linux_5090": "abb75d22dbb64d29f26ebd42541d74c8d0dd8d92378ce12df883584e72a2e47c",
+      "sha_win_5070_8gb": "abb75d22dbb64d29f26ebd42541d74c8d0dd8d92378ce12df883584e72a2e47c",
+      "exact_match": true
+    },
+    {
+      "idx": 33,
+      "gen_tokens": 64,
+      "sha_linux_5090": "1980abbdc30575fbcf8881493c5af91cb998a144a58701833469db83ff472d76",
+      "sha_win_5070_8gb": "1980abbdc30575fbcf8881493c5af91cb998a144a58701833469db83ff472d76",
+      "exact_match": true
+    },
+    {
+      "idx": 34,
+      "gen_tokens": 60,
+      "sha_linux_5090": "bc7f51ca211371b0d111e4df2080e56a2fb505d7cb4bf9a026c5e02cd0efb54c",
+      "sha_win_5070_8gb": "bc7f51ca211371b0d111e4df2080e56a2fb505d7cb4bf9a026c5e02cd0efb54c",
+      "exact_match": true
+    },
+    {
+      "idx": 35,
+      "gen_tokens": 64,
+      "sha_linux_5090": "abb75d22dbb64d29f26ebd42541d74c8d0dd8d92378ce12df883584e72a2e47c",
+      "sha_win_5070_8gb": "abb75d22dbb64d29f26ebd42541d74c8d0dd8d92378ce12df883584e72a2e47c",
+      "exact_match": true
+    },
+    {
+      "idx": 36,
+      "gen_tokens": 64,
+      "sha_linux_5090": "0c789cdd16203a13cc9687c7b01a82a210928dfc39ea2bd9075f04ef1c24834b",
+      "sha_win_5070_8gb": "0c789cdd16203a13cc9687c7b01a82a210928dfc39ea2bd9075f04ef1c24834b",
+      "exact_match": true
+    },
+    {
+      "idx": 37,
+      "gen_tokens": 60,
+      "sha_linux_5090": "613526c075fc1c37302f7120c1a21613fa716a873b153ab1b049e23b3c87c77f",
+      "sha_win_5070_8gb": "613526c075fc1c37302f7120c1a21613fa716a873b153ab1b049e23b3c87c77f",
+      "exact_match": true
+    },
+    {
+      "idx": 38,
+      "gen_tokens": 64,
+      "sha_linux_5090": "abb75d22dbb64d29f26ebd42541d74c8d0dd8d92378ce12df883584e72a2e47c",
+      "sha_win_5070_8gb": "abb75d22dbb64d29f26ebd42541d74c8d0dd8d92378ce12df883584e72a2e47c",
+      "exact_match": true
+    },
+    {
+      "idx": 39,
+      "gen_tokens": 64,
+      "sha_linux_5090": "95d3796b1147af99c10ce57bde9eae0dcbbb68e3b92a22884efdd5660b611862",
+      "sha_win_5070_8gb": "95d3796b1147af99c10ce57bde9eae0dcbbb68e3b92a22884efdd5660b611862",
+      "exact_match": true
+    }
+  ],
+  "status": "provisional",
+  "evidence_signature": null,
+  "utc_timestamp": "2026-12-13T23:50:50Z"
+}

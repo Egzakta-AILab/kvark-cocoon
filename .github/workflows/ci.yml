@@ -1,0 +1,151 @@
+name: Kvark Cocoon CI
+
+on:
+  push:
+    branches: [main, "release/**", "cycle-*", enterprise-server]
+  pull_request:
+    branches: [main, "release/**", "cycle-*", enterprise-server]
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: "-D warnings"
+
+jobs:
+  invariants:
+    name: Zero-Crate & Strict-ASCII PTX Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify zero external Rust crates
+        shell: python3 {0}
+        run: |
+          import pathlib, sys
+          bad = []
+          for p in sorted(pathlib.Path("crates").glob("*/Cargo.toml")):
+              in_deps = False
+              for idx, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+                  s = line.strip()
+                  if s.startswith("["):
+                      in_deps = s in ("[dependencies]", "[dev-dependencies]", "[build-dependencies]")
+                      continue
+                  if in_deps and s and not s.startswith("#"):
+                      if "workspace = true" not in s and "path =" not in s:
+                          bad.append(f"{p}:{idx}: {s}")
+          if bad:
+              print("ERROR: External Rust dependencies are forbidden:\n" + "\n".join(bad))
+              sys.exit(1)
+          print("PASS: 0 external Rust crates across all workspace Cargo.toml files.")
+
+      - name: Verify strictly ASCII PTX kernel bodies (ignore Rust comment lines)
+        shell: python3 {0}
+        run: |
+          import pathlib, sys
+          bad = []
+          for p in sorted(pathlib.Path("crates/cocoon-nv/src").glob("ptx*.rs")):
+              for ln, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+                  stripped = line.lstrip()
+                  if stripped.startswith(("//!", "///", "//")):
+                      continue
+                  if any(ord(ch) > 0x7F for ch in line):
+                      bad.append(f"{p}:{ln}: {stripped[:100]}")
+          if bad:
+              print("ERROR: Non-ASCII bytes in PTX kernel code break CUDA ptxas:\n" + "\n".join(bad))
+              sys.exit(1)
+          print("PASS: All embedded PTX kernel code lines are strictly ASCII (0x00..=0x7F).")
+
+      - name: Verify zero personal path or internal host leaks in code & public docs
+        shell: python3 {0}
+        run: |
+          import os, pathlib, re, sys
+          rx = re.compile(
+              r"(?:[A-Za-z]:\\Users\\|[A-Za-z]:/Users/|[A-Za-z]:\\Projects\\|[A-Za-z]:\\models\\|"
+              r"\b192\.168\.\d+\.\d+|\b10\.33\.\d+\.\d+|\b100\.69\.\d+\.\d+|"
+              r"gstatic\.com/antigravity)",
+              re.I,
+          )
+          is_public_repo = os.environ.get("GITHUB_REPOSITORY", "").endswith("/kvark-cocoon")
+          targets = []
+          for root in ["crates", "docs/public"]:
+              rp = pathlib.Path(root)
+              if not rp.exists():
+                  continue
+              if root == "docs/public" and not is_public_repo:
+                  # Private lab repo holds unredacted raw JSONs prior to export redaction.
+                  targets.extend(sorted(rp.glob("*.md")))
+              else:
+                  targets.extend(sorted(p for p in rp.rglob("*") if p.is_file()))
+          hits = []
+          for p in targets:
+              try:
+                  txt = p.read_text(encoding="utf-8")
+              except Exception:
+                  continue
+              for ln, line in enumerate(txt.splitlines(), 1):
+                  if rx.search(line):
+                      hits.append(f"{p}:{ln}: {line.strip()[:120]}")
+          if hits:
+              print("ERROR: Personal paths or internal hosts found:\n" + "\n".join(hits))
+              sys.exit(1)
+          print(f"PASS: 0 leak matches across {len(targets)} checked files.")
+
+  advisory-audits:
+    name: Advisory Audits (PDL & Evidence Provenance)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify PTX Programmatic Dependent Launch (PDL) static safety
+        continue-on-error: true
+        run: python3 scripts/check_pdl_safety.py
+      - name: Verify evidence traceability, Rule 5 provenance, and PTX freshness
+        continue-on-error: true
+        run: python3 scripts/verify_evidence_claims.py --strict
+
+  ptx-offline-assembly:
+    name: Offline PTX Assembly Check (sm_80, sm_86, sm_89, sm_90a, sm_120a)
+    needs: invariants
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    container:
+      image: nvidia/cuda:12.8.1-devel-ubuntu24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Python 3 for offline PTX harness
+        run: apt-get update && apt-get install -y --no-install-recommends python3
+      - name: Assemble all PTX modules with ptxas (CI-only, no GPU)
+        run: python3 scripts/check_ptxas_all.py .
+
+  build-and-test:
+    name: Build & Unit Tests (${{ matrix.os }})
+    needs: invariants
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Check full workspace (Linux & Windows)
+        if: matrix.os != 'macos-latest'
+        shell: bash
+        run: cargo check --workspace
+
+      - name: Check minimal single-user build (--no-default-features)
+        if: matrix.os != 'macos-latest'
+        shell: bash
+        run: RUSTFLAGS="-D warnings" cargo check --no-default-features -p cocoon-serve
+
+      - name: Check portable CLI suite (macOS Apple Silicon)
+        if: matrix.os == 'macos-latest'
+        run: cargo check -p cocoon-format -p cocoon-tok -p cocoon-rashomon -p cocoon-verify -p cocoon-horizon-calib
+
+      - name: Run CPU unit tests (Linux & Windows)
+        if: matrix.os != 'macos-latest'
+        run: cargo test -p cocoon-format -p cocoon-verify -p cocoon-tok -p cocoon-horizon-calib -- --nocapture
+
+      - name: Run CPU unit tests (macOS, skip Linux/Windows-only ECDSA test)
+        if: matrix.os == 'macos-latest'
+        run: cargo test -p cocoon-format -p cocoon-verify -p cocoon-tok -p cocoon-horizon-calib -- --skip attested_env_validation_and_manifest_gate --nocapture

@@ -1,0 +1,146 @@
+{
+  "name": "cocoon_r76_qwen4_off",
+  "mode": "ttft_2k",
+  "server_cmd": "/tmp/work_r76/infer-bin-core --model /tmp/models/qwen4-35b-a3b-nvfp4 --profile attested --max-seq 8192 --host 127.0.0.1 --port 18955 --no-ledger",
+  "request_result": {
+    "ttft_ms": 372.53,
+    "total_ms": 372.657,
+    "tpot_ms": 0.0,
+    "n_chunks": 1,
+    "prompt_tokens": 2158,
+    "completion_tokens": 1,
+    "t0_perf_s": 1597186.50145498,
+    "t_first_perf_s": 1597186.873985036,
+    "t1_perf_s": 1597186.874111978
+  },
+  "timeline": {
+    "wall_ms": 372.53,
+    "gpu_span_ms": 368.103,
+    "gpu_kernel_busy_ms": 363.611,
+    "gpu_kernel_sum_ms": 363.611,
+    "between_kernels_in_span_ms": 4.492,
+    "host_overhead_plus_gaps_ms": 8.919,
+    "total_kernel_launches": 5115,
+    "launches_per_prompt_token": 2.37,
+    "memcpy": {
+      "h2d_ms": 2.052,
+      "h2d_bytes": 26517676,
+      "h2d_calls": 18,
+      "d2h_ms": 0.003,
+      "d2h_bytes": 512,
+      "d2h_calls": 2,
+      "d2d_ms": 0.0,
+      "d2d_bytes": 0,
+      "d2d_calls": 0
+    },
+    "top_cuda_runtime_apis": [
+      {
+        "layer": "runtime",
+        "api": "cuLaunchKernel",
+        "calls": 5115,
+        "total_ms": 233.136
+      },
+      {
+        "layer": "runtime",
+        "api": "cuMemcpyHtoDAsync_v2",
+        "calls": 18,
+        "total_ms": 81.72
+      },
+      {
+        "layer": "runtime",
+        "api": "cuStreamSynchronize",
+        "calls": 1,
+        "total_ms": 37.961
+      },
+      {
+        "layer": "runtime",
+        "api": "cuMemsetD8Async",
+        "calls": 71,
+        "total_ms": 0.34
+      },
+      {
+        "layer": "runtime",
+        "api": "cuMemcpyDtoHAsync_v2",
+        "calls": 2,
+        "total_ms": 0.019
+      }
+    ],
+    "top_kernels": [
+      {
+        "name": "sm120_nvfp4_tc_prefill_128m128_2...",
+        "total_ms": 127.11,
+        "calls": 1236,
+        "avg_us": 102.84,
+        "pct_of_gpu_busy": 34.96,
+        "pct_of_wall": 34.12,
+        "dominant_geometry": "grid=(64,8,1) block=(256,1,1) regs=126 smem=41984"
+      },
+      {
+        "name": "q4_nvfp4_moe_prefill_wpt32_gu",
+        "total_ms": 95.273,
+        "calls": 120,
+        "avg_us": 793.94,
+        "pct_of_gpu_busy": 26.2,
+        "pct_of_wall": 25.57,
+        "dominant_geometry": "grid=(32,256,1) block=(128,1,1) regs=55 smem=11776"
+      },
+      {
+        "name": "q4_nvfp4_moe_prefill_wpt32_dow_4...",
+        "total_ms": 58.879,
+        "calls": 120,
+        "avg_us": 490.66,
+        "pct_of_gpu_busy": 16.19,
+        "pct_of_wall": 15.81,
+        "dominant_geometry": "grid=(128,256,1) block=(128,1,1) regs=40 smem=10368"
+      },
+      {
+        "name": "q4_hc_combine_norm_v4_quant_f3_1...",
+        "total_ms": 16.195,
+        "calls": 246,
+        "avg_us": 65.83,
+        "pct_of_gpu_busy": 4.45,
+        "pct_of_wall": 4.35,
+        "dominant_geometry": "grid=(4,1024,1) block=(128,1,1) regs=43 smem=16"
+      },
+      {
+        "name": "q4_moe_bucket_f32",
+        "total_ms": 13.678,
+        "calls": 120,
+        "avg_us": 113.98,
+        "pct_of_gpu_busy": 3.76,
+        "pct_of_wall": 3.67,
+        "dominant_geometry": "grid=(1,1,1) block=(256,1,1) regs=30 smem=32768"
+      },
+      {
+        "name": "q38_gqa_flash_prefill_tc_f32",
+        "total_ms": 6.493,
+        "calls": 20,
+        "avg_us": 324.67,
+        "pct_of_gpu_busy": 1.79,
+        "pct_of_wall": 1.74,
+        "dominant_geometry": "grid=(16,64,1) block=(128,1,1) regs=64 smem=21696"
+      },
+      {
+        "name": "q4_gdn_chunk64_wy_prep_f32",
+        "total_ms": 5.789,
+        "calls": 90,
+        "avg_us": 64.32,
+        "pct_of_gpu_busy": 1.59,
+        "pct_of_wall": 1.55,
+        "dominant_geometry": "grid=(32,16,1) block=(128,1,1) regs=48 smem=43520"
+      },
+      {
+        "name": "q4_moe_reduce8_f32",
+        "total_ms": 5.101,
+        "calls": 120,
+        "avg_us": 42.51,
+        "pct_of_gpu_busy": 1.4,
+        "pct_of_wall": 1.37,
+        "dominant_geometry": "grid=(16,1024,1) block=(128,1,1) regs=22 smem=0"
+      }
+    ]
+  },
+  "nsys_rep": "/tmp/out/note4_4090/nsys_cocoon_r76_qwen4_off_ttft_2k.nsys-rep",
+  "diagnostic_only": true,
+  "gpu_family_card": "rtx4090"
+}

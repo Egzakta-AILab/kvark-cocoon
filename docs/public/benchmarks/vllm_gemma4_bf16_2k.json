@@ -1,0 +1,39 @@
+{
+  "engine": "vllm-stock-bf16-gemma4",
+  "model": "gemma-4-31b-it",
+  "quant_class": "BF16",
+  "mtp": "0",
+  "target_context_tokens": 2048,
+  "verified_prompt_tokens": 1981,
+  "max_tokens": 128,
+  "results": {
+    "B=1": {
+      "batch": 1,
+      "prompt_tokens_mean": 1977.0,
+      "gen_tokens_total": 128,
+      "wall_s": 2.702,
+      "decode_window_s": 2.489,
+      "ttft_p50_ms": 211.63,
+      "ttft_p95_ms": 211.63,
+      "tpot_p50_ms": 19.6,
+      "per_user_decode_tok_s": 51.02,
+      "agg_decode_tok_s": 51.42,
+      "total_tok_s": 778.96
+    },
+    "B=8": {
+      "batch": 8,
+      "prompt_tokens_mean": 1983.2,
+      "gen_tokens_total": 1024,
+      "wall_s": 4.356,
+      "decode_window_s": 4.136,
+      "ttft_p50_ms": 1109.08,
+      "ttft_p95_ms": 1649.55,
+      "tpot_p50_ms": 25.4,
+      "per_user_decode_tok_s": 39.37,
+      "agg_decode_tok_s": 247.6,
+      "total_tok_s": 3877.75
+    }
+  },
+  "timestamp_utc": "2026-12-07T04:34:51Z",
+  "report_sha256": "fbcabe47c632be96dfc45ec20468b2401ad2b39b6c2ac9bd909c5b588d7481c4"
+}

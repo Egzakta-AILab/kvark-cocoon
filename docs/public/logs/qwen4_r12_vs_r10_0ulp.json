@@ -1,0 +1,7 @@
+{
+  "n_floats": 7946240,
+  "n_prompts": 32,
+  "bit_mismatches": 0,
+  "r12_vs_r10_0ulp": true,
+  "file": "<user-home>/cocoon_logits.bin"
+}

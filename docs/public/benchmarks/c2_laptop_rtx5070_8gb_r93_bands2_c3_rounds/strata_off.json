@@ -1,0 +1,24 @@
+{
+  "exe": "<user-home>/cocoon-arena-b-tools\\strata\\strata-q4-lite.exe",
+  "arch": "qwen4exp_q4_lite",
+  "backend": "cuda",
+  "model_name": "qwen4-35b-a3b-balanced",
+  "model": "<user-home>/cocoon-arena-b-tools\\models\\strata\\Qwen4-35B-A3B-Balanced-v3.strata",
+  "tokenizer": "<user-home>/cocoon-arena-b-tools\\models\\strata\\tokenizer",
+  "host": "127.0.0.1",
+  "port": 18945,
+  "api_key": "",
+  "open_browser": false,
+  "effort": "off",
+  "reasoning_effort": "none",
+  "args": [
+    "--model",
+    "<user-home>/cocoon-arena-b-tools\\models\\strata\\Qwen4-35B-A3B-Balanced-v3.strata",
+    "--ple-gguf",
+    "<user-home>/cocoon-arena-b-tools\\models\\strata\\Qwen4-35B-A3B-PLE-Q4.gguf",
+    "--max-ctx",
+    "4096"
+  ],
+  "mtp": false,
+  "qwen4_mtp_mode": "off"
+}

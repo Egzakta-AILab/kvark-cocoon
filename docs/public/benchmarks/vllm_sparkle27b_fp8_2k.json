@@ -1,0 +1,39 @@
+{
+  "engine": "vllm-stock-fp8-27b",
+  "model": "Kvark-Sparkle-1.0-27B-FP8",
+  "quant_class": "FP8-W8A8",
+  "mtp": "0",
+  "target_context_tokens": 2048,
+  "verified_prompt_tokens": 1987,
+  "max_tokens": 128,
+  "results": {
+    "B=1": {
+      "batch": 1,
+      "prompt_tokens_mean": 1982.0,
+      "gen_tokens_total": 128,
+      "wall_s": 1.48,
+      "decode_window_s": 1.353,
+      "ttft_p50_ms": 125.59,
+      "ttft_p95_ms": 125.59,
+      "tpot_p50_ms": 10.66,
+      "per_user_decode_tok_s": 93.84,
+      "agg_decode_tok_s": 94.58,
+      "total_tok_s": 1425.27
+    },
+    "B=8": {
+      "batch": 8,
+      "prompt_tokens_mean": 1988.8,
+      "gen_tokens_total": 1024,
+      "wall_s": 2.408,
+      "decode_window_s": 2.124,
+      "ttft_p50_ms": 687.95,
+      "ttft_p95_ms": 907.14,
+      "tpot_p50_ms": 13.45,
+      "per_user_decode_tok_s": 74.35,
+      "agg_decode_tok_s": 482.12,
+      "total_tok_s": 7032.03
+    }
+  },
+  "timestamp_utc": "2026-12-07T04:42:03Z",
+  "report_sha256": "eb44702ba813aa4478aac75eb0995951952296f232e8addb675c4cee9768ce63"
+}

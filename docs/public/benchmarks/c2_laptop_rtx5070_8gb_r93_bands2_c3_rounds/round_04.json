@@ -1,0 +1,776 @@
+{
+  "round": 4,
+  "order": [
+    "cocoon_off",
+    "basalt_off",
+    "flyx_off",
+    "llama_cpp_off",
+    "strata_off",
+    "cocoon_best",
+    "basalt_best",
+    "flyx_best",
+    "llama_cpp_best",
+    "strata_best"
+  ],
+  "utc": "2026-12-18T00:54:33Z",
+  "results": {
+    "cocoon_off": {
+      "status": "ok",
+      "engine": "cocoon",
+      "mode": "off",
+      "start_gpu_temp_c": 77,
+      "boot_s": 62.72,
+      "cold_start_to_first_token_s": 63.12,
+      "cold_first_request": {
+        "ttft_ms": 325.09,
+        "wall_ms": 398.2,
+        "n_tokens": 1
+      },
+      "gpu_under_load": {
+        "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+        "driver_version": "595.95",
+        "vram_total_mib": 8151.0,
+        "vram_used_mib": 7012.0,
+        "power_limit_w": 85.36,
+        "enforced_power_limit_w": 85.36,
+        "power_default_limit_w": 55.0,
+        "power_draw_w": 31.59,
+        "pcie_gen": "5",
+        "pcie_width": "8",
+        "compute_processes": [
+          "72084, target-r93-win-core/release/cocoon-serve.exe, [N/A]"
+        ]
+      },
+      "vram_used_mib": 7012.0,
+      "power_limit_w": 85.36,
+      "gpu_util_median_pct": 96.0,
+      "health": {
+        "status": "ok",
+        "engine": "cocoon",
+        "version": "0.9.0-beta",
+        "edition": "core",
+        "cargo_features": [],
+        "engine_build_id": "e75d5197a1180bf8858a046bedf3a39982947d5b552d50ec0e95f363cf7cd24b",
+        "git_commit": "a6597f7aec69b99d7ac2ab691d64ee9a6f0ef998",
+        "git_dirty": false,
+        "profile": "attested",
+        "numeric_profile_sha256": "208f592f8daadd7fdebfbca76c90307ee1d7e3e61d6ef99ebbd18a4448cbb24d",
+        "batch_invariant": true,
+        "manifest_verified": false,
+        "manifest_sha256": "",
+        "max_batch": 1,
+        "gpu_count": 1,
+        "gpu_interconnect_topology": "single_gpu",
+        "model": "Qwen4-35B-A3B-NVFP4",
+        "quant_mode": "nvfp4_g16+lmhead_fp8/W4A8_s8row_prefill+mxf4moe+W4A4_mxf4_decode",
+        "kv_dtype": "bf16",
+        "indexer_dtype": "qsa_bf16_b4_k512",
+        "drafter_id": "none",
+        "drafter_weights_sha256": "",
+        "drafter_max_block": 0,
+        "driver": "595.95",
+        "cuda": "cuda-13.2-sm_120",
+        "vram_gib": 6.47,
+        "ptx_module_hashes": {
+          "ptx": "9e43aaf3477d4ea5ea88b3cc3b372b5692b8c46f85dca88d867531980e274a04",
+          "ptx_ada_prefill": "513b1f145c702f48bccd45262a314ca12e6f39b58bbd9344487cbe5322138606",
+          "ptx_ada_prefill_v2": "30e19e0f0979e94aa23d21fb68cbf89c0d54f309f22137241e442ddda00143ab",
+          "ptx_blocks_fast": "87b48a434093542927b9775afc305cfe18e0734e6b427bda9bc96a5ccfc7b480",
+          "ptx_blocks_moe": "f5b4572d0752d3e7676eba8d796008dade6efc52e94729c751263171442a7cdc",
+          "ptx_blocks_moe_fast": "07a1dcbeb737d45ad274d309de3b0d6f0593719d13bdf72017d2db3c8b2142b9",
+          "ptx_decode_hmma": "577ac0f4c5b6186bf0eaf2a3a4f0c05bccd6c0e873c853cbd1ed995cd8ff1423",
+          "ptx_dflash2": "65051c3beb491dd97f33ad0852d00944c077eebc292a70f066776b83cbad515d",
+          "ptx_dflash2_fast": "27f3aae097dce9b523b9861558bc0514366a1b4572a2302a73ef29c7b97135bc",
+          "ptx_dflash2_gen": "6dde582d092bcfeefb90e2f2212d07bf4faf7425cb2aca52928f124bb5d47729",
+          "ptx_dflash2_verify": "65adacaee33826d8891511c7d9bf358153937163f4aba55de66d4ed9ed9847a1",
+          "ptx_dsv41_ep": "34505e296242afbc332ba991f6df5325dab3ae06c77a4d7a9ed3473fa009d581",
+          "ptx_exl3": "ec6053884edb5c538ba721867140d1a5fef41cfe9a16af4c207308e1a892e430",
+          "ptx_fp8_tc": "cfb54550a5d4c204060d8faebbd9e2b0a40a4e776c75d672b6364317b3e995a4",
+          "ptx_gdn_wy": "ef1814731553202cd1d390079b857643b8083d378a7817d3e1e5122833dde9fb",
+          "ptx_gdn_wy64": "853a18cf4e30a7f3d5f912cef71e1ee13d8ce6d574383dd1cfa5fd1de56d1d1e",
+          "ptx_gemma4": "060c6038e5906df124c80276374c6e2b20b96a91f7a6a4c3e8c6217c649b0d5e",
+          "ptx_gemma4_fast": "eca204d0e83433e352325c3d934242c2d85900019b5361e3c76a41d0efae4bc5",
+          "ptx_hopper_q38_f32": "9546101fbeb336171af5a5ff3f5b2d8d793060f249883dffcfc4cdedc494ede7",
+          "ptx_inkling2": "6004d6832260e7e6a178aa841e95e4c9360b50875656644a23ef1da4c438403d",
+          "ptx_nvfp4_dense": "e93a5c773860222b9d99c39e068c0d0aa221b8e9b8831dcb44de4b9643629958",
+          "ptx_nvfp4_fast": "9650b2568559c941ab22c03ba73d730bc2b4cb435566b69e941aa7fe00344fca",
+          "ptx_ops": "d6a30cd8dc6c03cf92d3aa682b5edab3261c2d5eb3fed49ee8d1363ae4dc6f99",
+          "ptx_qsa": "ef30cb5191d062bf4fa7cc58f2abc214ae9f6155412bbb2f3c4ce28a6968756b",
+          "ptx_qwen4": "e234daaad342c42194df0d7a9e3d6f4b2eb016f93f61a57b7c5d51cfe92a60dd",
+          "ptx_sm120_bf16_fast": "ab373d1daed42e555ab86c688661364ca4112780e91001fb683d6a8b81e5a5c0",
+          "ptx_sm120_decode": "edf4c02874805f7f2f82d481ae75159ffd828d7c817b3903225fa66d75e5fb5d",
+          "ptx_sm120_fast10": "82623c3cd3cef4d9e7fad30edf8709a2b3f5d4f8b8d0d91888a5453cb7bb6d63",
+          "ptx_sm120_fast11": "a87145e84086c7eed9cadab7fd0062803ce0be4c6facbffc9ea65012c1c105af",
+          "ptx_sm120_fast12": "0134af591b751fa5fea7cf974b0e1d761eb7c0c1966e9c19c25813173eb002f1",
+          "ptx_sm120_fast13": "dc06f75a0d2e90edfff5a4c26780bb7701b4946b4bdbe8550925e2ef0b4ae380",
+          "ptx_sm120_fast14": "8c470c36ab5969fb86bfe652ccab938b36048a5e5b60717794fa8f77dbe32bab",
+          "ptx_sm120_fast15": "b7ff008848882e56f6df617ef44ee026a41b4d63dd5e3ce5c0c2b8e881fda379",
+          "ptx_sm120_fast16": "abf2b74a29f22c61afc90012add49e96c04a7b9e3af178441d81288627e4aaf5",
+          "ptx_sm120_fast17": "fa00e9877abc3e0de84928ccbc20bef3da9df34d3aaddd8ae0dc77889a318d00",
+          "ptx_sm120_fast18": "2167e48ed329327a3dec5eb0f5d371ba2b6f1d765e1625c719ef5f2f0e63ba0f",
+          "ptx_sm120_fast19": "4964cd889a38e2f097dcc973fbffaf9690bd72b3e762a52738429e8a53adc688",
+          "ptx_sm120_fast2": "31444ca2d55130ff6496bd118731e07506eb8896881b000320ef19f655faa8e4",
+          "ptx_sm120_fast20": "b9149fdf7ff4a0bb9c6c8e08a7b041ce5274d4380446f3a6426a30bd6ff6f2c9",
+          "ptx_sm120_fast21": "030fd37e2e31896c34b7ec3c03909e6f2d24b4d8ca5e737181c07daf2cc2bc64",
+          "ptx_sm120_fast22": "4cf0802833f55b9afcbac82da5f59ac40307f5707c5ef1f5041e7e1053901bc4",
+          "ptx_sm120_fast23": "399571203284500e5e0f8886138bb170a629879db54a9f600e39b4e9e2891ec0",
+          "ptx_sm120_fast24": "ea2505b1fc293d8c8cbfd8d9033acc713a4f1b3e75b33b3958bb87982cfdf416",
+          "ptx_sm120_fast25": "524bf5f1cc8133b27410a48aa90ef92fd34046f005e26ba283ef8bf8f872c043",
+          "ptx_sm120_fast3": "c25f08c9cbbf04d0b8be227fce18e7d5d27df3b1ecd25ae5815685286fd87f00",
+          "ptx_sm120_fast4": "8b68035538810479dde8322bf22d46d572ac6017d4d37b413b2ec08e98c66034",
+          "ptx_sm120_fast5": "7c7a42a6f47b2e00190c2d18dbb28c455c5b708585345187ef2e8e5dc88923eb",
+          "ptx_sm120_fast6": "9b47c705522c8d9a642d654001f396d764faa6e809efb8e7d4f0aac3c0e3d8ff",
+          "ptx_sm120_fast7": "65e065ba852e259e5b18ae4e9d9b403e113112d79c86662b6cd0fc6be6f08e2c",
+          "ptx_sm120_fast8": "6a25747cd35fe1001a2b37852755278d8e83c8cb81db898eb06e98c7eff29843",
+          "ptx_sm120_fast9": "7eb1e2843fe7279ffe95edef99bb763e4cda9e1ccdc1505fd34b0194ed8d84e1",
+          "ptx_sm120_fp4": "24e0c401c676e1dc6c6b8483c5ac7ee6dd12fa0dd2d3f506469b42ae072b4982",
+          "ptx_sm120_tp_fast": "61161cf3f55a3d67cfb00cd4a054bc8590ae8dd3f4d3ad41d75548b989af58a0",
+          "ptx_sm120_tp_fp8": "3c5d55d383753af31c865801c024e18172fb4e61ddeff826c1b2820383b6b814",
+          "ptx_sm120_tp_prefill": "c45321897da10f9482a84336450212830cecbfe3db7b9305550d0cbb99b3a083",
+          "ptx_v115_fast": "eb52480e4bfa0eee83c3ba994cf45daab468ecb4e16e7abe8ce3cd3ef442c03b"
+        }
+      },
+      "cells": {
+        "greedy:code:B1": {
+          "round_median_tpot_ms": 17.977,
+          "round_median_tok_s": 55.63,
+          "reps_tpot_ms": [
+            18.502,
+            17.04,
+            17.977
+          ],
+          "round_median_ttft_ms": 780.84
+        },
+        "greedy:structured_tool:B1": {
+          "round_median_tpot_ms": 20.338,
+          "round_median_tok_s": 49.17,
+          "reps_tpot_ms": [
+            21.846,
+            20.338,
+            19.589
+          ],
+          "round_median_ttft_ms": 748.53
+        },
+        "greedy:prose:B1": {
+          "round_median_tpot_ms": 21.971,
+          "round_median_tok_s": 45.51,
+          "reps_tpot_ms": [
+            24.727,
+            19.689,
+            21.971
+          ],
+          "round_median_ttft_ms": 325.37
+        },
+        "ttft_2k_ms": {
+          "round_median_ttft_ms": 814.95,
+          "reps_ttft_ms": [
+            897.28,
+            814.95,
+            812.94
+          ]
+        }
+      }
+    },
+    "basalt_off": {
+      "status": "ok",
+      "engine": "basalt",
+      "mode": "off",
+      "start_gpu_temp_c": 79,
+      "boot_s": 5.66,
+      "cold_start_to_first_token_s": 48.79,
+      "cold_first_request": {
+        "ttft_ms": 43058.02,
+        "wall_ms": 43125.47,
+        "n_tokens": 2
+      },
+      "gpu_under_load": {
+        "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+        "driver_version": "595.95",
+        "vram_total_mib": 8151.0,
+        "vram_used_mib": 6994.0,
+        "power_limit_w": 85.29,
+        "enforced_power_limit_w": 85.29,
+        "power_default_limit_w": 55.0,
+        "power_draw_w": 44.04,
+        "pcie_gen": "5",
+        "pcie_width": "8",
+        "compute_processes": [
+          "77200, <user-home>/cocoon-arena-b-tools\\basalt\\basalt-v0.8.0-windows-x64\\basalt-v0.8.0-windows-x64\\bin\\basalt.exe, [N/A]"
+        ]
+      },
+      "vram_used_mib": 6994.0,
+      "power_limit_w": 85.29,
+      "gpu_util_median_pct": 99,
+      "health": {},
+      "cells": {
+        "greedy:code:B1": {
+          "round_median_tpot_ms": 35.981,
+          "round_median_tok_s": 27.79,
+          "reps_tpot_ms": [
+            35.981,
+            31.579,
+            36.421
+          ],
+          "round_median_ttft_ms": 821.02
+        },
+        "greedy:structured_tool:B1": {
+          "round_median_tpot_ms": 45.145,
+          "round_median_tok_s": 22.15,
+          "reps_tpot_ms": [
+            45.145,
+            53.95,
+            41.646
+          ],
+          "round_median_ttft_ms": 982.76
+        },
+        "greedy:prose:B1": {
+          "round_median_tpot_ms": 38.932,
+          "round_median_tok_s": 25.69,
+          "reps_tpot_ms": [
+            44.176,
+            38.932,
+            33.952
+          ],
+          "round_median_ttft_ms": 2421.32
+        },
+        "ttft_2k_ms": {
+          "round_median_ttft_ms": 1037.31,
+          "reps_ttft_ms": [
+            1037.31,
+            1065.12,
+            943.94
+          ]
+        }
+      }
+    },
+    "flyx_off": {
+      "status": "ok",
+      "engine": "flyx",
+      "mode": "off",
+      "start_gpu_temp_c": 80,
+      "boot_s": 223.83,
+      "cold_start_to_first_token_s": 224.87,
+      "cold_first_request": {
+        "ttft_ms": 819.43,
+        "wall_ms": 1044.85,
+        "n_tokens": 2
+      },
+      "gpu_under_load": {
+        "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+        "driver_version": "595.95",
+        "vram_total_mib": 8151.0,
+        "vram_used_mib": 7394.0,
+        "power_limit_w": 85.0,
+        "enforced_power_limit_w": 85.0,
+        "power_default_limit_w": 55.0,
+        "power_draw_w": 31.17,
+        "pcie_gen": "5",
+        "pcie_width": "8",
+        "compute_processes": [
+          "78832, <user-home>/cocoon-arena-b-tools\\flyx\\flyx-0.3.1-windows-x86_64-cuda13\\bin\\flyx.exe, [N/A]"
+        ]
+      },
+      "vram_used_mib": 7394.0,
+      "power_limit_w": 85.0,
+      "gpu_util_median_pct": 100.0,
+      "health": {},
+      "cells": {
+        "greedy:code:B1": {
+          "round_median_tpot_ms": 32.127,
+          "round_median_tok_s": 31.13,
+          "reps_tpot_ms": [
+            32.642,
+            31.717,
+            32.127
+          ],
+          "round_median_ttft_ms": 1196.57
+        },
+        "greedy:structured_tool:B1": {
+          "round_median_tpot_ms": 28.659,
+          "round_median_tok_s": 34.89,
+          "reps_tpot_ms": [
+            28.659,
+            26.744,
+            29.506
+          ],
+          "round_median_ttft_ms": 1229.06
+        },
+        "greedy:prose:B1": {
+          "round_median_tpot_ms": 33.655,
+          "round_median_tok_s": 29.71,
+          "reps_tpot_ms": [
+            33.655,
+            29.686,
+            35.596
+          ],
+          "round_median_ttft_ms": 1305.39
+        },
+        "ttft_2k_ms": {
+          "round_median_ttft_ms": 3324.17,
+          "reps_ttft_ms": [
+            3254.44,
+            3399.66,
+            3324.17
+          ]
+        }
+      }
+    },
+    "llama_cpp_off": {
+      "status": "ok",
+      "engine": "llama_cpp",
+      "mode": "off",
+      "start_gpu_temp_c": 74,
+      "boot_s": 32.69,
+      "cold_start_to_first_token_s": 47.11,
+      "cold_first_request": {
+        "ttft_ms": 12027.83,
+        "wall_ms": 14414.4,
+        "n_tokens": 2
+      },
+      "gpu_under_load": {
+        "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+        "driver_version": "595.95",
+        "vram_total_mib": 8151.0,
+        "vram_used_mib": 6110.0,
+        "power_limit_w": 87.77,
+        "enforced_power_limit_w": 87.77,
+        "power_default_limit_w": 55.0,
+        "power_draw_w": 11.12,
+        "pcie_gen": "2",
+        "pcie_width": "8",
+        "compute_processes": [
+          "72800, <user-home>/cocoon-arena-b-tools\\llama_cpp\\llama-server.exe, [N/A]"
+        ]
+      },
+      "vram_used_mib": 6110.0,
+      "power_limit_w": 87.77,
+      "gpu_util_median_pct": 6,
+      "health": {},
+      "cells": {
+        "greedy:code:B1": {
+          "round_median_tpot_ms": 176.174,
+          "round_median_tok_s": 5.68,
+          "reps_tpot_ms": [
+            781.627,
+            176.174,
+            46.24
+          ],
+          "round_median_ttft_ms": 2824.92
+        },
+        "greedy:structured_tool:B1": {
+          "round_median_tpot_ms": 66.524,
+          "round_median_tok_s": 15.03,
+          "reps_tpot_ms": [
+            64.964,
+            66.524,
+            353.033
+          ],
+          "round_median_ttft_ms": 1713.04
+        },
+        "greedy:prose:B1": {
+          "round_median_tpot_ms": 94.396,
+          "round_median_tok_s": 10.59,
+          "reps_tpot_ms": [
+            175.934,
+            94.396,
+            46.626
+          ],
+          "round_median_ttft_ms": 1157.16
+        },
+        "ttft_2k_ms": {
+          "round_median_ttft_ms": 6086.19,
+          "reps_ttft_ms": [
+            6023.49,
+            6140.53,
+            6086.19
+          ]
+        }
+      }
+    },
+    "strata_off": {
+      "status": "ok",
+      "engine": "strata",
+      "mode": "off",
+      "start_gpu_temp_c": 76,
+      "boot_s": 41.49,
+      "cold_start_to_first_token_s": 43.8,
+      "cold_first_request": {
+        "ttft_ms": 2141.47,
+        "wall_ms": 2308.76,
+        "n_tokens": 2
+      },
+      "gpu_under_load": {
+        "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+        "driver_version": "595.95",
+        "vram_total_mib": 8151.0,
+        "vram_used_mib": 5594.0,
+        "power_limit_w": 85.0,
+        "enforced_power_limit_w": 85.0,
+        "power_default_limit_w": 55.0,
+        "power_draw_w": 38.91,
+        "pcie_gen": "5",
+        "pcie_width": "8",
+        "compute_processes": [
+          "74672, <user-home>/cocoon-arena-b-tools\\strata\\strata-q4-lite.exe, [N/A]"
+        ]
+      },
+      "vram_used_mib": 5594.0,
+      "power_limit_w": 85.0,
+      "gpu_util_median_pct": 99,
+      "health": {},
+      "cells": {
+        "greedy:code:B1": {
+          "round_median_tpot_ms": 135.182,
+          "round_median_tok_s": 7.4,
+          "reps_tpot_ms": [
+            149.071,
+            135.182,
+            132.317
+          ],
+          "round_median_ttft_ms": 2085.34
+        },
+        "greedy:structured_tool:B1": {
+          "round_median_tpot_ms": 134.194,
+          "round_median_tok_s": 7.45,
+          "reps_tpot_ms": [
+            140.777,
+            130.655,
+            134.194
+          ],
+          "round_median_ttft_ms": 4951.2
+        },
+        "greedy:prose:B1": {
+          "round_median_tpot_ms": 140.56,
+          "round_median_tok_s": 7.11,
+          "reps_tpot_ms": [
+            140.56,
+            141.95,
+            130.697
+          ],
+          "round_median_ttft_ms": 1484.49
+        },
+        "ttft_2k_ms": {
+          "round_median_ttft_ms": 19081.95,
+          "reps_ttft_ms": [
+            20007.33,
+            19081.95,
+            17227.64
+          ]
+        }
+      }
+    },
+    "cocoon_best": {
+      "status": "ok",
+      "engine": "cocoon",
+      "mode": "best",
+      "start_gpu_temp_c": 75,
+      "boot_s": 36.79,
+      "cold_start_to_first_token_s": 37.09,
+      "cold_first_request": {
+        "ttft_ms": 253.67,
+        "wall_ms": 306.08,
+        "n_tokens": 1
+      },
+      "gpu_under_load": {
+        "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+        "driver_version": "595.95",
+        "vram_total_mib": 8151.0,
+        "vram_used_mib": 7050.0,
+        "power_limit_w": 85.83,
+        "enforced_power_limit_w": 85.83,
+        "power_default_limit_w": 55.0,
+        "power_draw_w": 23.99,
+        "pcie_gen": "5",
+        "pcie_width": "8",
+        "compute_processes": [
+          "72776, target-r93-win-core/release/cocoon-serve.exe, [N/A]"
+        ]
+      },
+      "vram_used_mib": 7050.0,
+      "power_limit_w": 85.83,
+      "gpu_util_median_pct": 95,
+      "health": {
+        "status": "ok",
+        "engine": "cocoon",
+        "version": "0.9.0-beta",
+        "edition": "core",
+        "cargo_features": [],
+        "engine_build_id": "e75d5197a1180bf8858a046bedf3a39982947d5b552d50ec0e95f363cf7cd24b",
+        "git_commit": "a6597f7aec69b99d7ac2ab691d64ee9a6f0ef998",
+        "git_dirty": false,
+        "profile": "attested",
+        "numeric_profile_sha256": "104973111c8ca43699e18ef77e83d82c4a38095fc79668e6a6f0e8de3d1e96ea",
+        "batch_invariant": false,
+        "manifest_verified": false,
+        "manifest_sha256": "",
+        "max_batch": 1,
+        "gpu_count": 1,
+        "gpu_interconnect_topology": "single_gpu",
+        "model": "Qwen4-35B-A3B-NVFP4",
+        "quant_mode": "nvfp4_g16+lmhead_fp8/W4A8_s8row_prefill+mxf4moe+W4A4_mxf4_decode",
+        "kv_dtype": "bf16",
+        "indexer_dtype": "qsa_bf16_b4_k512",
+        "drafter_id": "dflash2_nvfp4",
+        "drafter_weights_sha256": "50dd263ecee4e8e8ec26c1a7c3d3b9630450305483c35cad2f4b60cb7ad3dc9d",
+        "drafter_max_block": 8,
+        "driver": "595.95",
+        "cuda": "cuda-13.2-sm_120",
+        "vram_gib": 6.47,
+        "ptx_module_hashes": {
+          "ptx": "9e43aaf3477d4ea5ea88b3cc3b372b5692b8c46f85dca88d867531980e274a04",
+          "ptx_ada_prefill": "513b1f145c702f48bccd45262a314ca12e6f39b58bbd9344487cbe5322138606",
+          "ptx_ada_prefill_v2": "30e19e0f0979e94aa23d21fb68cbf89c0d54f309f22137241e442ddda00143ab",
+          "ptx_blocks_fast": "87b48a434093542927b9775afc305cfe18e0734e6b427bda9bc96a5ccfc7b480",
+          "ptx_blocks_moe": "f5b4572d0752d3e7676eba8d796008dade6efc52e94729c751263171442a7cdc",
+          "ptx_blocks_moe_fast": "07a1dcbeb737d45ad274d309de3b0d6f0593719d13bdf72017d2db3c8b2142b9",
+          "ptx_decode_hmma": "577ac0f4c5b6186bf0eaf2a3a4f0c05bccd6c0e873c853cbd1ed995cd8ff1423",
+          "ptx_dflash2": "65051c3beb491dd97f33ad0852d00944c077eebc292a70f066776b83cbad515d",
+          "ptx_dflash2_fast": "27f3aae097dce9b523b9861558bc0514366a1b4572a2302a73ef29c7b97135bc",
+          "ptx_dflash2_gen": "6dde582d092bcfeefb90e2f2212d07bf4faf7425cb2aca52928f124bb5d47729",
+          "ptx_dflash2_verify": "65adacaee33826d8891511c7d9bf358153937163f4aba55de66d4ed9ed9847a1",
+          "ptx_dsv41_ep": "34505e296242afbc332ba991f6df5325dab3ae06c77a4d7a9ed3473fa009d581",
+          "ptx_exl3": "ec6053884edb5c538ba721867140d1a5fef41cfe9a16af4c207308e1a892e430",
+          "ptx_fp8_tc": "cfb54550a5d4c204060d8faebbd9e2b0a40a4e776c75d672b6364317b3e995a4",
+          "ptx_gdn_wy": "ef1814731553202cd1d390079b857643b8083d378a7817d3e1e5122833dde9fb",
+          "ptx_gdn_wy64": "853a18cf4e30a7f3d5f912cef71e1ee13d8ce6d574383dd1cfa5fd1de56d1d1e",
+          "ptx_gemma4": "060c6038e5906df124c80276374c6e2b20b96a91f7a6a4c3e8c6217c649b0d5e",
+          "ptx_gemma4_fast": "eca204d0e83433e352325c3d934242c2d85900019b5361e3c76a41d0efae4bc5",
+          "ptx_hopper_q38_f32": "9546101fbeb336171af5a5ff3f5b2d8d793060f249883dffcfc4cdedc494ede7",
+          "ptx_inkling2": "6004d6832260e7e6a178aa841e95e4c9360b50875656644a23ef1da4c438403d",
+          "ptx_nvfp4_dense": "e93a5c773860222b9d99c39e068c0d0aa221b8e9b8831dcb44de4b9643629958",
+          "ptx_nvfp4_fast": "9650b2568559c941ab22c03ba73d730bc2b4cb435566b69e941aa7fe00344fca",
+          "ptx_ops": "d6a30cd8dc6c03cf92d3aa682b5edab3261c2d5eb3fed49ee8d1363ae4dc6f99",
+          "ptx_qsa": "ef30cb5191d062bf4fa7cc58f2abc214ae9f6155412bbb2f3c4ce28a6968756b",
+          "ptx_qwen4": "e234daaad342c42194df0d7a9e3d6f4b2eb016f93f61a57b7c5d51cfe92a60dd",
+          "ptx_sm120_bf16_fast": "ab373d1daed42e555ab86c688661364ca4112780e91001fb683d6a8b81e5a5c0",
+          "ptx_sm120_decode": "edf4c02874805f7f2f82d481ae75159ffd828d7c817b3903225fa66d75e5fb5d",
+          "ptx_sm120_fast10": "82623c3cd3cef4d9e7fad30edf8709a2b3f5d4f8b8d0d91888a5453cb7bb6d63",
+          "ptx_sm120_fast11": "a87145e84086c7eed9cadab7fd0062803ce0be4c6facbffc9ea65012c1c105af",
+          "ptx_sm120_fast12": "0134af591b751fa5fea7cf974b0e1d761eb7c0c1966e9c19c25813173eb002f1",
+          "ptx_sm120_fast13": "dc06f75a0d2e90edfff5a4c26780bb7701b4946b4bdbe8550925e2ef0b4ae380",
+          "ptx_sm120_fast14": "8c470c36ab5969fb86bfe652ccab938b36048a5e5b60717794fa8f77dbe32bab",
+          "ptx_sm120_fast15": "b7ff008848882e56f6df617ef44ee026a41b4d63dd5e3ce5c0c2b8e881fda379",
+          "ptx_sm120_fast16": "abf2b74a29f22c61afc90012add49e96c04a7b9e3af178441d81288627e4aaf5",
+          "ptx_sm120_fast17": "fa00e9877abc3e0de84928ccbc20bef3da9df34d3aaddd8ae0dc77889a318d00",
+          "ptx_sm120_fast18": "2167e48ed329327a3dec5eb0f5d371ba2b6f1d765e1625c719ef5f2f0e63ba0f",
+          "ptx_sm120_fast19": "4964cd889a38e2f097dcc973fbffaf9690bd72b3e762a52738429e8a53adc688",
+          "ptx_sm120_fast2": "31444ca2d55130ff6496bd118731e07506eb8896881b000320ef19f655faa8e4",
+          "ptx_sm120_fast20": "b9149fdf7ff4a0bb9c6c8e08a7b041ce5274d4380446f3a6426a30bd6ff6f2c9",
+          "ptx_sm120_fast21": "030fd37e2e31896c34b7ec3c03909e6f2d24b4d8ca5e737181c07daf2cc2bc64",
+          "ptx_sm120_fast22": "4cf0802833f55b9afcbac82da5f59ac40307f5707c5ef1f5041e7e1053901bc4",
+          "ptx_sm120_fast23": "399571203284500e5e0f8886138bb170a629879db54a9f600e39b4e9e2891ec0",
+          "ptx_sm120_fast24": "ea2505b1fc293d8c8cbfd8d9033acc713a4f1b3e75b33b3958bb87982cfdf416",
+          "ptx_sm120_fast25": "524bf5f1cc8133b27410a48aa90ef92fd34046f005e26ba283ef8bf8f872c043",
+          "ptx_sm120_fast3": "c25f08c9cbbf04d0b8be227fce18e7d5d27df3b1ecd25ae5815685286fd87f00",
+          "ptx_sm120_fast4": "8b68035538810479dde8322bf22d46d572ac6017d4d37b413b2ec08e98c66034",
+          "ptx_sm120_fast5": "7c7a42a6f47b2e00190c2d18dbb28c455c5b708585345187ef2e8e5dc88923eb",
+          "ptx_sm120_fast6": "9b47c705522c8d9a642d654001f396d764faa6e809efb8e7d4f0aac3c0e3d8ff",
+          "ptx_sm120_fast7": "65e065ba852e259e5b18ae4e9d9b403e113112d79c86662b6cd0fc6be6f08e2c",
+          "ptx_sm120_fast8": "6a25747cd35fe1001a2b37852755278d8e83c8cb81db898eb06e98c7eff29843",
+          "ptx_sm120_fast9": "7eb1e2843fe7279ffe95edef99bb763e4cda9e1ccdc1505fd34b0194ed8d84e1",
+          "ptx_sm120_fp4": "24e0c401c676e1dc6c6b8483c5ac7ee6dd12fa0dd2d3f506469b42ae072b4982",
+          "ptx_sm120_tp_fast": "61161cf3f55a3d67cfb00cd4a054bc8590ae8dd3f4d3ad41d75548b989af58a0",
+          "ptx_sm120_tp_fp8": "3c5d55d383753af31c865801c024e18172fb4e61ddeff826c1b2820383b6b814",
+          "ptx_sm120_tp_prefill": "c45321897da10f9482a84336450212830cecbfe3db7b9305550d0cbb99b3a083",
+          "ptx_v115_fast": "eb52480e4bfa0eee83c3ba994cf45daab468ecb4e16e7abe8ce3cd3ef442c03b"
+        }
+      },
+      "cells": {
+        "greedy:code:B1": {
+          "round_median_tpot_ms": 5.845,
+          "round_median_tok_s": 171.09,
+          "reps_tpot_ms": [
+            5.845,
+            5.29,
+            6.353
+          ],
+          "round_median_ttft_ms": 738.01
+        },
+        "greedy:structured_tool:B1": {
+          "round_median_tpot_ms": 9.085,
+          "round_median_tok_s": 110.07,
+          "reps_tpot_ms": [
+            9.085,
+            9.136,
+            8.767
+          ],
+          "round_median_ttft_ms": 745.87
+        },
+        "greedy:prose:B1": {
+          "round_median_tpot_ms": 10.398,
+          "round_median_tok_s": 96.17,
+          "reps_tpot_ms": [
+            16.301,
+            10.398,
+            10.234
+          ],
+          "round_median_ttft_ms": 338.22
+        },
+        "ttft_2k_ms": {
+          "round_median_ttft_ms": 794.52,
+          "reps_ttft_ms": [
+            864.24,
+            794.52,
+            788.22
+          ]
+        }
+      }
+    },
+    "basalt_best": {
+      "status": "ok",
+      "engine": "basalt",
+      "mode": "best",
+      "start_gpu_temp_c": 75,
+      "boot_s": 4.29,
+      "cold_start_to_first_token_s": 30.37,
+      "cold_first_request": {
+        "ttft_ms": 26042.94,
+        "wall_ms": 26074.5,
+        "n_tokens": 2
+      },
+      "gpu_under_load": {
+        "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+        "driver_version": "595.95",
+        "vram_total_mib": 8151.0,
+        "vram_used_mib": 7058.0,
+        "power_limit_w": 86.94,
+        "enforced_power_limit_w": 86.94,
+        "power_default_limit_w": 55.0,
+        "power_draw_w": 7.5,
+        "pcie_gen": "1",
+        "pcie_width": "8",
+        "compute_processes": [
+          "40620, <user-home>/cocoon-arena-b-tools\\basalt\\basalt-v0.8.0-windows-x64\\basalt-v0.8.0-windows-x64\\bin\\basalt.exe, [N/A]"
+        ]
+      },
+      "vram_used_mib": 7058.0,
+      "power_limit_w": 86.94,
+      "gpu_util_median_pct": 97.0,
+      "health": {},
+      "cells": {
+        "greedy:code:B1": {
+          "round_median_tpot_ms": 4.48,
+          "round_median_tok_s": 223.21,
+          "reps_tpot_ms": [
+            6.444,
+            4.451,
+            4.48
+          ],
+          "round_median_ttft_ms": 314.71
+        },
+        "greedy:structured_tool:B1": {
+          "round_median_tpot_ms": 6.283,
+          "round_median_tok_s": 159.16,
+          "reps_tpot_ms": [
+            7.235,
+            6.283,
+            5.37
+          ],
+          "round_median_ttft_ms": 376.85
+        },
+        "greedy:prose:B1": {
+          "round_median_tpot_ms": 9.818,
+          "round_median_tok_s": 101.85,
+          "reps_tpot_ms": [
+            11.182,
+            9.299,
+            9.818
+          ],
+          "round_median_ttft_ms": 306.55
+        },
+        "ttft_2k_ms": {
+          "round_median_ttft_ms": 663.84,
+          "reps_ttft_ms": [
+            662.98,
+            663.84,
+            698.11
+          ]
+        }
+      }
+    },
+    "flyx_best": {
+      "status": "failed",
+      "engine": "flyx",
+      "mode": "best",
+      "error": "Server exited early rc=1"
+    },
+    "llama_cpp_best": {
+      "status": "ok",
+      "engine": "llama_cpp",
+      "mode": "best",
+      "start_gpu_temp_c": 64,
+      "boot_s": 10.0,
+      "cold_start_to_first_token_s": 11.68,
+      "cold_first_request": {
+        "ttft_ms": 1501.04,
+        "wall_ms": 1680.56,
+        "n_tokens": 2
+      },
+      "gpu_under_load": {
+        "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+        "driver_version": "595.95",
+        "vram_total_mib": 8151.0,
+        "vram_used_mib": 7054.0,
+        "power_limit_w": 85.0,
+        "enforced_power_limit_w": 85.0,
+        "power_default_limit_w": 55.0,
+        "power_draw_w": 13.95,
+        "pcie_gen": "5",
+        "pcie_width": "8",
+        "compute_processes": [
+          "73808, <user-home>/cocoon-arena-b-tools\\llama_cpp\\llama-server.exe, [N/A]"
+        ]
+      },
+      "vram_used_mib": 7054.0,
+      "power_limit_w": 85.0,
+      "gpu_util_median_pct": 21,
+      "health": {},
+      "cells": {
+        "greedy:code:B1": {
+          "round_median_tpot_ms": 32.587,
+          "round_median_tok_s": 30.69,
+          "reps_tpot_ms": [
+            25.334,
+            61.763,
+            32.587
+          ],
+          "round_median_ttft_ms": 1536.24
+        },
+        "greedy:structured_tool:B1": {
+          "round_median_tpot_ms": 38.059,
+          "round_median_tok_s": 26.27,
+          "reps_tpot_ms": [
+            46.245,
+            38.059,
+            24.917
+          ],
+          "round_median_ttft_ms": 1510.72
+        },
+        "greedy:prose:B1": {
+          "round_median_tpot_ms": 57.097,
+          "round_median_tok_s": 17.51,
+          "reps_tpot_ms": [
+            61.783,
+            44.289,
+            57.097
+          ],
+          "round_median_ttft_ms": 978.15
+        },
+        "ttft_2k_ms": {
+          "round_median_ttft_ms": 5227.27,
+          "reps_ttft_ms": [
+            5831.55,
+            5227.27,
+            5216.93
+          ]
+        }
+      }
+    },
+    "strata_best": {
+      "status": "failed",
+      "engine": "strata",
+      "mode": "best",
+      "error": "Server exited early rc=1"
+    }
+  }
+}

@@ -1,0 +1,28 @@
+# Kvark Cocoon — Work Order #3, Amendment 1 (B3) & Amendment 3 (B2): Public F5c Task Equivalence Gates
+# Committed strictly BEFORE the first F5c run (Rule R1).
+# Benchmarks/gates_v3.toml and gates_v4.toml stay byte-identical.
+# Judged with three-state bands from benchmarks/gates_bands.toml (Amendment 3 A1).
+
+schema = "cocoon-gates/f5c-1"
+registered_by = "controller-amendment-3-b2"
+
+[fidelity.f5c_public_tasks]
+categories = ["math", "code", "tool_calling", "long_context_qa", "multilingual"]
+datasets = [
+    "MATH-500",
+    "GSM8K",
+    "MBPP+",
+    "HumanEval+",
+    "BFCL",
+    "LongBench",
+    "SQuAD",
+    "Belebele",
+]
+min_independent_items_per_category = 500  # where the public dataset allows
+max_truncation_pct = 0.0                  # zero max_tokens truncation allowed
+scoring = "execution_or_exact_match"
+statistics = "paired_difference_clustered_by_task_family"
+vllm_repeat_runs_min = 2                  # run vLLM twice to measure its own run-to-run spread
+equivalence_margin_pp = 2.0               # 95% CI of paired difference inside [-2.0, +2.0] pp
+per_category_max_deficit_pp = 2.0         # no category trails by more than 2.0 pp (with bands)
+record_per_dataset = ["dataset_name", "hf_revision_or_commit", "license", "n_items", "n_families", "truncated_count"]

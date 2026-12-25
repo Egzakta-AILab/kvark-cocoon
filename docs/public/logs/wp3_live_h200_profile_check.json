@@ -1,0 +1,40 @@
+{
+  "git_commit": "8b4160d",
+  "binary_sha256": "ef3c11c0d5dcadc459eb1a1bc89776f3a648a876d10909e935c10f7feba9cd54",
+  "default_attested_profile": {
+    "profile": "attested",
+    "batch_invariant": true,
+    "numeric_profile_sha256": "ad05f22c10c8ea4333652095d4319c532cb7f87152d4361b4c6b86f9db8e19dc",
+    "driver": "580.178.04",
+    "cuda": "cuda-13.0-sm_90",
+    "quant_mode": "bf16_dense+fp8_moe_b128/BF16_dense+W8A8_moe",
+    "kv_dtype": "bf16",
+    "indexer_dtype": "dense_unindexed",
+    "metrics_has_batch_invariant_1": true
+  },
+  "fp8_attested_profile": {
+    "profile": "attested",
+    "batch_invariant": true,
+    "numeric_profile_sha256": "e76ac9a910ba4f700dce558f32a7e01e5a0b03995faa68cdb1937c6ec286373e",
+    "driver": "580.178.04",
+    "cuda": "cuda-13.0-sm_90",
+    "quant_mode": "fp8_e4m3_b128/W8A8",
+    "kv_dtype": "bf16",
+    "indexer_dtype": "dense_unindexed",
+    "metrics_has_batch_invariant_1": true
+  },
+  "fast_profile": {
+    "profile": "fast",
+    "batch_invariant": false,
+    "numeric_profile_sha256": "ae23dfac72c96471078bf272d2a41aad77cc04de340de286fc30f932d5431677",
+    "metrics_has_batch_invariant_0": true
+  },
+  "attested_flag_rejects_unknown_env": {
+    "returncode": 1,
+    "stderr_tail": "[kvark-cocoon] --attested refused startup due to disallowed COCOON_* env vars: COCOON_UNREGISTERED_TEST (unknown)"
+  },
+  "attested_flag_rejects_unlisted_manifest": {
+    "returncode": 1,
+    "stderr_tail": "00%) | PLE: VRAM-FP8 (0 VRAM!) | MTP: OFF\n[kvark-cocoon] --attested refused startup: numeric_profile_sha256=ee6f8bcdf56fafbda4022aee1df7582ee02b8dee5f96f8b9d767d7c541ef88e5 is not present in the build-time ATTESTED_GATE_MANIFEST (0 entries)"
+  }
+}
