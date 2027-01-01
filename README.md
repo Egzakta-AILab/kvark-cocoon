@@ -11,6 +11,31 @@
 
 Kvark Cocoon is a ~19.7 MiB native Rust inference binary (Apache-2.0) with built-in NVIDIA GPU kernels designed to produce repeatable outputs within one GPU architecture family, from single-user desktop cards to multi-user batched serving.
 
+## What's new in `0.9.1` — Native single-file `Kvark-Sparkle-2.2-35B-A3B-GGUF` (6/6 NVIDIA GPU classes vs `llama.cpp`)
+
+Release `0.9.1` adds portable `sm_80..sm_121` native GGUF v2/v3 execution (`ptx_qwen4_gguf` + `ptx_qwen4_gguf_v2` `Q8_0_SOA` `dp4a` Split-K), zero-external-file embedded GGUF tokenizer, zero-VRAM `IQ4_NL`/`Q8_0` PLE, built-in `blk.40` `MTP-3`, companion `DFlash2-{F16,Q8_0}.gguf` drafters, `32 GB` Full-VRAM `UD-Q6_K_XL` fit, and `24 GB` VMM-aligned `WeightArena` + contiguous slabs + `0-ULP` lazy CUDA Graph OOM fallback.
+
+Measured head-to-head on [`Egzakta/Kvark-Sparkle-2.2-35B-A3B-GGUF`](https://huggingface.co/Egzakta/Kvark-Sparkle-2.2-35B-A3B-GGUF) against `llama.cpp b13866` (CUDA 12.8, identical `.gguf` file and physical GPU, `T=0, seed=42`):
+
+| GPU (arch) | Quant & Tier | Cocoon `MTP=0` vs `llama.cpp` | Cocoon `MTP-3` vs `llama.cpp` | Cocoon `DFlash2` | `B=4` / `B=8` agg (`0-ULP`) vs `llama.cpp B=4` (drift) |
+|---|---|---|---|---|---|
+| `RTX PRO 6000 WS 96 GB` (`sm_120`) | `UD-Q4_K_XL` (Full-VRAM) | **`218.36`** vs `173.60` (**`+25.8%`**) | **`334.84`** vs `247.71` (**`+35.2%`**) | **`397.51 tok/s`** | **`552.43`** / **`738.17`** (`0-ULP`) vs `410.44` (`3/4` drift) |
+| `H200 SXM 141 GB` (`sm_90`) | `Q8_0` (Full-VRAM) | **`215.05`** vs `167.21` (**`+28.6%`**) | **`363.24`** vs `239.14` (**`+51.9%`**) | **`376.01 tok/s`**\* | **`531.06`** / **`701.74`** (`0-ULP`) vs `387.83` (`2/4`–`3/4` drift) |
+| `RTX 6000 Ada 48 GB` (`sm_89`) | `UD-Q4_K_XL` (Full-VRAM) | **`158.70`** vs `123.28` (**`+28.7%`**) | **`234.91`** vs `176.42` (**`+33.2%`**) | **`285.04 tok/s`** | **`370.89`** / **`466.50`** (`0-ULP`) vs `288.38` (`3/4` drift) |
+| `RTX 5090 32 GB` (`sm_120`) | `UD-Q4_K_XL` (100% VRAM) | **`218.21`** vs `191.88` (**`+13.7%`**) | **`334.22`** vs `258.25` (**`+29.4%`**) | **`404.72 tok/s`** | **`536.18`** / **`690.47`** (`0-ULP`) vs `463.62` (`1/4`–`3/4` drift) |
+| `RTX 5090 32 GB` (`sm_120`) | `UD-Q6_K_XL` (100% VRAM) | **`213.31`** vs `188.29` (**`+13.3%`**) | **`319.90`** vs `265.64` (**`+20.4%`**) | **`377.31 tok/s`**\* | **`511.17`** / **`590.55`** (`0-ULP`) vs `452.39` (`3/4` drift) |
+| `RTX 4090 24 GB` (`sm_89`) | `UD-Q4_K_XL` (`99.2%` VRAM) | **`152.97`** vs `130.04` (**`+17.6%`**) | **`108.40`** vs **OOM** (`0-ULP`) | **`137.55 tok/s`** | `286.99` / **`368.25`** (`0-ULP`) vs `298.27` (`2/4` drift) / **OOM** |
+| `RTX 3090 24 GB` (`sm_86`) | `UD-Q4_K_XL` (`99.8%` VRAM) | **`125.88`** vs `110.92` (**`+13.5%`**) | **`75.62`** vs **OOM** (`0-ULP`) | **`95.79 tok/s`** | `227.90` / **`269.44`** (`0-ULP`) vs `231.52` (`3/4` drift) / **OOM** |
+
+*Scope & honest caveats: This table compares native single-file `GGUF` directly against `llama.cpp b13866` (`100% 0-ULP` `B=1 == B=4 == B=8` on Cocoon vs `25%–75%` SHA drift and `24 GB` `MTP-3` OOM on `llama.cpp`). Specialized pack-converted GGUF/NVFP4 runtimes (e.g., Strata, Basalt) were not part of this `0.9.1` GGUF H2H sweep; full `Q8_0`/`UD-Q4_K_XL` tables and caveats (`*` `sm_90` `DFlash2` tie-break note, `RTX 5090` `Q6` `DFlash2` `0/600` token diffs / `2/3` logprob parity, and `24 GB` `MTP-3` RAM spill) are documented in [BENCHMARKS.md §9](docs/public/BENCHMARKS.md#9-live-6-card-egzaktakvark-sparkle-22-35b-a3b-gguf-h2h-sweep-vs-llamacpp-b13866).*
+
+```bash
+# Run single-file Egzakta/Kvark-Sparkle-2.2-35B-A3B-GGUF on any NVIDIA GPU (8 GB–141 GB, sm_80..sm_121):
+cocoon-serve --pull hf://Egzakta/Kvark-Sparkle-2.2-35B-A3B-GGUF:UD-Q4_K_XL \
+  --dflash2 hf://Egzakta/Kvark-Sparkle-2.2-35B-A3B-GGUF:DFlash2-Q8_0 \
+  --profile attested --host 127.0.0.1 --port 8080
+```
+
 ## Why repeatable answers matter
 
 Standard GPU inference servers change the order of floating-point additions whenever concurrency shifts. Even with `temperature=0` and a fixed seed, tiny rounding differences flip near-tied tokens and send long reasoning chains down different paths.
@@ -37,18 +62,14 @@ Cocoon enforces four rules across its built-in kernels for NVIDIA Ampere, Ada, H
 
 Read [docs/public/ARCHITECTURE.md](docs/public/ARCHITECTURE.md) for workspace layout and kernel details. Licensed under the [Apache License 2.0](LICENSE) (see [NOTICE](NOTICE)).
 
-## Speed on desktop and workstation GPUs (`24 to 48 GB`)
+## Speed on desktop and workstation GPUs (`NVFP4`, `0.9.0` baseline, `24 to 48 GB`)
 
-Release `0.9.0` targets four Ampere and Ada configurations: `RTX 3090 24 GB` (`Qwen4`), `RTX 4090 24 GB` (`Qwen4` and `Qwen3.8`), and `RTX 6000 Ada 48 GB` (`Qwen4`). Across these four targets, Cocoon had `0` behind results across `503` scored benchmark comparisons (`369` ahead, `133` within competitor noise, `1` unresolved; full tables in [BENCHMARKS.md](docs/public/BENCHMARKS.md)). `FLYX v0.4.2` also matched `0/8` concurrency drift on `RTX 4090` when tested on 8 concurrent sessions.
+Release `0.9.0` targets four Ampere and Ada `NVFP4` configurations: `RTX 3090 24 GB` (`Qwen4`), `RTX 4090 24 GB` (`Qwen4` and `Qwen3.8`), and `RTX 6000 Ada 48 GB` (`Qwen4`). Across these four targets, Cocoon had `0` behind results across `503` scored benchmark comparisons (`369` ahead, `133` within competitor noise, `1` unresolved; full tables in [BENCHMARKS.md](docs/public/BENCHMARKS.md)). `FLYX v0.4.2` also matched `0/8` concurrency drift on `RTX 4090` when tested on 8 concurrent sessions.
 
 ![Single-user Qwen4-35B-A3B and Qwen3.8-27B decode throughput on RTX 3090, RTX 4090, and RTX 6000 Ada.](docs/public/assets/desktop_rtx_throughput.png)
-*Single-user prose generation (`NVFP4`, speculative decoding off). RTX 50-series Blackwell and larger workstation configs still trail and are outside `0.9.0` scope ([KNOWN_ISSUES.md](KNOWN_ISSUES.md)).*
+*Single-user prose generation (`NVFP4`, speculative decoding off). In `0.9.0`/`0.9.1`, `NVFP4` RTX 50-series Blackwell and larger workstation configs remain outside the `0.9.0` `NVFP4` release scope ([KNOWN_ISSUES.md](KNOWN_ISSUES.md)); for Blackwell (`RTX 5090`, `RTX PRO 6000`) and Hopper (`H200`) single-file `GGUF` results, see the `0.9.1` `Sparkle-2.2-GGUF` section above.*
 
 For early H200 multi-user preview numbers on `Sparkle 2.1` (including the serving throughput chart, batch-cap caveats, and accuracy checks), see [docs/public/BENCHMARKS.md](docs/public/BENCHMARKS.md) and [docs/public/FIDELITY_AND_CAPACITY.md](docs/public/FIDELITY_AND_CAPACITY.md).
-
-## What's new in `0.9.1` — Native single-file `Kvark-Sparkle-2.2-35B-A3B-GGUF` (6/6 GPU classes)
-
-Release `0.9.1` adds portable `sm_80..sm_121` native GGUF v2/v3 execution (`ptx_qwen4_gguf` + `ptx_qwen4_gguf_v2` `Q8_0_SOA` `dp4a` Split-K), zero-external-file embedded GGUF tokenizer, zero-VRAM `IQ4_NL`/`Q8_0` PLE, built-in `blk.40` `MTP-3`, companion `DFlash2-{F16,Q8_0}.gguf` drafters, `32 GB` Full-VRAM `UD-Q6_K_XL` fit, and `24 GB` VMM-aligned `WeightArena` + contiguous slabs + total `0-ULP` lazy CUDA Graph OOM fallback — winning **all 6/6 tested NVIDIA GPU classes** (`RTX PRO 6000 WS 96 GB`, `H200 SXM 141 GB`, `RTX 6000 Ada 48 GB`, `RTX 5090 32 GB` Q4 & Q6, `RTX 4090 24 GB`, `RTX 3090 24 GB`) against `llama.cpp b13866` with `100% 0-ULP` `B=1 == B=4 == B=8` invariance vs `25%–75%` SHA drift and `24 GB` `MTP-3` OOM on `llama.cpp` ([BENCHMARKS.md §9](docs/public/BENCHMARKS.md#9-live-6-card-egzaktakvark-sparkle-22-35b-a3b-gguf-h2h-sweep-vs-llamacpp-b13866)).
 
 ## What to know before deploying
 
