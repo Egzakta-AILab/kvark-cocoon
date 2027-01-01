@@ -32,6 +32,7 @@ pub mod model_spec;
 pub mod olmoe;
 pub mod qwen38;
 pub mod qwen4;
+pub mod qwen4_gguf;
 pub mod qwen4_hot_prior;
 pub mod sampling;
 

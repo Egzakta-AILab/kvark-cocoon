@@ -8,6 +8,7 @@
 //! - UTF-8-safe incremental `StreamDecoder` for SSE token-by-token streaming.
 //! - Built-in chat template formatter for OLMoE-1B-7B-Instruct (and ChatML fallback).
 
+use cocoon_format::gguf::GgufFile;
 use cocoon_format::json::{escape_json_str, parse_json, JsonValue};
 use cocoon_format::FormatError;
 use std::collections::{HashMap, HashSet};
@@ -154,6 +155,8 @@ pub struct BpeTokenizer {
     tiktoken_ranks: HashMap<Vec<u8>, u32>,
     tiktoken_raw: Vec<Vec<u8>>,
     is_tiktoken: bool,
+    /// Qwen4 / Kvark-Sparkle-2.2 GGUF (`general.architecture = "qwen4exp"`) GPT-2 BPE mode.
+    is_qwen4_gguf: bool,
     /// SentencePiece-style BPE (`▁` space replacement + `<0xXX>` byte fallback, e.g. Gemma-4).
     is_sp_bpe: bool,
     /// Qwen3.8 `chat_template.jinja` detected (default xhigh reasoning system prompt + prior assistant `<think>\n\n</think>\n\n`).
@@ -192,14 +195,62 @@ fn build_gpt2_byte_tables() -> ([char; 256], HashMap<char, u8>) {
     (b2c, c2b)
 }
 
+fn find_main_gguf_in_dir(dir: &Path) -> Option<std::path::PathBuf> {
+    let entries = fs::read_dir(dir).ok()?;
+    let mut cands: Vec<std::path::PathBuf> = Vec::new();
+    for entry in entries.flatten() {
+        let p = entry.path();
+        if !p.is_file() {
+            continue;
+        }
+        let is_gguf = p
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("gguf"));
+        if !is_gguf {
+            continue;
+        }
+        let name_lc = p
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        if name_lc.contains("dflash") || name_lc.contains("drafter") || name_lc.contains("mmproj") {
+            continue;
+        }
+        cands.push(p);
+    }
+    cands.sort();
+    if cands.len() == 1 {
+        cands.into_iter().next()
+    } else {
+        None
+    }
+}
+
 impl BpeTokenizer {
-    /// Load a HuggingFace `tokenizer.json` OR `tiktoken.model` (Qwen4 / Kvark-Sparkle-2.0),
-    /// plus optional sibling `tokenizer_config.json` for special tokens & BOS/EOS.
+    /// Load a HuggingFace `tokenizer.json`, `tiktoken.model` (Qwen4 / Kvark-Sparkle-2.0),
+    /// or an embedded GGUF tokenizer (`.gguf` file or directory containing a main `.gguf`
+    /// without external tokenizer files), plus optional sibling `tokenizer_config.json` &
+    /// `chat_template.jinja`.
     pub fn from_dir(dir: &Path) -> Result<Self, FormatError> {
+        if dir.is_file()
+            && dir
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| e.eq_ignore_ascii_case("gguf"))
+        {
+            return Self::from_gguf_file(dir);
+        }
         let tiktoken_path = dir.join("tiktoken.model");
         let tok_path = dir.join("tokenizer.json");
         if tiktoken_path.exists() && !tok_path.exists() {
             return Self::from_tiktoken_dir(dir);
+        }
+        if !tok_path.exists() {
+            if let Some(gguf_path) = find_main_gguf_in_dir(dir) {
+                return Self::from_gguf_file(&gguf_path);
+            }
         }
         let mut tok = Self::from_file(&tok_path)?;
         let cfg_path = dir.join("tokenizer_config.json");
@@ -230,6 +281,169 @@ impl BpeTokenizer {
         }
         Ok(tok)
     }
+
+    /// Load an embedded zero-external-file tokenizer directly from a `.gguf` file header
+    /// (`tokenizer.ggml.{tokens,merges,token_type,model,pre,bos_token_id,eos_token_id}`).
+    /// Works on 60+ GiB GGUF files via header-only reads!
+    pub fn from_gguf_file(path: &Path) -> Result<Self, FormatError> {
+        let gf = GgufFile::open_header_only(path, true)?;
+        let tokens = gf
+            .get_str_array("tokenizer.ggml.tokens")
+            .ok_or(FormatError::InvalidHeader)?;
+        if tokens.is_empty() {
+            return Err(FormatError::InvalidHeader);
+        }
+        let arch = gf.get_str("general.architecture").unwrap_or("");
+        let ggml_model = gf.get_str("tokenizer.ggml.model").unwrap_or("gpt2");
+        let _ggml_pre = gf.get_str("tokenizer.ggml.pre").unwrap_or("");
+        let is_qwen4_gguf = arch.starts_with("qwen4");
+
+        let token_types: Vec<u64> = gf.get_u64_array("tokenizer.ggml.token_type").unwrap_or_default();
+        let merges_arr: &[String] = gf.get_str_array("tokenizer.ggml.merges").unwrap_or(&[]);
+        let is_sp_bpe = matches!(ggml_model, "llama" | "spm" | "t5");
+
+        let n_vocab = tokens.len();
+        let mut vocab: HashMap<String, u32> = HashMap::with_capacity(n_vocab + 64);
+        let mut id_to_piece: Vec<String> = Vec::with_capacity(n_vocab);
+        let mut added_tokens: Vec<AddedTok> = Vec::new();
+        let mut special_ids: HashSet<u32> = HashSet::new();
+
+        for (idx, tok_str) in tokens.iter().enumerate() {
+            let id = idx as u32;
+            id_to_piece.push(tok_str.clone());
+            vocab.entry(tok_str.clone()).or_insert(id);
+            let ttype = token_types.get(idx).copied().unwrap_or(1);
+            let fallback_special = token_types.is_empty()
+                && ((tok_str.starts_with("<|") && tok_str.ends_with("|>"))
+                    || tok_str == "<s>"
+                    || tok_str == "</s>");
+            let fallback_user_def = token_types.is_empty()
+                && matches!(tok_str.as_str(), "<think>" | "</think>" | "<tool_call>" | "</tool_call>");
+            if ttype == 3 || fallback_special {
+                special_ids.insert(id);
+                if !tok_str.is_empty() {
+                    added_tokens.push(AddedTok {
+                        content: tok_str.clone(),
+                        id,
+                    });
+                }
+            } else if (ttype == 4 || fallback_user_def) && !tok_str.is_empty() {
+                added_tokens.push(AddedTok {
+                    content: tok_str.clone(),
+                    id,
+                });
+            }
+        }
+        added_tokens.sort_by_key(|a| std::cmp::Reverse(a.content.len()));
+        let mut added_first_byte = [false; 256];
+        for at in &added_tokens {
+            if let Some(&b0) = at.content.as_bytes().first() {
+                added_first_byte[b0 as usize] = true;
+            }
+        }
+        let mut added_id_set: HashSet<u32, FxBuildHasher> =
+            HashSet::with_capacity_and_hasher(added_tokens.len(), FxBuildHasher);
+        for at in &added_tokens {
+            added_id_set.insert(at.id);
+        }
+
+        let mut merges = HashMap::with_capacity(merges_arr.len());
+        let mut piece_to_sym: HashMap<String, u32, FxBuildHasher> =
+            HashMap::with_capacity_and_hasher(n_vocab + 1024, FxBuildHasher);
+        let mut sym_to_vocab: Vec<u32> = vec![u32::MAX; n_vocab];
+        let mut merges_id: HashMap<(u32, u32), (u32, u32), FxBuildHasher> =
+            HashMap::with_capacity_and_hasher(merges_arr.len(), FxBuildHasher);
+
+        for (piece, &id) in &vocab {
+            piece_to_sym.insert(piece.clone(), id);
+            sym_to_vocab[id as usize] = id;
+        }
+        let intern_sym = |s: &str, p2s: &mut HashMap<String, u32, FxBuildHasher>, s2v: &mut Vec<u32>| -> u32 {
+            if let Some(&id) = p2s.get(s) {
+                id
+            } else {
+                let id = s2v.len() as u32;
+                s2v.push(u32::MAX);
+                p2s.insert(s.to_string(), id);
+                id
+            }
+        };
+        let mut merged_buf = String::with_capacity(64);
+        for (rank, m) in merges_arr.iter().enumerate() {
+            if let Some((a, b)) = m.split_once(' ') {
+                merges.insert((a.to_string(), b.to_string()), rank);
+                let id_a = intern_sym(a, &mut piece_to_sym, &mut sym_to_vocab);
+                let id_b = intern_sym(b, &mut piece_to_sym, &mut sym_to_vocab);
+                merged_buf.clear();
+                merged_buf.push_str(a);
+                merged_buf.push_str(b);
+                let id_ab = intern_sym(&merged_buf, &mut piece_to_sym, &mut sym_to_vocab);
+                merges_id.insert((id_a, id_b), (rank as u32, id_ab));
+            }
+        }
+
+        let (byte_to_char, char_to_byte) = build_gpt2_byte_tables();
+        let mut byte_to_sym = [u32::MAX; 256];
+        let mut ch_buf = [0u8; 4];
+        for b in 0usize..256 {
+            let s = byte_to_char[b].encode_utf8(&mut ch_buf);
+            if let Some(&id) = piece_to_sym.get(s) {
+                byte_to_sym[b] = id;
+            }
+        }
+        let mut char_to_sym: HashMap<char, u32, FxBuildHasher> =
+            HashMap::with_capacity_and_hasher(if is_sp_bpe { 4096 } else { 0 }, FxBuildHasher);
+        if is_sp_bpe {
+            for (piece, &sym) in &piece_to_sym {
+                let mut it = piece.chars();
+                if let (Some(ch), None) = (it.next(), it.next()) {
+                    char_to_sym.insert(ch, sym);
+                }
+            }
+        }
+
+        let bos_id = gf
+            .get_u64("tokenizer.ggml.bos_token_id")
+            .and_then(|v| if (v as usize) < n_vocab { Some(v as u32) } else { None });
+        let bos_token = bos_id
+            .and_then(|id| id_to_piece.get(id as usize).cloned())
+            .unwrap_or_default();
+        let eos_id = gf
+            .get_u64("tokenizer.ggml.eos_token_id")
+            .and_then(|v| if (v as usize) < n_vocab { Some(v as u32) } else { None })
+            .or_else(|| vocab.get("<|im_end|>").copied())
+            .or_else(|| vocab.get("<|endoftext|>").copied());
+        let eos_token = eos_id
+            .and_then(|id| id_to_piece.get(id as usize).cloned())
+            .unwrap_or_default();
+
+        Ok(Self {
+            vocab,
+            id_to_piece,
+            merges,
+            merges_id,
+            sym_to_vocab,
+            byte_to_sym,
+            char_to_sym,
+            added_tokens,
+            added_id_set,
+            added_first_byte,
+            special_ids,
+            byte_to_char,
+            char_to_byte,
+            tiktoken_ranks: HashMap::new(),
+            tiktoken_raw: Vec::new(),
+            is_tiktoken: false,
+            is_qwen4_gguf,
+            is_sp_bpe,
+            is_qwen38_template: false,
+            bos_id,
+            eos_id,
+            bos_token,
+            eos_token,
+        })
+    }
+
 
     /// Load a Qwen4 / tiktoken byte-BPE directory (`tiktoken.model` + optional `tokenizer_config.json`).
     pub fn from_tiktoken_dir(dir: &Path) -> Result<Self, FormatError> {
@@ -362,6 +576,7 @@ impl BpeTokenizer {
             tiktoken_ranks,
             tiktoken_raw,
             is_tiktoken: true,
+            is_qwen4_gguf: false,
             is_sp_bpe: false,
             is_qwen38_template: false,
             bos_id,
@@ -574,6 +789,7 @@ impl BpeTokenizer {
             tiktoken_ranks: HashMap::new(),
             tiktoken_raw: Vec::new(),
             is_tiktoken: false,
+            is_qwen4_gguf: false,
             is_sp_bpe,
             is_qwen38_template: false,
             bos_id,
@@ -600,7 +816,9 @@ impl BpeTokenizer {
     }
 
     pub fn is_qwen4(&self) -> bool {
-        self.is_tiktoken && self.vocab.contains_key("<|im_start|>") && self.vocab.contains_key("<think>")
+        (self.is_tiktoken || self.is_qwen4_gguf)
+            && self.vocab.contains_key("<|im_start|>")
+            && self.vocab.contains_key("<think>")
     }
 
     pub fn is_qwen38_chatml(&self) -> bool {
@@ -609,6 +827,7 @@ impl BpeTokenizer {
 
     pub fn is_qwen35_chatml(&self) -> bool {
         !self.is_tiktoken
+            && !self.is_qwen4_gguf
             && self.vocab.contains_key("<|im_start|>")
             && self.vocab.contains_key("<|im_end|>")
     }
@@ -1513,7 +1732,7 @@ impl BpeTokenizer {
             deepseek_pretokenize(text)
         } else if self.is_inkling2() {
             o200k_pretokenize(text)
-        } else if self.is_qwen35_chatml() {
+        } else if self.is_qwen35_chatml() || self.is_qwen4_gguf {
             qwen4_pretokenize(text)
         } else {
             gpt2_pretokenize(text)
@@ -3459,5 +3678,84 @@ mod tests {
             }
             assert_eq!(fast_ids, ref_ids, "fast integer BPE diverged from string BPE");
         }
+    }
+
+    #[test]
+    fn gguf_embedded_qwen4exp_tokenizer_roundtrip_and_chat_template() {
+        let mut buf: Vec<u8> = Vec::new();
+        let push_str = |b: &mut Vec<u8>, s: &str| {
+            b.extend_from_slice(&(s.len() as u64).to_le_bytes());
+            b.extend_from_slice(s.as_bytes());
+        };
+        let push_kv_str = |b: &mut Vec<u8>, k: &str, v: &str| {
+            push_str(b, k);
+            b.extend_from_slice(&8u32.to_le_bytes());
+            push_str(b, v);
+        };
+        let push_kv_u32 = |b: &mut Vec<u8>, k: &str, v: u32| {
+            push_str(b, k);
+            b.extend_from_slice(&4u32.to_le_bytes());
+            b.extend_from_slice(&v.to_le_bytes());
+        };
+        let push_kv_str_arr = |b: &mut Vec<u8>, k: &str, arr: &[&str]| {
+            push_str(b, k);
+            b.extend_from_slice(&9u32.to_le_bytes());
+            b.extend_from_slice(&8u32.to_le_bytes());
+            b.extend_from_slice(&(arr.len() as u64).to_le_bytes());
+            for s in arr {
+                push_str(b, s);
+            }
+        };
+        let push_kv_i32_arr = |b: &mut Vec<u8>, k: &str, arr: &[i32]| {
+            push_str(b, k);
+            b.extend_from_slice(&9u32.to_le_bytes());
+            b.extend_from_slice(&5u32.to_le_bytes());
+            b.extend_from_slice(&(arr.len() as u64).to_le_bytes());
+            for &v in arr {
+                b.extend_from_slice(&v.to_le_bytes());
+            }
+        };
+
+        buf.extend_from_slice(b"GGUF");
+        buf.extend_from_slice(&3u32.to_le_bytes()); // version
+        buf.extend_from_slice(&0u64.to_le_bytes()); // 0 tensors
+        buf.extend_from_slice(&7u64.to_le_bytes()); // 7 KVs
+
+        push_kv_str(&mut buf, "general.architecture", "qwen4exp");
+        push_kv_str(&mut buf, "tokenizer.ggml.model", "gpt2");
+        push_kv_str(&mut buf, "tokenizer.ggml.pre", "qwen35");
+        let vocab = [
+            "H", "i", "!", "\u{0120}", "Hi", "<|im_start|>", "<|im_end|>", "<think>", "</think>",
+        ];
+        let ttypes = [1i32, 1, 1, 1, 1, 3, 3, 4, 4];
+        push_kv_str_arr(&mut buf, "tokenizer.ggml.tokens", &vocab);
+        push_kv_i32_arr(&mut buf, "tokenizer.ggml.token_type", &ttypes);
+        push_kv_str_arr(&mut buf, "tokenizer.ggml.merges", &["H i"]);
+        push_kv_u32(&mut buf, "tokenizer.ggml.eos_token_id", 6);
+        while (buf.len() & 31) != 0 {
+            buf.push(0);
+        }
+
+        let tmp = std::env::temp_dir().join(format!(
+            "cocoon_tok_gguf_test_{}.gguf",
+            std::process::id()
+        ));
+        std::fs::write(&tmp, &buf).unwrap();
+
+        let tok = BpeTokenizer::from_dir(&tmp).unwrap();
+        assert!(tok.is_qwen4(), "qwen4exp GGUF must be detected as Qwen4");
+        assert!(!tok.is_qwen35_chatml(), "qwen4exp GGUF must not fall into qwen35_chatml");
+        assert_eq!(tok.eos_id, Some(6));
+        let ids = tok.encode("<|im_start|>Hi!<think></think><|im_end|>");
+        assert_eq!(ids, vec![5, 4, 2, 7, 8, 6]);
+        assert_eq!(tok.decode(&ids, false), "<|im_start|>Hi!<think></think><|im_end|>");
+        assert_eq!(tok.decode(&ids, true), "Hi!<think></think>");
+
+        let prompt = tok
+            .format_chat_prompt(&[ChatMessage { role: "user".into(), content: "Hi!".into() }], true);
+        assert!(prompt.contains("Reasoning effort is set to high."));
+        assert!(prompt.ends_with("<|im_start|>assistant\n<think>"));
+
+        let _ = std::fs::remove_file(&tmp);
     }
 }

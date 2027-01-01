@@ -464,7 +464,7 @@ impl Gemma4Engine {
             }
             let bf16 = raw_to_bf16_bytes(dt, raw)?;
             match dense_mode {
-                DenseMode::Bf16 => {
+                DenseMode::Bf16 | DenseMode::Gguf => {
                     let d_w = upload_bytes(&bf16, ptrs, vb)?;
                     Ok(DenseWeight::Bf16(d_w))
                 }
@@ -508,7 +508,7 @@ impl Gemma4Engine {
             )?
         } else {
             match dense_mode {
-                DenseMode::Bf16 => {
+                DenseMode::Bf16 | DenseMode::Gguf => {
                     let d_w = upload_bytes(&emb_bf16_bytes, &mut owned_ptrs, &mut vram_bytes)?;
                     DenseWeight::Bf16(d_w)
                 }
@@ -829,6 +829,7 @@ impl Gemma4Engine {
             DenseMode::Bf16 => "bf16",
             DenseMode::Fp8 => "fp8-b128",
             DenseMode::NvFp4 => "nvfp4-g16",
+            DenseMode::Gguf => "gguf",
         }
     }
 
@@ -890,6 +891,10 @@ impl Gemma4Engine {
             DenseWeight::NvFp4 { d_w, d_s, scale2 } => {
                 self.nv
                     .launch_q4_nvfp4_gemm_m8(d_x, d_w, d_s, scale2, d_out, m, n, k, self.stream)
+            }
+            DenseWeight::Gguf { d_w, ty } => {
+                self.nv
+                    .launch_q4_gguf_gemm(d_x, d_w, ty, d_out, 0, m, n, k, false, self.stream)
             }
         }
     }

@@ -208,6 +208,16 @@ pub fn recommend_models_for_hardware(
 
     if vram_gib >= 76.0 {
         recs.push(ModelRecommendation {
+            model_name: "Kvark-Sparkle-2.2-35B-A3B-GGUF",
+            hf_repo: "Egzakta/Kvark-Sparkle-2.2-35B-A3B-GGUF:Q8_0",
+            precision: "GGUF Q8_0 (35.6 GiB all-VRAM + 0-VRAM PLE)",
+            drafter_repo: Some("Egzakta/Kvark-Sparkle-2.2-35B-A3B-GGUF:DFlash2-F16"),
+            fit_mode: "all_vram",
+            min_vram_gib: 48,
+            notes: "Single-file native GGUF Q8_0 with embedded tokenizer, built-in MTP-3, and DFlash2-F16.",
+            launch_cmd: "cocoon-serve --pull hf://Egzakta/Kvark-Sparkle-2.2-35B-A3B-GGUF:Q8_0 --dflash2 hf://Egzakta/Kvark-Sparkle-2.2-35B-A3B-GGUF:DFlash2-F16 --profile attested --host 127.0.0.1 --port 8080".into(),
+        });
+        recs.push(ModelRecommendation {
             model_name: "Qwen4-35B-A3B",
             hf_repo: "RadixArk/Qwen4-35B-A3B-NVFP4",
             precision: "NVFP4-g16 (all-VRAM)",
@@ -251,6 +261,16 @@ pub fn recommend_models_for_hardware(
         }
     } else if vram_gib >= 44.0 {
         recs.push(ModelRecommendation {
+            model_name: "Kvark-Sparkle-2.2-35B-A3B-GGUF",
+            hf_repo: "Egzakta/Kvark-Sparkle-2.2-35B-A3B-GGUF:Q8_0",
+            precision: "GGUF Q8_0 / UD-Q6_K_XL (all-VRAM + 0-VRAM PLE)",
+            drafter_repo: Some("Egzakta/Kvark-Sparkle-2.2-35B-A3B-GGUF:DFlash2-F16"),
+            fit_mode: "all_vram",
+            min_vram_gib: 48,
+            notes: "Single-file native GGUF Q8_0 (35.6 GiB) or UD-Q6_K_XL (28.4 GiB) fits 100% in 48 GB VRAM.",
+            launch_cmd: "cocoon-serve --pull hf://Egzakta/Kvark-Sparkle-2.2-35B-A3B-GGUF:UD-Q6_K_XL --dflash2 hf://Egzakta/Kvark-Sparkle-2.2-35B-A3B-GGUF:DFlash2-F16 --profile attested --host 127.0.0.1 --port 8080".into(),
+        });
+        recs.push(ModelRecommendation {
             model_name: "Qwen4-35B-A3B",
             hf_repo: "RadixArk/Qwen4-35B-A3B-NVFP4",
             precision: "NVFP4-g16 (all-VRAM)",
@@ -271,6 +291,16 @@ pub fn recommend_models_for_hardware(
             launch_cmd: "cocoon-serve --pull hf://Egzakta/Kvark-Sparkle-1.1-27B-FP8 --profile attested --host 127.0.0.1 --port 8080".into(),
         });
     } else if vram_gib >= 22.0 {
+        recs.push(ModelRecommendation {
+            model_name: "Kvark-Sparkle-2.2-35B-A3B-GGUF",
+            hf_repo: "Egzakta/Kvark-Sparkle-2.2-35B-A3B-GGUF:UD-Q4_K_XL",
+            precision: "GGUF UD-Q4_K_XL (23.4 GiB VRAM + 0-VRAM IQ4_NL PLE)",
+            drafter_repo: Some("Egzakta/Kvark-Sparkle-2.2-35B-A3B-GGUF:DFlash2-Q8_0"),
+            fit_mode: if vram_gib >= 30.0 { "all_vram" } else { "tiered_vram_ram" },
+            min_vram_gib: 24,
+            notes: "Fits 100% all-VRAM on 32 GB RTX 5090 with DFlash2-Q8_0, or zero-copy mapped VRAM+RAM on 24 GB RTX 3090/4090.",
+            launch_cmd: "cocoon-serve --pull hf://Egzakta/Kvark-Sparkle-2.2-35B-A3B-GGUF:UD-Q4_K_XL --dflash2 hf://Egzakta/Kvark-Sparkle-2.2-35B-A3B-GGUF:DFlash2-Q8_0 --profile attested --host 127.0.0.1 --port 8080".into(),
+        });
         recs.push(ModelRecommendation {
             model_name: "Qwen4-35B-A3B",
             hf_repo: "RadixArk/Qwen4-35B-A3B-NVFP4",
@@ -297,6 +327,16 @@ pub fn recommend_models_for_hardware(
         } else {
             "Runs via tiered VRAM+RAM expert placement on 8-16 GB cards (laptop and mid-range desktop)."
         };
+        recs.push(ModelRecommendation {
+            model_name: "Kvark-Sparkle-2.2-35B-A3B-GGUF",
+            hf_repo: "Egzakta/Kvark-Sparkle-2.2-35B-A3B-GGUF:UD-Q4_K_XL",
+            precision: "GGUF UD-Q4_K_XL (3-tier VRAM+RAM+NVMe + 0-VRAM PLE)",
+            drafter_repo: Some("Egzakta/Kvark-Sparkle-2.2-35B-A3B-GGUF:DFlash2-Q8_0"),
+            fit_mode: "tiered_vram_ram",
+            min_vram_gib: 8,
+            notes: ram_note,
+            launch_cmd: "cocoon-serve --pull hf://Egzakta/Kvark-Sparkle-2.2-35B-A3B-GGUF:UD-Q4_K_XL --profile attested --host 127.0.0.1 --port 8080".into(),
+        });
         recs.push(ModelRecommendation {
             model_name: "Qwen4-35B-A3B",
             hf_repo: "RadixArk/Qwen4-35B-A3B-NVFP4",
@@ -589,20 +629,22 @@ mod tests {
     fn doctor_recommendations_cover_8gb_24gb_and_96gb_tiers() {
         let g8 = mock_gpu("RTX 5060 Laptop", 12, 0, 8151, 8, 115.0, 115.0);
         let r8 = recommend_models_for_hardware(&[g8], 32.0);
-        assert_eq!(r8.len(), 1);
-        assert_eq!(r8[0].model_name, "Qwen4-35B-A3B");
-        assert_eq!(r8[0].fit_mode, "tiered_vram_ram");
+        assert_eq!(r8.len(), 2);
+        assert!(r8.iter().any(|r| r.model_name == "Qwen4-35B-A3B" && r.fit_mode == "tiered_vram_ram"));
+        assert!(r8.iter().any(|r| r.model_name == "Kvark-Sparkle-2.2-35B-A3B-GGUF" && r.hf_repo.contains("UD-Q4_K_XL")));
 
         let g24 = mock_gpu("RTX 4090", 8, 9, 24564, 16, 450.0, 450.0);
         let r24 = recommend_models_for_hardware(&[g24], 64.0);
         assert!(r24.iter().any(|r| r.model_name == "Qwen4-35B-A3B"));
         assert!(r24.iter().any(|r| r.model_name == "Qwen3.8-27B"));
+        assert!(r24.iter().any(|r| r.model_name == "Kvark-Sparkle-2.2-35B-A3B-GGUF"));
 
         let g96 = mock_gpu("RTX PRO 6000", 12, 0, 97887, 16, 600.0, 600.0);
         let r96 = recommend_models_for_hardware(&[g96], 128.0);
         assert!(r96.iter().any(|r| r.model_name == "Kvark-Sparkle-2.1-35B-A3B-FP8" && r.hf_repo == "Egzakta/Kvark-Sparkle-2.1-35B-A3B-FP8"));
         assert!(r96.iter().any(|r| r.model_name == "Kvark-Sparkle-1.1-27B-FP8" && r.hf_repo == "Egzakta/Kvark-Sparkle-1.1-27B-FP8"));
         assert!(r96.iter().any(|r| r.model_name == "Qwen3.8-27B-FP8"));
+        assert!(r96.iter().any(|r| r.model_name == "Kvark-Sparkle-2.2-35B-A3B-GGUF" && r.hf_repo.contains("Q8_0")));
     }
 
     #[test]

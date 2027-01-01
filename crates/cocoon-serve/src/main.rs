@@ -8,7 +8,7 @@ fn main() {
     #[cfg(feature = "enterprise")]
     {
         cocoon_serve_core::run_main(
-            "Kvark Cocoon v0.9.0 (Apache-2.0)",
+            "Kvark Cocoon v0.9.1 (Apache-2.0)",
             &cocoon_enterprise::EnterpriseHooks,
         );
     }

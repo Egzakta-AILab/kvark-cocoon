@@ -7,6 +7,9 @@ pub mod driver;
 pub mod ptx;
 pub mod ptx_decode_hmma;
 pub mod dflash2_launch;
+pub mod ptx_qwen4_gguf;
+pub mod ptx_qwen4_gguf_v2;
+pub mod qwen4_gguf_launch;
 pub mod ptx_blocks_fast;
 pub mod ptx_blocks_moe;
 pub mod ptx_blocks_moe_fast;
@@ -694,6 +697,7 @@ pub struct CocoonNvBackend {
     pub fn_blocks_moe_reduce_k: Option<CuFunction>,
     pub fn_blocks_moe_nvfp4_gu: Option<CuFunction>,
     pub fn_blocks_moe_nvfp4_down: Option<CuFunction>,
+    pub q4_gguf: qwen4_gguf_launch::Qwen4GgufKernelHandles,
     pub fn_blocks_moe_bucket_compact: Option<CuFunction>,
     pub fn_blocks_moe_nvfp4_compact_gu: Option<CuFunction>,
     pub fn_blocks_moe_nvfp4_compact_down: Option<CuFunction>,
@@ -1415,6 +1419,7 @@ impl Drop for CocoonNvBackend {
         if self.d_hc_sk8_part != 0 {
             self.drv.free(self.d_hc_sk8_part);
         }
+        self.q4_gguf.free_scratch(&self.drv);
         if self.d_sm86_part != 0 {
             self.drv.free(self.d_sm86_part);
         }
@@ -1704,6 +1709,13 @@ impl Drop for CocoonNvBackend {
 
 impl CocoonNvBackend {
     pub fn init(device_ordinal: i32) -> Result<Self, BackendError> {
+        Self::init_with_profile(device_ordinal, false)
+    }
+
+    pub fn init_with_profile(
+        device_ordinal: i32,
+        lean_qwen4_gguf: bool,
+    ) -> Result<Self, BackendError> {
         let mut drv = CudaDriver::load()?;
         let count = drv.device_count()?;
         if device_ordinal >= count {
@@ -2254,7 +2266,7 @@ impl CocoonNvBackend {
         } else {
             (None, "none")
         };
-        let mod_sm120_decode = if major >= 8 && mod_hopper_wgmma.is_none() {
+        let mod_sm120_decode = if !lean_qwen4_gguf && major >= 8 && mod_hopper_wgmma.is_none() {
             let native_arch: Option<&'static str> = if major == 12 && minor == 0 {
                 Some("sm_120a")
             } else if major == 12 && minor == 1 {
@@ -2301,7 +2313,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm120_fast2 = if major >= 8 && mod_hopper_wgmma.is_none() {
+        let mod_sm120_fast2 = if !lean_qwen4_gguf && major >= 8 && mod_hopper_wgmma.is_none() {
             let native_arch: Option<&'static str> = if major == 12 && minor == 0 {
                 Some("sm_120a")
             } else if major == 12 && minor == 1 {
@@ -2348,7 +2360,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm120_fast3 = if major >= 8 && mod_hopper_wgmma.is_none() {
+        let mod_sm120_fast3 = if !lean_qwen4_gguf && major >= 8 && mod_hopper_wgmma.is_none() {
             let native_arch: Option<&'static str> = if major == 12 && minor == 0 {
                 Some("sm_120a")
             } else if major == 12 && minor == 1 {
@@ -2409,7 +2421,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm120_fast4 = if major >= 8 && mod_hopper_wgmma.is_none() {
+        let mod_sm120_fast4 = if !lean_qwen4_gguf && major >= 8 && mod_hopper_wgmma.is_none() {
             let native_arch: Option<&'static str> = if major == 12 && minor == 0 {
                 Some("sm_120a")
             } else if major == 12 && minor == 1 {
@@ -2456,7 +2468,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm120_fast5 = if major >= 8 && mod_hopper_wgmma.is_none() {
+        let mod_sm120_fast5 = if !lean_qwen4_gguf && major >= 8 && mod_hopper_wgmma.is_none() {
             let native_arch: Option<&'static str> = if major == 12 && minor == 0 {
                 Some("sm_120a")
             } else if major == 12 && minor == 1 {
@@ -2503,7 +2515,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm120_fast6 = if major >= 8 && mod_hopper_wgmma.is_none() {
+        let mod_sm120_fast6 = if !lean_qwen4_gguf && major >= 8 && mod_hopper_wgmma.is_none() {
             let native_arch = if major == 12 && minor == 0 {
                 Some("sm_120a")
             } else if major == 12 && minor == 1 {
@@ -2550,7 +2562,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm120_fast7 = if major >= 8 && mod_hopper_wgmma.is_none() {
+        let mod_sm120_fast7 = if !lean_qwen4_gguf && major >= 8 && mod_hopper_wgmma.is_none() {
             let native_arch = if major == 12 && minor == 0 {
                 Some("sm_120a")
             } else if major == 12 && minor == 1 {
@@ -2597,7 +2609,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm120_fast8 = if major >= 8 && mod_hopper_wgmma.is_none() {
+        let mod_sm120_fast8 = if !lean_qwen4_gguf && major >= 8 && mod_hopper_wgmma.is_none() {
             let native_arch = if major == 12 && minor == 0 {
                 Some("sm_120a")
             } else if major == 12 && minor == 1 {
@@ -2644,7 +2656,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm120_fast9 = if major >= 8 && mod_hopper_wgmma.is_none() {
+        let mod_sm120_fast9 = if !lean_qwen4_gguf && major >= 8 && mod_hopper_wgmma.is_none() {
             let native_arch = if major == 12 && minor == 0 {
                 Some("sm_120a")
             } else if major == 12 && minor == 1 {
@@ -2691,7 +2703,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm120_fast10 = if major >= 8 && mod_hopper_wgmma.is_none() {
+        let mod_sm120_fast10 = if !lean_qwen4_gguf && major >= 8 && mod_hopper_wgmma.is_none() {
             let native_arch = if major == 12 && minor == 0 {
                 Some("sm_120a")
             } else if major == 12 && minor == 1 {
@@ -2738,7 +2750,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm120_fast11 = if major >= 8 && mod_hopper_wgmma.is_none() {
+        let mod_sm120_fast11 = if !lean_qwen4_gguf && major >= 8 && mod_hopper_wgmma.is_none() {
             let native_arch = if major == 12 && minor == 0 {
                 Some("sm_120a")
             } else if major == 12 && minor == 1 {
@@ -2785,7 +2797,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm120_fast12 = if major >= 8 && mod_hopper_wgmma.is_none() {
+        let mod_sm120_fast12 = if !lean_qwen4_gguf && major >= 8 && mod_hopper_wgmma.is_none() {
             let native_arch = if major == 12 && minor == 0 {
                 Some("sm_120a")
             } else if major == 12 && minor == 1 {
@@ -2832,7 +2844,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm120_fast13 = if major >= 8 && mod_hopper_wgmma.is_none() {
+        let mod_sm120_fast13 = if !lean_qwen4_gguf && major >= 8 && mod_hopper_wgmma.is_none() {
             let native_arch = if major == 12 && minor == 0 {
                 Some("sm_120a")
             } else if major == 12 && minor == 1 {
@@ -2879,7 +2891,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm120_fast14 = if major >= 8 && mod_hopper_wgmma.is_none() {
+        let mod_sm120_fast14 = if !lean_qwen4_gguf && major >= 8 && mod_hopper_wgmma.is_none() {
             let native_arch = if major == 12 && minor == 0 {
                 Some("sm_120a")
             } else if major == 12 && minor == 1 {
@@ -2926,7 +2938,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm120_fast15 = if major >= 8 && mod_hopper_wgmma.is_none() {
+        let mod_sm120_fast15 = if !lean_qwen4_gguf && major >= 8 && mod_hopper_wgmma.is_none() {
             let native_arch = if major == 12 && minor == 0 {
                 Some("sm_120a")
             } else if major == 12 && minor == 1 {
@@ -2973,7 +2985,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm120_fast16 = if major >= 8 {
+        let mod_sm120_fast16 = if !lean_qwen4_gguf && major >= 8 {
             let canonical_hash = sha256_hex(&ptx_sm120_fast16::source_lf_bytes());
             let ptx = ptx_sm120_fast16::build_fast16_ptx();
             match drv.load_ptx(&ptx) {
@@ -2989,7 +3001,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm120_fast17 = if major >= 8 && mod_hopper_wgmma.is_none() {
+        let mod_sm120_fast17 = if !lean_qwen4_gguf && major >= 8 && mod_hopper_wgmma.is_none() {
             let canonical_hash = sha256_hex(&ptx_sm120_fast17::source_lf_bytes());
             if major >= 12 {
                 let arch = if minor == 1 { "sm_121a" } else { "sm_120a" };
@@ -3030,7 +3042,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm120_fast18 = if major >= 8 && mod_hopper_wgmma.is_none() {
+        let mod_sm120_fast18 = if !lean_qwen4_gguf && major >= 8 && mod_hopper_wgmma.is_none() {
             let canonical_hash = sha256_hex(&ptx_sm120_fast18::source_lf_bytes());
             let arch = if major >= 12 {
                 if minor == 1 { "sm_121a" } else { "sm_120a" }
@@ -3055,7 +3067,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm120_fast19 = if major >= 8 && mod_hopper_wgmma.is_none() {
+        let mod_sm120_fast19 = if !lean_qwen4_gguf && major >= 8 && mod_hopper_wgmma.is_none() {
             let canonical_hash = sha256_hex(&ptx_sm120_fast19::source_lf_bytes());
             let arch = if major >= 12 {
                 if minor == 1 { "sm_121a" } else { "sm_120a" }
@@ -3080,7 +3092,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm120_fast20 = if major >= 8 && mod_hopper_wgmma.is_none() {
+        let mod_sm120_fast20 = if !lean_qwen4_gguf && major >= 8 && mod_hopper_wgmma.is_none() {
             let canonical_hash = sha256_hex(&ptx_sm120_fast20::source_lf_bytes());
             if major >= 12 {
                 let arch = if minor == 1 { "sm_121a" } else { "sm_120a" };
@@ -3121,7 +3133,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm120_fast21 = if major >= 12 && mod_hopper_wgmma.is_none() {
+        let mod_sm120_fast21 = if !lean_qwen4_gguf && major >= 12 && mod_hopper_wgmma.is_none() {
             let canonical_hash = sha256_hex(&ptx_sm120_fast21::source_lf_bytes());
             let arch = if minor == 1 { "sm_121a" } else { "sm_120a" };
             let ptx = patch_sm121_ptx_version(ptx_sm120_fast21::build_native_blackwell_ptx(arch), arch);
@@ -3138,7 +3150,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm120_fast22 = if major >= 12 && mod_hopper_wgmma.is_none() {
+        let mod_sm120_fast22 = if !lean_qwen4_gguf && major >= 12 && mod_hopper_wgmma.is_none() {
             let canonical_hash = sha256_hex(&ptx_sm120_fast22::source_lf_bytes());
             let arch = if minor == 1 { "sm_121a" } else { "sm_120a" };
             let ptx = patch_sm121_ptx_version(ptx_sm120_fast22::build_native_blackwell_ptx(arch), arch);
@@ -3155,7 +3167,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm120_fast23 = if major >= 12 && mod_hopper_wgmma.is_none() {
+        let mod_sm120_fast23 = if !lean_qwen4_gguf && major >= 12 && mod_hopper_wgmma.is_none() {
             let canonical_hash = sha256_hex(&ptx_sm120_fast23::source_lf_bytes());
             let arch = if minor == 1 { "sm_121a" } else { "sm_120a" };
             let ptx = patch_sm121_ptx_version(ptx_sm120_fast23::build_native_blackwell_ptx(arch), arch);
@@ -3172,7 +3184,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm120_fast24 = if major >= 12 && mod_hopper_wgmma.is_none() {
+        let mod_sm120_fast24 = if !lean_qwen4_gguf && major >= 12 && mod_hopper_wgmma.is_none() {
             let canonical_hash = sha256_hex(&ptx_sm120_fast24::source_lf_bytes());
             let arch = if minor == 1 { "sm_121a" } else { "sm_120a" };
             let ptx = patch_sm121_ptx_version(ptx_sm120_fast24::build_native_blackwell_ptx(arch), arch);
@@ -3189,7 +3201,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm120_fast25 = if major >= 8 && mod_hopper_wgmma.is_none() {
+        let mod_sm120_fast25 = if !lean_qwen4_gguf && major >= 8 && mod_hopper_wgmma.is_none() {
             let canonical_hash = sha256_hex(&ptx_sm120_fast25::source_lf_bytes());
             let ptx = ptx_sm120_fast25::generate_ptx_sm120_fast25();
             match drv.load_ptx(&ptx) {
@@ -3205,7 +3217,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm120_fast26 = if (major > 8 || (major == 8 && minor >= 6)) && mod_hopper_wgmma.is_none() {
+        let mod_sm120_fast26 = if !lean_qwen4_gguf && (major > 8 || (major == 8 && minor >= 6)) && mod_hopper_wgmma.is_none() {
             let canonical_hash = sha256_hex(&ptx_sm120_fast26::source_lf_bytes());
             let ptx = ptx_sm120_fast26::build_sm120_fast26_ptx();
             match drv.load_ptx(&ptx) {
@@ -3226,7 +3238,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm120_fast27_bw = if major >= 12 && mod_hopper_wgmma.is_none() {
+        let mod_sm120_fast27_bw = if !lean_qwen4_gguf && major >= 12 && mod_hopper_wgmma.is_none() {
             let arch = if minor == 1 { "sm_121a" } else { "sm_120a" };
             let ptx = patch_sm121_ptx_version(ptx_sm120_fast27::build_native_blackwell_ptx(arch), arch);
             match drv.load_ptx(&ptx) {
@@ -3244,7 +3256,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm120_fast27_z3 = if major >= 8 && mod_hopper_wgmma.is_none() {
+        let mod_sm120_fast27_z3 = if !lean_qwen4_gguf && major >= 8 && mod_hopper_wgmma.is_none() {
             let arch = if major >= 12 {
                 if minor == 1 { "sm_121a" } else { "sm_120a" }
             } else if major == 8 && minor == 9 {
@@ -3268,7 +3280,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm86_fast28 = if major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
+        let mod_sm86_fast28 = if !lean_qwen4_gguf && major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
             let canonical_hash = sha256_hex(&ptx_sm86_fast28::source_lf_bytes());
             let ptx = ptx_sm86_fast28::build_sm86_fast28_ptx(major, minor);
             match drv.load_ptx(&ptx) {
@@ -3284,7 +3296,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm86_fast29 = if major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
+        let mod_sm86_fast29 = if !lean_qwen4_gguf && major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
             let canonical_hash = sha256_hex(&ptx_sm86_fast29::source_lf_bytes());
             let ptx = ptx_sm86_fast29::build_sm86_fast29_ptx(major, minor);
             match drv.load_ptx(&ptx) {
@@ -3300,7 +3312,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm86_fast30 = if major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
+        let mod_sm86_fast30 = if !lean_qwen4_gguf && major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
             let canonical_hash = sha256_hex(&ptx_sm86_fast30::source_lf_bytes());
             let ptx = ptx_sm86_fast30::build_sm86_fast30_ptx(major, minor);
             match drv.load_ptx(&ptx) {
@@ -3316,7 +3328,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm86_fast31 = if major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
+        let mod_sm86_fast31 = if !lean_qwen4_gguf && major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
             let canonical_hash = sha256_hex(&ptx_sm86_fast31::source_lf_bytes());
             let ptx = ptx_sm86_fast31::build_sm86_fast31_ptx(major, minor);
             match drv.load_ptx(&ptx) {
@@ -3332,7 +3344,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm86_fast32 = if major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
+        let mod_sm86_fast32 = if !lean_qwen4_gguf && major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
             let canonical_hash = sha256_hex(&ptx_sm86_fast32::source_lf_bytes());
             let ptx = ptx_sm86_fast32::build_sm86_fast32_ptx(major, minor);
             match drv.load_ptx(&ptx) {
@@ -3348,7 +3360,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm86_fast33 = if major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
+        let mod_sm86_fast33 = if !lean_qwen4_gguf && major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
             let canonical_hash = sha256_hex(&ptx_sm86_fast33::source_lf_bytes());
             let ptx = ptx_sm86_fast33::build_sm86_fast33_ptx(major, minor);
             match drv.load_ptx(&ptx) {
@@ -3364,7 +3376,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm86_fast34 = if major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
+        let mod_sm86_fast34 = if !lean_qwen4_gguf && major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
             let canonical_hash = sha256_hex(&ptx_sm86_fast34::source_lf_bytes());
             let ptx = ptx_sm86_fast34::build_sm86_fast34_ptx(major, minor);
             match drv.load_ptx(&ptx) {
@@ -3380,7 +3392,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm86_fast35 = if major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
+        let mod_sm86_fast35 = if !lean_qwen4_gguf && major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
             let canonical_hash = sha256_hex(&ptx_sm86_fast35::source_lf_bytes());
             let ptx = ptx_sm86_fast35::build_sm86_fast35_ptx(major, minor);
             match drv.load_ptx(&ptx) {
@@ -3396,7 +3408,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm86_fast36 = if major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
+        let mod_sm86_fast36 = if !lean_qwen4_gguf && major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
             let canonical_hash = sha256_hex(&ptx_sm86_fast36::source_lf_bytes());
             let ptx = ptx_sm86_fast36::build_sm86_fast36_ptx(major, minor);
             match drv.load_ptx(&ptx) {
@@ -3412,7 +3424,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm86_fast37 = if major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
+        let mod_sm86_fast37 = if !lean_qwen4_gguf && major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
             let canonical_hash = sha256_hex(&ptx_sm86_fast37::source_lf_bytes());
             let ptx = ptx_sm86_fast37::build_sm86_fast37_ptx(major, minor);
             match drv.load_ptx(&ptx) {
@@ -3428,7 +3440,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm86_fast38 = if major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
+        let mod_sm86_fast38 = if !lean_qwen4_gguf && major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
             let canonical_hash = sha256_hex(&ptx_sm86_fast38::source_lf_bytes());
             let ptx = ptx_sm86_fast38::build_sm86_fast38_ptx(major, minor);
             match drv.load_ptx(&ptx) {
@@ -3444,7 +3456,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm86_fast39 = if major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
+        let mod_sm86_fast39 = if !lean_qwen4_gguf && major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
             let canonical_hash = sha256_hex(&ptx_sm86_fast39::source_lf_bytes());
             let ptx = ptx_sm86_fast39::build_sm86_fast39_ptx(major, minor);
             match drv.load_ptx(&ptx) {
@@ -3460,7 +3472,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm86_fast40 = if major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
+        let mod_sm86_fast40 = if !lean_qwen4_gguf && major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
             let canonical_hash = sha256_hex(&ptx_sm86_fast40::source_lf_bytes());
             let ptx = ptx_sm86_fast40::build_sm86_fast40_ptx(major, minor);
             match drv.load_ptx(&ptx) {
@@ -3476,7 +3488,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm86_fast41 = if major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
+        let mod_sm86_fast41 = if !lean_qwen4_gguf && major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
             let canonical_hash = sha256_hex(&ptx_sm86_fast41::source_lf_bytes());
             let ptx = ptx_sm86_fast41::build_sm86_fast41_ptx(major, minor);
             match drv.load_ptx(&ptx) {
@@ -3492,7 +3504,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm86_fast42 = if major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
+        let mod_sm86_fast42 = if !lean_qwen4_gguf && major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
             let canonical_hash = sha256_hex(&ptx_sm86_fast42::source_lf_bytes());
             let ptx = ptx_sm86_fast42::build_sm86_fast42_ptx(major, minor);
             match drv.load_ptx(&ptx) {
@@ -3508,7 +3520,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm86_fast43 = if major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
+        let mod_sm86_fast43 = if !lean_qwen4_gguf && major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
             let canonical_hash = sha256_hex(&ptx_sm86_fast43::source_lf_bytes());
             let ptx = ptx_sm86_fast43::build_sm86_fast43_ptx(major, minor);
             match drv.load_ptx(&ptx) {
@@ -3524,7 +3536,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm86_fast44 = if major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
+        let mod_sm86_fast44 = if !lean_qwen4_gguf && major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
             let canonical_hash = sha256_hex(&ptx_sm86_fast44::source_lf_bytes());
             let ptx = ptx_sm86_fast44::build_sm86_fast44_ptx(major, minor);
             match drv.load_ptx(&ptx) {
@@ -3540,7 +3552,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm86_fast45 = if major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
+        let mod_sm86_fast45 = if !lean_qwen4_gguf && major == 8 && minor < 9 && mod_hopper_wgmma.is_none() {
             let canonical_hash = sha256_hex(&ptx_sm86_fast45::source_lf_bytes());
             let ptx = ptx_sm86_fast45::build_sm86_fast45_ptx(major, minor);
             match drv.load_ptx(&ptx) {
@@ -3556,7 +3568,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_ada_prefill = if major >= 8 && mod_hopper_wgmma.is_none() {
+        let mod_ada_prefill = if !lean_qwen4_gguf && major >= 8 && mod_hopper_wgmma.is_none() {
             let canonical_hash = sha256_hex(&ptx_ada_prefill::source_lf_bytes());
             let ptx = build_sm80_safe_fp8_fp4_ptx(&ptx_ada_prefill::build_raw_ptx(), major, minor);
             match drv.load_ptx(&ptx) {
@@ -3572,7 +3584,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_ada_prefill_v2 = if major >= 8 && mod_hopper_wgmma.is_none() {
+        let mod_ada_prefill_v2 = if !lean_qwen4_gguf && major >= 8 && mod_hopper_wgmma.is_none() {
             let canonical_hash = sha256_hex(&ptx_ada_prefill_v2::source_lf_bytes());
             let ptx = build_sm80_safe_fp8_fp4_ptx(&ptx_ada_prefill_v2::build_raw_ptx(), major, minor);
             match drv.load_ptx(&ptx) {
@@ -3677,7 +3689,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_gemma4_fast = if major >= 8 {
+        let mod_gemma4_fast = if !lean_qwen4_gguf && major >= 8 {
             let h = sha256_hex(&ptx_gemma4_fast::source_lf_bytes());
             let ptx = ptx_gemma4_fast::build_gemma4_fast_ptx();
             match drv.load_ptx(&ptx) {
@@ -3693,7 +3705,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_gemma4_hopper = if mod_hopper_wgmma.is_some() {
+        let mod_gemma4_hopper = if !lean_qwen4_gguf && mod_hopper_wgmma.is_some() {
             let h = sha256_hex(&ptx_gemma4_hopper::source_lf_bytes());
             let ptx = ptx_gemma4_hopper::build_gemma4_hopper_ptx();
             match drv.load_ptx(&ptx) {
@@ -3709,7 +3721,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_sm120_bf16_fast = if major >= 8 && mod_hopper_wgmma.is_none() {
+        let mod_sm120_bf16_fast = if !lean_qwen4_gguf && major >= 8 && mod_hopper_wgmma.is_none() {
             let bf16_fast_hash = sha256_hex(&ptx_sm120_bf16_fast::source_lf_bytes());
             let ptx = ptx_sm120_bf16_fast::build_sm120_bf16_hmma_ptx();
             match drv.load_ptx(&ptx) {
@@ -3740,7 +3752,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_v115_fast = if major * 10 + minor >= 89
+        let mod_v115_fast = if !lean_qwen4_gguf && major * 10 + minor >= 89
             && std::env::var("COCOON_FORCE_SM80_FP8").ok().as_deref() != Some("1")
         {
             let v115_src_owned;
@@ -3849,7 +3861,7 @@ impl CocoonNvBackend {
         )?;
 
         let sm_num = major * 10 + minor;
-        let mod_blocks_fast = if sm_num >= 80 {
+        let mod_blocks_fast = if !lean_qwen4_gguf && sm_num >= 80 {
             match drv.load_ptx(ptx_blocks_fast::PTX_BLOCKS_FAST) {
                 Ok(m) => {
                     ptx_module_hashes.insert(
@@ -3866,7 +3878,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_blocks_moe = if sm_num >= 80 {
+        let mod_blocks_moe = if !lean_qwen4_gguf && sm_num >= 80 {
             match drv.load_ptx(ptx_blocks_moe::PTX_BLOCKS_MOE) {
                 Ok(m) => {
                     ptx_module_hashes.insert(
@@ -3883,7 +3895,26 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_blocks_moe_fast = if sm_num >= 80 {
+        let mod_qwen4_gguf = if sm_num >= 80 {
+            match drv.load_ptx(ptx_qwen4_gguf::PTX_QWEN4_GGUF) {
+                Ok(m) => {
+                    ptx_module_hashes.insert("ptx_qwen4_gguf".into(), sha256_hex(&ptx_qwen4_gguf::source_lf_bytes()));
+                    Some(m)
+                }
+                Err(e) => { eprintln!("[cocoon-nv] ptx_qwen4_gguf PTX skipped on sm_{sm_num}: {e}"); None }
+            }
+        } else { None };
+        let mod_qwen4_gguf_v2 = if sm_num >= 80 {
+            match drv.load_ptx(ptx_qwen4_gguf_v2::PTX_QWEN4_GGUF_V2) {
+                Ok(m) => {
+                    ptx_module_hashes.insert("ptx_qwen4_gguf_v2".into(), sha256_hex(&ptx_qwen4_gguf_v2::source_lf_bytes()));
+                    Some(m)
+                }
+                Err(e) => { eprintln!("[cocoon-nv] ptx_qwen4_gguf_v2 PTX skipped on sm_{sm_num}: {e}"); None }
+            }
+        } else { None };
+        let q4_gguf = qwen4_gguf_launch::Qwen4GgufKernelHandles::load(&drv, mod_qwen4_gguf, mod_qwen4_gguf_v2)?;
+        let mod_blocks_moe_fast = if !lean_qwen4_gguf && sm_num >= 80 {
             let canonical_hash = sha256_hex(&ptx_blocks_moe_fast::source_lf_bytes());
             let native_arch: Option<&'static str> = if major == 12 && minor == 0 {
                 Some("sm_120a")
@@ -3915,7 +3946,7 @@ impl CocoonNvBackend {
         } else {
             None
         };
-        let mod_hopper_blocks = if major == 9
+        let mod_hopper_blocks = if !lean_qwen4_gguf && major == 9
             && minor == 0
             && std::env::var("COCOON_FORCE_SM80_FP8").ok().as_deref() != Some("1")
         {
@@ -4034,7 +4065,7 @@ impl CocoonNvBackend {
             (None, None, None, None, None, None, None, None, None)
         };
 
-        let mod_hopper_fp8_pp = if major == 9
+        let mod_hopper_fp8_pp = if !lean_qwen4_gguf && major == 9
             && minor == 0
             && std::env::var("COCOON_FORCE_SM80_FP8").ok().as_deref() != Some("1")
         {
@@ -4083,7 +4114,7 @@ impl CocoonNvBackend {
             (None, None, None)
         };
 
-        let mod_hopper_i2_fast = if major == 9
+        let mod_hopper_i2_fast = if !lean_qwen4_gguf && major == 9
             && minor == 0
             && std::env::var("COCOON_FORCE_SM80_FP8").ok().as_deref() != Some("1")
         {
@@ -4130,7 +4161,7 @@ impl CocoonNvBackend {
             (None, None, None, None, None, None)
         };
 
-        let mod_hopper_i2_moe = if major == 9
+        let mod_hopper_i2_moe = if !lean_qwen4_gguf && major == 9
             && minor == 0
             && std::env::var("COCOON_FORCE_SM80_FP8").ok().as_deref() != Some("1")
         {
@@ -4201,7 +4232,7 @@ impl CocoonNvBackend {
             (None, None, None, None, None, None, None, None, None, None)
         };
 
-        let mod_hopper_q38_f32 = if major >= 8 {
+        let mod_hopper_q38_f32 = if !lean_qwen4_gguf && major >= 8 {
             let pdl_src;
             let src_ref = if major == 9 && minor == 0 && use_hopper_blocks_pdl {
                 let s90 = ptx_hopper_q38_f32::PTX_HOPPER_Q38_F32
@@ -4231,7 +4262,7 @@ impl CocoonNvBackend {
         let fn_q_blocks_gdn_step_batched_f32_v4 = mod_hopper_q38_f32
             .and_then(|m| drv.get_function(m, "q_blocks_gdn_step_batched_f32_v4").ok());
 
-        let mod_hopper_q38_dec = if major == 9
+        let mod_hopper_q38_dec = if !lean_qwen4_gguf && major == 9
             && minor == 0
             && std::env::var("COCOON_FORCE_SM80_FP8").ok().as_deref() != Some("1")
         {
@@ -4279,7 +4310,7 @@ impl CocoonNvBackend {
                 .filter(|&f| drv.set_func_max_dynamic_smem(f, 49_152).is_ok())
         });
 
-        let mod_hopper_q38_fast = if major == 9
+        let mod_hopper_q38_fast = if !lean_qwen4_gguf && major == 9
             && minor == 0
             && std::env::var("COCOON_FORCE_SM80_FP8").ok().as_deref() != Some("1")
         {
@@ -4342,7 +4373,7 @@ impl CocoonNvBackend {
             (None, None, None, None, None, None, None, None)
         };
 
-        let mod_hopper_q38_fast2 = if major == 9
+        let mod_hopper_q38_fast2 = if !lean_qwen4_gguf && major == 9
             && minor == 0
             && std::env::var("COCOON_FORCE_SM80_FP8").ok().as_deref() != Some("1")
         {
@@ -4391,7 +4422,7 @@ impl CocoonNvBackend {
             (None, None, None)
         };
 
-        let mod_hopper_q38_tma = if major == 9
+        let mod_hopper_q38_tma = if !lean_qwen4_gguf && major == 9
             && minor == 0
             && std::env::var("COCOON_FORCE_SM80_FP8").ok().as_deref() != Some("1")
         {
@@ -4450,7 +4481,7 @@ impl CocoonNvBackend {
             (None, None, None, None, None)
         };
 
-        let mod_hopper_i2_fast2 = if major == 9
+        let mod_hopper_i2_fast2 = if !lean_qwen4_gguf && major == 9
             && minor == 0
             && std::env::var("COCOON_FORCE_SM80_FP8").ok().as_deref() != Some("1")
         {
@@ -4526,7 +4557,7 @@ impl CocoonNvBackend {
             (None, None, None, None, None, None)
         };
 
-        let mod_hopper_i2_attn = if major == 9
+        let mod_hopper_i2_attn = if !lean_qwen4_gguf && major == 9
             && minor == 0
             && std::env::var("COCOON_FORCE_SM80_FP8").ok().as_deref() != Some("1")
         {
@@ -6607,7 +6638,8 @@ impl CocoonNvBackend {
         } else {
             (None, None, None, None, None, None, None, None, None, None, None, None, None, None, None, None)
         };
-        let mod_sm89_fast14_fp8kv = if fn_sm120_hmma_gqa_flash_prefill_bq8_bkv16_fp8kv.is_none()
+        let mod_sm89_fast14_fp8kv = if !lean_qwen4_gguf
+            && fn_sm120_hmma_gqa_flash_prefill_bq8_bkv16_fp8kv.is_none()
             && mod_hopper_wgmma.is_none()
             && ((major == 8 && minor >= 9) || major >= 9)
         {
@@ -6687,7 +6719,7 @@ impl CocoonNvBackend {
                 (None, None)
             };
         let (mod_sm89_fast15_fp8bm8, fn_sm120_fp8_decode_bm8_bn16_ktree) =
-            if mod_hopper_wgmma.is_none() && ((major == 8 && minor >= 9) || major >= 9) {
+            if !lean_qwen4_gguf && mod_hopper_wgmma.is_none() && ((major == 8 && minor >= 9) || major >= 9) {
                 let ptx = ptx_sm120_fast15::build_sm89_fp8_bm8_ptx();
                 match drv.load_ptx(&ptx) {
                     Ok(m) => {
@@ -7434,6 +7466,17 @@ impl CocoonNvBackend {
             cuda_driver_api,
         };
 
+        if lean_qwen4_gguf {
+            if let Ok((free_b, tot_b)) = drv.mem_get_info() {
+                eprintln!(
+                    "[cocoon-nv] Lean Qwen4-GGUF PTX profile active: loaded {} modules | VRAM used={:.1} MiB free={:.1} MiB",
+                    ptx_module_hashes.len(),
+                    tot_b.saturating_sub(free_b) as f64 / 1048576.0,
+                    free_b as f64 / 1048576.0,
+                );
+            }
+        }
+
         Ok(Self {
             drv,
             ctx,
@@ -7888,6 +7931,7 @@ impl CocoonNvBackend {
             fn_blocks_moe_reduce_k,
             fn_blocks_moe_nvfp4_gu,
             fn_blocks_moe_nvfp4_down,
+            q4_gguf,
             fn_blocks_moe_bucket_compact,
             fn_blocks_moe_nvfp4_compact_gu,
             fn_blocks_moe_nvfp4_compact_down,
@@ -31754,7 +31798,7 @@ impl CocoonNvBackend {
         eps: f32,
         stream: CuStream,
     ) -> Result<bool, BackendError> {
-        if !self.sm86_fast35_gdn_enabled() {
+        if self.profile_mode == ProfileMode::Attested || !self.sm86_fast35_gdn_enabled() {
             return Ok(false);
         }
         let f = if self.sm86_fast38_gdn_v6_enabled() {
@@ -36743,11 +36787,22 @@ impl CocoonNvBackend {
             &mut pstride as *mut _ as *mut c_void,
         ];
         let (f, grid_y) = if state_bf16 {
-            if let Some(f86cs) = self.fn_sm86_gdn_step_batched_bf16s_v4_cs.filter(|_| self.sm86_fast39_gdn_cs_enabled()) {
-                (f86cs, 2u32)
-            } else if let Some(f86) = self.fn_sm86_gdn_step_batched_bf16s_v4 {
-                (f86, 2u32)
-            } else if nv != 32 {
+            // Sparkle22Fixes (Lean 4 `proofs/sparkle22_devicemap_mtp_and_sm86_gdn_safety.lean` Theorem 1a):
+            // `sm86_gdn_step_batched_bf16s_v4`/`v4_cs` and `q_blocks_gdn_step_batched_bf16s_v4` use a
+            // stride-16 K-reduction tree, whereas `q38_gdn_step_batched_bf16s`, `q38_gdn_step_batched_pdl_bf16s`,
+            // `sm120_dflash2_gdn_verify_k_s0_bf16s`, `dflash2_gdn_verify_k_bf16s`, and
+            // `ent_gdn_rollback_replay_s0_bf16s` all use the canonical contiguous-32 K-tree.
+            // In `ProfileMode::Attested`, stay on Contig32 so `MTP=0 == MTP-3 == DFlash2` is 0-ULP on sm_86.
+            if self.profile_mode != ProfileMode::Attested
+                && self.sm86_fast39_gdn_cs_enabled()
+                && self.fn_sm86_gdn_step_batched_bf16s_v4_cs.is_some()
+            {
+                (self.fn_sm86_gdn_step_batched_bf16s_v4_cs.unwrap(), 2u32)
+            } else if self.profile_mode != ProfileMode::Attested
+                && self.fn_sm86_gdn_step_batched_bf16s_v4.is_some()
+            {
+                (self.fn_sm86_gdn_step_batched_bf16s_v4.unwrap(), 2u32)
+            } else if nv != 32 && self.profile_mode != ProfileMode::Attested {
                 if let Some(f4) = self.fn_q_blocks_gdn_step_batched_bf16s_v4 {
                     (f4, 2u32)
                 } else if let Some(f2) = self.fn_q38_gdn_step_batched_pdl_bf16s {

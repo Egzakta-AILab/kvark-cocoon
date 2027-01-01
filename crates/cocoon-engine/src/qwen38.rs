@@ -6096,6 +6096,7 @@ impl Qwen38Engine {
             DenseWeight::NvFp4 { d_w, d_s, scale2 } => {
                 crate::blocks::dflash2::DraftLmHead::NvFp4 { d_w, d_s, scale2 }
             }
+            DenseWeight::Gguf { d_w, ty } => crate::blocks::dflash2::DraftLmHead::Gguf { d_w, ty },
         };
         let t_draft0 = Instant::now();
         let used_sam = sam_hit_dm.is_some();

@@ -40,7 +40,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-pub const COCOON_EDITION_CORE: &str = "Kvark Cocoon v0.9.0 (Apache-2.0, single-user)";
+pub const COCOON_EDITION_CORE: &str = "Kvark Cocoon v0.9.1 (Apache-2.0, single-user)";
 
 /// Extension hooks implemented by `cocoon-enterprise` in default full Apache-2.0 builds.
 /// In minimal single-user builds (`--no-default-features`), batched and EP flags exit with a rebuild hint.
@@ -1673,6 +1673,7 @@ fn parse_args() -> CliArgs {
     let mut tp_rank: usize = 0;
     let mut tp_world: usize = 2;
     let mut tp_coord: Option<String> = None;
+    let mut hf_revision: Option<String> = None;
 
     let mut i = 1;
     while i < args.len() {
@@ -2068,6 +2069,40 @@ fn parse_args() -> CliArgs {
                     model = PathBuf::from(uri);
                 }
             }
+            "--dflash2" => {
+                i += 1;
+                if i < args.len() {
+                    let raw = args[i].trim();
+                    let resolved = if let Some(hf_ref) = parse_hf_model_ref(raw) {
+                        match ensure_hf_model_cached(&hf_ref) {
+                            Ok(p) => p,
+                            Err(err) => {
+                                eprintln!(
+                                    "[kvark-cocoon] error fetching --dflash2 {}: {err}",
+                                    hf_ref.display_uri()
+                                );
+                                std::process::exit(1);
+                            }
+                        }
+                    } else {
+                        PathBuf::from(raw)
+                    };
+                    std::env::set_var("COCOON_DFLASH2_DIR", &resolved);
+                }
+            }
+            "--revision" => {
+                i += 1;
+                if i < args.len() {
+                    let rev = args[i].trim();
+                    if !is_valid_hf_revision(rev) {
+                        eprintln!(
+                            "[kvark-cocoon] error: invalid --revision '{rev}' (expected ASCII [A-Za-z0-9._-], no '..' or leading '-'/'./')"
+                        );
+                        std::process::exit(2);
+                    }
+                    hf_revision = Some(rev.to_string());
+                }
+            }
             "--help" | "-h" => {
                 print_usage();
                 std::process::exit(0);
@@ -2086,13 +2121,16 @@ fn parse_args() -> CliArgs {
         std::process::exit(1);
     }
     if let Some(s) = model.to_str() {
-        if let Some(repo_id) = parse_hf_model_uri(s) {
-            match ensure_hf_model_cached(&repo_id) {
-                Ok(local_dir) => {
-                    model = local_dir;
+        if let Some(mut hf_ref) = parse_hf_model_ref(s) {
+            if hf_ref.revision.is_none() {
+                hf_ref.revision = hf_revision.clone();
+            }
+            match ensure_hf_model_cached(&hf_ref) {
+                Ok(local_path) => {
+                    model = local_path;
                 }
                 Err(err) => {
-                    eprintln!("[kvark-cocoon] error fetching hf://{repo_id}: {err}");
+                    eprintln!("[kvark-cocoon] error fetching {}: {err}", hf_ref.display_uri());
                     std::process::exit(1);
                 }
             }
@@ -2121,6 +2159,12 @@ fn parse_args() -> CliArgs {
             } else {
                 model.clone()
             }
+        } else if model
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("gguf"))
+        {
+            model.clone()
         } else {
             model.parent().unwrap_or_else(|| Path::new(".")).to_path_buf()
         };
@@ -2192,11 +2236,63 @@ fn parse_args() -> CliArgs {
     }
 }
 
-/// Parse and validate an `hf://<org>/<repo>` URI (W5 one-command fetch & serve).
-/// Rejects path traversal (`..`), leading `-`, whitespace, and shell metacharacters.
-pub fn parse_hf_model_uri(raw: &str) -> Option<String> {
+/// Parsed `hf://<org>/<repo>[:<quant-tag>][@<revision>]` reference for reproducible model downloads.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HfModelRef {
+    pub repo_id: String,
+    pub quant_tag: Option<String>,
+    pub revision: Option<String>,
+}
+
+impl HfModelRef {
+    pub fn display_uri(&self) -> String {
+        let mut s = format!("hf://{}", self.repo_id);
+        if let Some(ref qt) = self.quant_tag {
+            s.push(':');
+            s.push_str(qt);
+        }
+        if let Some(ref rev) = self.revision {
+            s.push('@');
+            s.push_str(rev);
+        }
+        s
+    }
+}
+
+pub fn is_valid_hf_revision(rev: &str) -> bool {
+    !rev.is_empty()
+        && rev.len() <= 128
+        && !rev.starts_with('-')
+        && !rev.starts_with('.')
+        && !rev.contains("..")
+        && rev
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+}
+
+/// Parse and validate an `hf://<org>/<repo>[:<quant-tag>][@<revision>]` URI.
+/// Rejects path traversal (`..`), leading `-`/`.`, whitespace, and shell metacharacters.
+pub fn parse_hf_model_ref(raw: &str) -> Option<HfModelRef> {
     let rest = raw.strip_prefix("hf://")?.trim_end_matches('/');
-    let mut parts = rest.split('/');
+    let (repo_and_tag, revision) = match rest.split_once('@') {
+        Some((rp, rev)) => {
+            if rev.contains('@') || !is_valid_hf_revision(rev) {
+                return None;
+            }
+            (rp, Some(rev.to_string()))
+        }
+        None => (rest, None),
+    };
+    let (repo_part, quant_tag) = match repo_and_tag.split_once(':') {
+        Some((rp, qt)) => {
+            if qt.contains(':') || !is_valid_hf_revision(qt) {
+                return None;
+            }
+            (rp, Some(qt.to_string()))
+        }
+        None => (repo_and_tag, None),
+    };
+    let mut parts = repo_part.split('/');
     let org = parts.next()?;
     let repo = parts.next()?;
     if parts.next().is_some() || org.is_empty() || repo.is_empty() {
@@ -2213,10 +2309,21 @@ pub fn parse_hf_model_uri(raw: &str) -> Option<String> {
     if !valid_seg(org) || !valid_seg(repo) {
         return None;
     }
-    Some(format!("{org}/{repo}"))
+    Some(HfModelRef {
+        repo_id: format!("{org}/{repo}"),
+        quant_tag,
+        revision,
+    })
 }
 
-fn cocoon_model_cache_dir(repo_id: &str) -> PathBuf {
+/// Backward-compatible wrapper returning `<org>/<repo>` for `hf://<org>/<repo>[:QUANT][@rev]`.
+pub fn parse_hf_model_uri(raw: &str) -> Option<String> {
+    parse_hf_model_ref(raw).map(|r| r.repo_id)
+}
+
+const HF_PULL_COMPLETE_MARKER: &str = ".cocoon_pull_complete.json";
+
+fn cocoon_model_cache_dir(hf_ref: &HfModelRef) -> PathBuf {
     let base = env::var("COCOON_MODEL_CACHE")
         .ok()
         .filter(|s| !s.is_empty())
@@ -2227,50 +2334,245 @@ fn cocoon_model_cache_dir(repo_id: &str) -> PathBuf {
                 .unwrap_or_else(|_| ".".to_string());
             PathBuf::from(home).join(".cache").join("cocoon").join("models")
         });
-    base.join(repo_id.replace('/', "__"))
+    let mut key = hf_ref.repo_id.replace('/', "__");
+    if let Some(ref qt) = hf_ref.quant_tag {
+        key.push_str("__q_");
+        key.push_str(qt);
+    }
+    if let Some(ref rev) = hf_ref.revision {
+        key.push_str("__rev_");
+        key.push_str(rev);
+    }
+    base.join(key)
 }
 
-fn ensure_hf_model_cached(repo_id: &str) -> Result<PathBuf, String> {
-    let dst = cocoon_model_cache_dir(repo_id);
-    if dst.join("config.json").is_file() {
-        eprintln!("[kvark-cocoon] Using cached model hf://{repo_id} at {}", dst.display());
-        return Ok(dst);
+fn verify_safetensors_index_shards(base_dir: &Path, index_path: &Path) -> Result<(), String> {
+    let raw = std::fs::read_to_string(index_path)
+        .map_err(|e| format!("read {}: {e}", index_path.display()))?;
+    let j = parse_json(&raw).map_err(|e| format!("parse {}: {e}", index_path.display()))?;
+    let wm = j
+        .get("weight_map")
+        .and_then(|v| v.as_obj())
+        .ok_or_else(|| format!("{} missing weight_map object", index_path.display()))?;
+    if wm.is_empty() {
+        return Err(format!("{} has empty weight_map", index_path.display()));
+    }
+    let mut shards: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    for val in wm.values() {
+        let Some(fname) = val.as_str() else {
+            return Err(format!("{} has non-string weight_map shard entry", index_path.display()));
+        };
+        if fname.is_empty()
+            || fname.contains("..")
+            || fname.contains('/')
+            || fname.contains('\\')
+        {
+            return Err(format!(
+                "{} contains unsafe shard path '{fname}'",
+                index_path.display()
+            ));
+        }
+        shards.insert(fname.to_string());
+    }
+    let mut missing = Vec::new();
+    for shard in &shards {
+        let sp = base_dir.join(shard);
+        let ok = std::fs::metadata(&sp)
+            .map(|m| m.is_file() && m.len() > 0)
+            .unwrap_or(false);
+        if !ok {
+            missing.push(shard.clone());
+        }
+    }
+    if !missing.is_empty() {
+        return Err(format!(
+            "missing or empty weight shard(s) listed in {}: {}",
+            index_path.display(),
+            missing.join(", ")
+        ));
+    }
+    Ok(())
+}
+
+/// Verify that a downloaded model directory contains both config and all required weight files
+/// (every shard referenced by `model.safetensors.index.json`, a non-empty `.safetensors`/`.ccn`,
+/// OR a self-contained non-empty `.gguf` file).
+pub fn verify_hf_dir_weights(dir: &Path) -> Result<(), String> {
+    // Self-contained GGUF download (zero external config.json/tokenizer.json required!)
+    if let Ok(rd) = std::fs::read_dir(dir) {
+        for entry in rd.flatten() {
+            let p = entry.path();
+            if p.extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| e.eq_ignore_ascii_case("gguf"))
+                && std::fs::metadata(&p)
+                    .map(|m| m.is_file() && m.len() >= 24)
+                    .unwrap_or(false)
+            {
+                return Ok(());
+            }
+        }
+    }
+    let has_root_cfg = dir.join("config.json").is_file();
+    let has_bb_cfg = dir.join("backbone").join("config.json").is_file();
+    if !has_root_cfg && !has_bb_cfg {
+        return Err(format!("config.json missing in {}", dir.display()));
+    }
+    let root_idx = dir.join("model.safetensors.index.json");
+    if root_idx.is_file() {
+        return verify_safetensors_index_shards(dir, &root_idx);
+    }
+    let bb_idx = dir.join("backbone").join("model.safetensors.index.json");
+    if bb_idx.is_file() {
+        return verify_safetensors_index_shards(&dir.join("backbone"), &bb_idx);
+    }
+    // Single-file safetensors or packed .ccn checkpoint
+    let rd = std::fs::read_dir(dir).map_err(|e| format!("read_dir {}: {e}", dir.display()))?;
+    for entry in rd.flatten() {
+        let p = entry.path();
+        if let Some(ext) = p.extension().and_then(|e| e.to_str()) {
+            if (ext.eq_ignore_ascii_case("safetensors") || ext.eq_ignore_ascii_case("ccn"))
+                && std::fs::metadata(&p)
+                    .map(|m| m.is_file() && m.len() > 0)
+                    .unwrap_or(false)
+            {
+                return Ok(());
+            }
+        }
+    }
+    Err(format!(
+        "no non-empty weight shards (.safetensors/.ccn) found in {}",
+        dir.display()
+    ))
+}
+
+/// Returns `true` ONLY when the completion sentinel exists AND every required config/weight shard
+/// is present and non-empty (so interrupted downloads that wrote `config.json` never look complete).
+pub fn is_hf_cache_complete(dir: &Path) -> bool {
+    dir.join(HF_PULL_COMPLETE_MARKER).is_file() && verify_hf_dir_weights(dir).is_ok()
+}
+
+fn write_hf_pull_complete_marker(dir: &Path, hf_ref: &HfModelRef) -> Result<(), String> {
+    let tmp = dir.join(format!("{HF_PULL_COMPLETE_MARKER}.tmp.{}", std::process::id()));
+    let final_p = dir.join(HF_PULL_COMPLETE_MARKER);
+    let rev_json = match &hf_ref.revision {
+        Some(r) => escape_json_str(r),
+        None => "null".to_string(),
+    };
+    let payload = format!(
+        "{{\"repo_id\":{},\"revision\":{},\"verified_at_unix\":{}}}\n",
+        escape_json_str(&hf_ref.repo_id),
+        rev_json,
+        unix_secs()
+    );
+    std::fs::write(&tmp, payload.as_bytes()).map_err(|e| format!("write {}: {e}", tmp.display()))?;
+    std::fs::rename(&tmp, &final_p)
+        .map_err(|e| format!("rename {} -> {}: {e}", tmp.display(), final_p.display()))
+}
+
+fn resolve_cached_hf_target(dst: &Path, hf_ref: &HfModelRef) -> PathBuf {
+    if let Some(ref qt) = hf_ref.quant_tag {
+        let qt_lc = qt.to_ascii_lowercase();
+        if let Ok(rd) = std::fs::read_dir(dst) {
+            let mut ggufs: Vec<PathBuf> = rd
+                .flatten()
+                .map(|e| e.path())
+                .filter(|p| {
+                    p.is_file()
+                        && p.extension()
+                            .and_then(|e| e.to_str())
+                            .is_some_and(|e| e.eq_ignore_ascii_case("gguf"))
+                })
+                .collect();
+            ggufs.sort();
+            if let Some(exact) = ggufs.iter().find(|p| {
+                p.file_name()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("")
+                    .to_ascii_lowercase()
+                    .contains(&qt_lc)
+            }) {
+                return exact.clone();
+            }
+            if ggufs.len() == 1 {
+                return ggufs.into_iter().next().unwrap();
+            }
+        }
+    }
+    dst.to_path_buf()
+}
+
+fn ensure_hf_model_cached(hf_ref: &HfModelRef) -> Result<PathBuf, String> {
+    let dst = cocoon_model_cache_dir(hf_ref);
+    if is_hf_cache_complete(&dst) {
+        let target = resolve_cached_hf_target(&dst, hf_ref);
+        eprintln!(
+            "[kvark-cocoon] Using verified cached model {} at {}",
+            hf_ref.display_uri(),
+            target.display()
+        );
+        return Ok(target);
     }
     std::fs::create_dir_all(&dst).map_err(|e| format!("create {}: {e}", dst.display()))?;
     let dst_s = dst.to_string_lossy().to_string();
-    eprintln!("[kvark-cocoon] Fetching hf://{repo_id} -> {dst_s} ...");
-    let candidates: &[(&str, &[&str])] = &[
-        ("hf", &["download", repo_id, "--local-dir", &dst_s]),
-        ("huggingface-cli", &["download", repo_id, "--local-dir", &dst_s]),
-        (
-            "python3",
-            &[
-                "-c",
-                "import sys; from huggingface_hub import snapshot_download; snapshot_download(repo_id=sys.argv[1], local_dir=sys.argv[2])",
-                repo_id,
-                &dst_s,
-            ],
-        ),
-        (
-            "python",
-            &[
-                "-c",
-                "import sys; from huggingface_hub import snapshot_download; snapshot_download(repo_id=sys.argv[1], local_dir=sys.argv[2])",
-                repo_id,
-                &dst_s,
-            ],
-        ),
+    eprintln!("[kvark-cocoon] Fetching {} -> {dst_s} ...", hf_ref.display_uri());
+
+    let gguf_pattern: Option<String> = hf_ref.quant_tag.as_ref().map(|qt| {
+        if qt.to_ascii_lowercase().ends_with(".gguf") {
+            qt.clone()
+        } else {
+            format!("*{qt}*.gguf")
+        }
+    });
+    let mut cli_args: Vec<String> = vec![
+        "download".into(),
+        hf_ref.repo_id.clone(),
+        "--local-dir".into(),
+        dst_s.clone(),
     ];
-    let mut last_err = String::from("no downloader found (`hf`, `huggingface-cli`, or `python3` with `huggingface_hub`)");
-    for &(prog, argv) in candidates {
+    if let Some(ref pat) = gguf_pattern {
+        cli_args.push("--include".into());
+        cli_args.push(pat.clone());
+    }
+    if let Some(ref rev) = hf_ref.revision {
+        cli_args.push("--revision".into());
+        cli_args.push(rev.clone());
+    }
+    let py_script = "import sys; from huggingface_hub import snapshot_download; kw = {'repo_id': sys.argv[1], 'local_dir': sys.argv[2]}; (kw.update({'revision': sys.argv[3]}) if len(sys.argv) > 3 and sys.argv[3] else None); (kw.update({'allow_patterns': [sys.argv[4]]}) if len(sys.argv) > 4 and sys.argv[4] else None); snapshot_download(**kw)";
+    let py_args: Vec<String> = vec![
+        "-c".into(),
+        py_script.into(),
+        hf_ref.repo_id.clone(),
+        dst_s.clone(),
+        hf_ref.revision.clone().unwrap_or_default(),
+        gguf_pattern.clone().unwrap_or_default(),
+    ];
+    let candidates: [(&str, &[String]); 4] = [
+        ("hf", &cli_args),
+        ("huggingface-cli", &cli_args),
+        ("python3", &py_args),
+        ("python", &py_args),
+    ];
+    let mut last_err = String::from(
+        "no downloader found (`hf`, `huggingface-cli`, or `python3` with `huggingface_hub`)",
+    );
+    for (prog, argv) in candidates {
         match std::process::Command::new(prog).args(argv).status() {
-            Ok(st) if st.success() => {
-                if dst.join("config.json").is_file() {
-                    eprintln!("[kvark-cocoon] Fetched hf://{repo_id} via `{prog}` into {dst_s}");
-                    return Ok(dst);
+            Ok(st) if st.success() => match verify_hf_dir_weights(&dst) {
+                Ok(()) => {
+                    write_hf_pull_complete_marker(&dst, hf_ref)?;
+                    let target = resolve_cached_hf_target(&dst, hf_ref);
+                    eprintln!(
+                        "[kvark-cocoon] Fetched & verified {} via `{prog}` into {}",
+                        hf_ref.display_uri(),
+                        target.display()
+                    );
+                    return Ok(target);
                 }
-                last_err = format!("`{prog}` succeeded but config.json missing in {dst_s}");
-            }
+                Err(v_err) => {
+                    last_err = format!("`{prog}` succeeded but model verification failed: {v_err}");
+                }
+            },
             Ok(st) => {
                 last_err = format!("`{prog}` exited with status {st}");
             }
@@ -2285,7 +2587,7 @@ fn print_usage() {
         "Usage:\n\
          \x20 cocoon-serve doctor [--json]               Detect GPUs, PCIe link width, driver, and certified models\n\
          \x20 cocoon-serve setup [--json]                Show recommended model pull & launch commands for this hardware\n\
-         \x20 cocoon-serve --model <model.ccn | dir | hf://org/repo> [--tokenizer <dir>] [options]\n\
+         \x20 cocoon-serve --model <model.gguf | model.ccn | dir | hf://org/repo[:QUANT]> [--tokenizer <dir>] [--dflash2 <path|hf://...>] [options]\n\
          Options:\n\
            --port <8080>           HTTP server port (OpenAI /v1/chat/completions & Anthropic /v1/messages)\n\
            --host <127.0.0.1>      Bind address\n\
@@ -5155,7 +5457,14 @@ pub fn run_main(edition: &str, hooks: &dyn ServeHooks) {
         .or_else(|| env::var("COCOON_PP_GPUS").ok())
         .and_then(|s| s.split(',').find_map(|p| p.trim().parse::<i32>().ok()))
         .unwrap_or(0);
-    let nv = CocoonNvBackend::init(stage0_ordinal).unwrap_or_else(|e| {
+    let lean_qwen4_gguf = cli
+        .model
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.eq_ignore_ascii_case("gguf"))
+        .unwrap_or(false)
+        && cocoon_engine::qwen4::Qwen4Config::is_qwen4_dir(&cli.model);
+    let nv = CocoonNvBackend::init_with_profile(stage0_ordinal, lean_qwen4_gguf).unwrap_or_else(|e| {
         eprintln!("Failed to initialize NVIDIA GPU backend (device {stage0_ordinal}): {e}");
         std::process::exit(1);
     });
@@ -5211,7 +5520,18 @@ pub fn run_main(edition: &str, hooks: &dyn ServeHooks) {
         );
         std::process::exit(1);
     });
-    let mut engine = if cli.model.is_dir() && Qwen4Config::is_qwen4_dir(&cli.model) {
+    let mut engine = if Qwen4Config::is_qwen4_dir(&cli.model) {
+        let set_req_mb = env::var_os("COCOON_REQ_MAX_BATCH").is_none();
+        if set_req_mb {
+            env::set_var("COCOON_REQ_MAX_BATCH", cli.max_batch.to_string());
+        }
+        // Lean 4 `qwen4_sparkle22_gguf_v1132_fit_and_routing.lean` Thm 6:
+        // Never waste 566-873 MiB VRAM loading blk.40 MTP weights in ExactK1 / spec_k <= 1 mode.
+        let set_exact_mtp_off = (matches!(cli.mode, DecodeMode::ExactK1) || cli.spec_k <= 1)
+            && env::var_os("COCOON_QWEN4_MTP").is_none();
+        if set_exact_mtp_off {
+            env::set_var("COCOON_QWEN4_MTP", "0");
+        }
         let ram_opt = if cli.explicit_ram_slots { Some(cli.ram_slots) } else { None };
         let prewarm = cli.load_cartridge.is_none();
         let prefer_host_ple = cli.max_batch >= 128;
@@ -5228,6 +5548,12 @@ pub fn run_main(edition: &str, hooks: &dyn ServeHooks) {
             eprintln!("Failed to load Qwen4 / Kvark-Sparkle-2.0 model {}: {e}", cli.model.display());
             std::process::exit(1);
         });
+        if set_req_mb {
+            env::remove_var("COCOON_REQ_MAX_BATCH");
+        }
+        if set_exact_mtp_off {
+            env::remove_var("COCOON_QWEN4_MTP");
+        }
         if matches!(cli.mode, DecodeMode::ExactK1) {
             eng.set_mtp_steps(0);
         } else if cli.spec_k >= 1 && cli.spec_k <= 4 {
@@ -8156,6 +8482,43 @@ mod tests {
         request_shutdown();
         assert!(shutdown_requested());
         reset_shutdown_flag_for_test();
+    }
+
+    #[test]
+    fn sparkle22_gguf_hf_pull_quant_uri_and_detection() {
+        let r1 = parse_hf_model_ref("hf://Egzakta/Kvark-Sparkle-2.2-35B-A3B-GGUF:UD-Q4_K_XL").unwrap();
+        assert_eq!(r1.repo_id, "Egzakta/Kvark-Sparkle-2.2-35B-A3B-GGUF");
+        assert_eq!(r1.quant_tag.as_deref(), Some("UD-Q4_K_XL"));
+        assert_eq!(r1.revision, None);
+        assert_eq!(r1.display_uri(), "hf://Egzakta/Kvark-Sparkle-2.2-35B-A3B-GGUF:UD-Q4_K_XL");
+
+        let r2 = parse_hf_model_ref("hf://Egzakta/Kvark-Sparkle-2.2-35B-A3B-GGUF:DFlash2-Q8_0@main").unwrap();
+        assert_eq!(r2.repo_id, "Egzakta/Kvark-Sparkle-2.2-35B-A3B-GGUF");
+        assert_eq!(r2.quant_tag.as_deref(), Some("DFlash2-Q8_0"));
+        assert_eq!(r2.revision.as_deref(), Some("main"));
+        assert_eq!(
+            r2.display_uri(),
+            "hf://Egzakta/Kvark-Sparkle-2.2-35B-A3B-GGUF:DFlash2-Q8_0@main"
+        );
+
+        let cache_dir = cocoon_model_cache_dir(&r1);
+        assert!(cache_dir.to_string_lossy().contains("Egzakta__Kvark-Sparkle-2.2-35B-A3B-GGUF__q_UD-Q4_K_XL"));
+
+        // Reject malformed or traversal quant tags
+        assert!(parse_hf_model_ref("hf://Egzakta/Repo:../evil").is_none());
+        assert!(parse_hf_model_ref("hf://Egzakta/Repo:-flag").is_none());
+        assert!(parse_hf_model_ref("hf://Egzakta/Repo:a:b").is_none());
+        assert!(parse_hf_model_ref("hf://Egzakta/Repo:").is_none());
+
+        // verify_hf_dir_weights accepts a single self-contained .gguf directory (no config.json)
+        let base = std::env::temp_dir().join(format!("cocoon_gguf_verify_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let gp = base.join("Kvark-Sparkle-2.2-35B-A3B-UD-Q4_K_XL.gguf");
+        std::fs::write(&gp, [b'G', b'G', b'U', b'F', 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]).unwrap();
+        assert!(verify_hf_dir_weights(&base).is_ok());
+        assert_eq!(resolve_cached_hf_target(&base, &r1), gp);
+        let _ = std::fs::remove_dir_all(&base);
     }
 }
 

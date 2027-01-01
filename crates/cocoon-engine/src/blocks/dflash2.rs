@@ -56,6 +56,15 @@ pub enum DraftLmHead {
         d_s: CuDevicePtr,
         scale2: f32,
     },
+    Gguf {
+        d_w: CuDevicePtr,
+        ty: u32,
+    },
+    /// Native GGUF v2 (`Q8_0_SOA` for `ty=8`, `dp4a` for `Q4_K`/`Q5_K`/`Q6_K`) target `lm_head`.
+    GgufV2 {
+        d_w: CuDevicePtr,
+        ty: u32,
+    },
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -690,6 +699,9 @@ pub struct DFlash2Engine {
     /// Native `block_size=8` CUDA Graphs when `cfg.block_size > 8` (`cycle3-r98` dual-width drafting).
     draft_graphs_bs8: Vec<Option<CuGraphExec>>,
     ingest_graphs: Vec<Option<CuGraphExec>>,
+    /// Set once any lazy `cuGraphInstantiateWithFlags` fails with OOM so remaining shapes fall back
+    /// cleanly to eager stream execution (`0-ULP` identical, zero capture retry stalls).
+    graph_oom: bool,
     owned_ptrs: Vec<CuDevicePtr>,
     /// Persistent page-locked host staging buffer for zero-WDDM-stall async draft H2D/D2H transfers.
     h_io_pinned: Option<PinnedHostBuf>,
@@ -697,9 +709,91 @@ pub struct DFlash2Engine {
 }
 
 impl DFlash2Engine {
-    /// Parse `config.json` from a DFlash2 directory (falling back to canonical defaults for missing optional keys).
+    /// Resolve a `DFlash2` GGUF file if `dir` is a `.gguf` file or a directory containing a
+    /// `dflash` `.gguf` without `config.json`.
+    pub fn resolve_gguf_path(dir: &Path) -> Option<std::path::PathBuf> {
+        if dir.is_file()
+            && dir
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| e.eq_ignore_ascii_case("gguf"))
+        {
+            return Some(dir.to_path_buf());
+        }
+        if dir.is_dir() && !dir.join("config.json").is_file() {
+            let entries = fs::read_dir(dir).ok()?;
+            let mut cands: Vec<std::path::PathBuf> = entries
+                .flatten()
+                .map(|e| e.path())
+                .filter(|p| {
+                    p.is_file()
+                        && p.extension()
+                            .and_then(|e| e.to_str())
+                            .is_some_and(|e| e.eq_ignore_ascii_case("gguf"))
+                })
+                .collect();
+            cands.sort();
+            if let Some(df) = cands.iter().find(|p| {
+                p.file_name()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("")
+                    .to_ascii_lowercase()
+                    .contains("dflash")
+            }) {
+                return Some(df.clone());
+            }
+            if cands.len() == 1 {
+                return cands.into_iter().next();
+            }
+        }
+        None
+    }
+
+    /// Parse `config.json` (or `dflash.*` GGUF metadata) from a DFlash2 directory or `.gguf` file.
     pub fn load_config(dir: &Path) -> Result<DFlash2Config, BackendError> {
         let mut cfg = DFlash2Config::qwen4_35b_a3b_default();
+        if let Some(gp) = Self::resolve_gguf_path(dir) {
+            let gf = cocoon_format::gguf::GgufFile::open_header_only(&gp, false)
+                .map_err(|e| BackendError::Shape(format!("read dflash2 GGUF header {}: {e}", gp.display())))?;
+            if let Some(v) = gf.get_u64("dflash.block_count") { cfg.num_layers = v as usize; }
+            if let Some(v) = gf.get_u64("dflash.embedding_length") { cfg.hidden_size = v as usize; }
+            if let Some(v) = gf.get_u64("dflash.feed_forward_length") { cfg.intermediate_size = v as usize; }
+            if let Some(v) = gf.get_u64("dflash.attention.head_count") { cfg.num_attention_heads = v as usize; }
+            if let Some(v) = gf.get_u64("dflash.attention.head_count_kv") { cfg.num_key_value_heads = v as usize; }
+            if let Some(v) = gf.get_u64("dflash.attention.key_length") { cfg.head_dim = v as usize; }
+            if let Some(t) = gf.tensors.get("selector_predecessor.weight") {
+                if let Some(&v) = t.dims.get(1) { cfg.vocab_size = v; }
+            }
+            if let Some(v) = gf.get_u64("dflash.attention.sliding_window") { cfg.sliding_window = v as usize; }
+            if let Some(v) = gf.get_f64("dflash.attention.layer_norm_rms_epsilon") { cfg.rms_norm_eps = v as f32; }
+            if let Some(v) = gf.get_f64("dflash.rope.freq_base") { cfg.rope_theta = v as f32; }
+            if let Some(v) = gf
+                .get_bool("dflash.attention.causal")
+                .or_else(|| gf.get_u64("dflash.attention.causal").map(|u| u != 0))
+            {
+                cfg.is_causal = v;
+            }
+            if let Some(v) = gf.get_u64("dflash.block_size") { cfg.block_size = (v as usize).min(MAX_DRAFTER_BLOCK_LEN); }
+            if let Some(v) = gf.get_u64("tokenizer.ggml.mask_token_id") { cfg.mask_token_id = v as u32; }
+            if let Some(v) = gf.get_u64("dflash.conv_kernel_size") { cfg.conv_kernel_size = v as usize; }
+            if let Some(v) = gf.get_u64("dflash.conv_group_size") { cfg.conv_group_size = v as usize; }
+            if let Some(v) = gf.get_u64("dflash.selector_rank") { cfg.selector_rank = v as usize; }
+            if let Some(v) = gf.get_u64("dflash.selector_top_k") { cfg.selector_top_k = v as usize; }
+            if let Some(arr) = gf.get_u64_array("dflash.target_layers") {
+                // DFlash2 GGUF stores 1-based target_layers (e.g. [20, 24, 28, 32, 36] -> 0-based [19, 23, 27, 31, 35])
+                let ids: Vec<usize> = arr.into_iter().map(|u| (u as usize).saturating_sub(1)).collect();
+                if !ids.is_empty() {
+                    cfg.target_layer_ids = ids;
+                }
+            }
+            if let Some(v) = std::env::var("COCOON_DFLASH2_BLOCK_SIZE")
+                .ok()
+                .and_then(|s| s.parse::<usize>().ok())
+            {
+                cfg.block_size = v.clamp(2, MAX_DRAFTER_BLOCK_LEN);
+            }
+            return Ok(cfg);
+        }
         let path = dir.join("config.json");
         let txt = fs::read_to_string(&path)
             .map_err(|e| BackendError::Device(format!("read dflash2 config.json: {e}")))?;
@@ -790,12 +884,56 @@ impl DFlash2Engine {
         Ok(cfg)
     }
 
-    /// Compute SHA-256 of `model.safetensors` (streaming, zero huge host allocation).
+    /// Compute SHA-256 of `model.safetensors` or the `.gguf` drafter file.
     pub fn compute_weights_sha256(dir: &Path) -> Result<String, BackendError> {
-        let p = dir.join("model.safetensors");
+        let p = Self::resolve_gguf_path(dir).unwrap_or_else(|| dir.join("model.safetensors"));
         let bytes = fs::read(&p)
             .map_err(|e| BackendError::Device(format!("hash {}: {e}", p.display())))?;
         Ok(sha256_hex(&bytes))
+    }
+
+    fn upload_linear_raw(
+        nv: &CocoonNvBackend,
+        raw: &[u8],
+        n: usize,
+        k: usize,
+        prec: DFlash2Precision,
+        owned: &mut Vec<CuDevicePtr>,
+        weight_bytes: &mut u64,
+    ) -> Result<DraftLinear, BackendError> {
+        match prec {
+            DFlash2Precision::Bf16 => {
+                let ptr = nv.drv.upload(raw)?;
+                owned.push(ptr);
+                *weight_bytes += raw.len() as u64;
+                Ok(DraftLinear::Bf16(ptr))
+            }
+            DFlash2Precision::Fp8 => {
+                if n % 128 == 0 && k % 128 == 0 {
+                    let (w_fp8, s_f32) = quantize_bf16_to_fp8_b128(raw, n, k);
+                    let d_w = nv.drv.upload(&w_fp8)?;
+                    let d_s = nv.drv.upload(&s_f32)?;
+                    owned.push(d_w);
+                    owned.push(d_s);
+                    *weight_bytes += (w_fp8.len() + s_f32.len() * 4) as u64;
+                    Ok(DraftLinear::Fp8 { d_w, d_s })
+                } else {
+                    let ptr = nv.drv.upload(raw)?;
+                    owned.push(ptr);
+                    *weight_bytes += raw.len() as u64;
+                    Ok(DraftLinear::Bf16(ptr))
+                }
+            }
+            DFlash2Precision::NvFp4 => {
+                let (q, s, scale2) = quantize_bf16_to_nvfp4_g16(raw, n, k);
+                let d_w = nv.drv.upload(&q)?;
+                let d_s = nv.drv.upload(&s)?;
+                owned.push(d_w);
+                owned.push(d_s);
+                *weight_bytes += (q.len() + s.len()) as u64;
+                Ok(DraftLinear::NvFp4 { d_w, d_s, scale2 })
+            }
+        }
     }
 
     fn upload_bf16(
@@ -874,58 +1012,109 @@ impl DFlash2Engine {
     ) -> Result<Self, BackendError> {
         let cfg = Self::load_config(dir)?;
         let weights_sha256 = Self::compute_weights_sha256(dir)?;
-        let repo = ShardRepo::open(dir)?;
 
         let mut owned = Vec::new();
         let mut weights_bytes = 0u64;
 
-        let fc = Self::upload_linear(nv, &repo, "fc.weight", precision, &mut owned, &mut weights_bytes)?;
-        let hidden_norm = Self::upload_bf16(nv, &repo, "hidden_norm.weight", &mut owned, &mut weights_bytes)?;
-        let final_norm = Self::upload_bf16(nv, &repo, "norm.weight", &mut owned, &mut weights_bytes)?;
-        let sel_h_proj = Self::upload_linear(
-            nv,
-            &repo,
-            "candidate_selector.hidden_projection.weight",
-            precision,
-            &mut owned,
-            &mut weights_bytes,
-        )?;
-        let pred_cb = Self::upload_bf16(
-            nv,
-            &repo,
-            "candidate_selector.predecessor_codebook",
-            &mut owned,
-            &mut weights_bytes,
-        )?;
-        let succ_cb = Self::upload_bf16(
-            nv,
-            &repo,
-            "candidate_selector.successor_codebook",
-            &mut owned,
-            &mut weights_bytes,
-        )?;
-
-        let mut layers = Vec::with_capacity(cfg.num_layers);
-        for l in 0..cfg.num_layers {
-            let pfx = format!("layers.{l}");
-            layers.push(DFlash2LayerWeights {
-                input_ln: Self::upload_bf16(nv, &repo, &format!("{pfx}.input_layernorm.weight"), &mut owned, &mut weights_bytes)?,
-                post_attn_ln: Self::upload_bf16(nv, &repo, &format!("{pfx}.post_attention_layernorm.weight"), &mut owned, &mut weights_bytes)?,
-                ac_base: Self::upload_bf16(nv, &repo, &format!("{pfx}.attention_conv.base_kernel"), &mut owned, &mut weights_bytes)?,
-                ac_kproj: Self::upload_linear(nv, &repo, &format!("{pfx}.attention_conv.kernel_projection.weight"), precision, &mut owned, &mut weights_bytes)?,
-                q_proj: Self::upload_linear(nv, &repo, &format!("{pfx}.self_attn.q_proj.weight"), precision, &mut owned, &mut weights_bytes)?,
-                k_proj: Self::upload_linear(nv, &repo, &format!("{pfx}.self_attn.k_proj.weight"), precision, &mut owned, &mut weights_bytes)?,
-                v_proj: Self::upload_linear(nv, &repo, &format!("{pfx}.self_attn.v_proj.weight"), precision, &mut owned, &mut weights_bytes)?,
-                o_proj: Self::upload_linear(nv, &repo, &format!("{pfx}.self_attn.o_proj.weight"), precision, &mut owned, &mut weights_bytes)?,
-                q_norm: Self::upload_bf16(nv, &repo, &format!("{pfx}.self_attn.q_norm.weight"), &mut owned, &mut weights_bytes)?,
-                k_norm: Self::upload_bf16(nv, &repo, &format!("{pfx}.self_attn.k_norm.weight"), &mut owned, &mut weights_bytes)?,
-                mc_base: Self::upload_bf16(nv, &repo, &format!("{pfx}.mlp_conv.base_kernel"), &mut owned, &mut weights_bytes)?,
-                mc_kproj: Self::upload_linear(nv, &repo, &format!("{pfx}.mlp_conv.kernel_projection.weight"), precision, &mut owned, &mut weights_bytes)?,
-                gate_proj: Self::upload_linear(nv, &repo, &format!("{pfx}.mlp.gate_proj.weight"), precision, &mut owned, &mut weights_bytes)?,
-                up_proj: Self::upload_linear(nv, &repo, &format!("{pfx}.mlp.up_proj.weight"), precision, &mut owned, &mut weights_bytes)?,
-                down_proj: Self::upload_linear(nv, &repo, &format!("{pfx}.mlp.down_proj.weight"), precision, &mut owned, &mut weights_bytes)?,
-            });
-        }
+        let (fc, hidden_norm, final_norm, sel_h_proj, pred_cb, succ_cb, layers) =
+            if let Some(gp) = Self::resolve_gguf_path(dir) {
+                let gf = cocoon_format::gguf::GgufFile::open_with_options(&gp, false)
+                    .map_err(|e| BackendError::Device(format!("open dflash2 GGUF {}: {e}", gp.display())))?;
+                let upload_g_bf16 = |name: &str, owned: &mut Vec<CuDevicePtr>, wb: &mut u64| -> Result<CuDevicePtr, BackendError> {
+                    let raw = crate::qwen4_gguf::read_gguf_as_bf16(&gf, name, false)?;
+                    let ptr = nv.drv.upload(&raw)?;
+                    owned.push(ptr);
+                    *wb += raw.len() as u64;
+                    Ok(ptr)
+                };
+                let upload_g_lin = |name: &str, owned: &mut Vec<CuDevicePtr>, wb: &mut u64| -> Result<DraftLinear, BackendError> {
+                    let info = gf
+                        .tensors
+                        .get(name)
+                        .ok_or_else(|| BackendError::Shape(format!("missing dflash2 GGUF tensor {name}")))?;
+                    let k = info.dims[0];
+                    let n = *info.dims.get(1).unwrap_or(&1);
+                    let raw = crate::qwen4_gguf::read_gguf_as_bf16(&gf, name, false)?;
+                    Self::upload_linear_raw(nv, &raw, n, k, precision, owned, wb)
+                };
+                let fc = upload_g_lin("fc.weight", &mut owned, &mut weights_bytes)?;
+                let hidden_norm = upload_g_bf16("enc.output_norm.weight", &mut owned, &mut weights_bytes)?;
+                let final_norm = upload_g_bf16("output_norm.weight", &mut owned, &mut weights_bytes)?;
+                let sel_h_proj = upload_g_lin("selector_hidden.weight", &mut owned, &mut weights_bytes)?;
+                let pred_cb = upload_g_bf16("selector_predecessor.weight", &mut owned, &mut weights_bytes)?;
+                let succ_cb = upload_g_bf16("selector_successor.weight", &mut owned, &mut weights_bytes)?;
+                let mut layers = Vec::with_capacity(cfg.num_layers);
+                for l in 0..cfg.num_layers {
+                    let pfx = format!("blk.{l}");
+                    layers.push(DFlash2LayerWeights {
+                        input_ln: upload_g_bf16(&format!("{pfx}.attn_norm.weight"), &mut owned, &mut weights_bytes)?,
+                        post_attn_ln: upload_g_bf16(&format!("{pfx}.ffn_norm.weight"), &mut owned, &mut weights_bytes)?,
+                        ac_base: upload_g_bf16(&format!("{pfx}.attn_conv_base"), &mut owned, &mut weights_bytes)?,
+                        ac_kproj: upload_g_lin(&format!("{pfx}.attn_conv_proj.weight"), &mut owned, &mut weights_bytes)?,
+                        q_proj: upload_g_lin(&format!("{pfx}.attn_q.weight"), &mut owned, &mut weights_bytes)?,
+                        k_proj: upload_g_lin(&format!("{pfx}.attn_k.weight"), &mut owned, &mut weights_bytes)?,
+                        v_proj: upload_g_lin(&format!("{pfx}.attn_v.weight"), &mut owned, &mut weights_bytes)?,
+                        o_proj: upload_g_lin(&format!("{pfx}.attn_output.weight"), &mut owned, &mut weights_bytes)?,
+                        q_norm: upload_g_bf16(&format!("{pfx}.attn_q_norm.weight"), &mut owned, &mut weights_bytes)?,
+                        k_norm: upload_g_bf16(&format!("{pfx}.attn_k_norm.weight"), &mut owned, &mut weights_bytes)?,
+                        mc_base: upload_g_bf16(&format!("{pfx}.ffn_conv_base"), &mut owned, &mut weights_bytes)?,
+                        mc_kproj: upload_g_lin(&format!("{pfx}.ffn_conv_proj.weight"), &mut owned, &mut weights_bytes)?,
+                        gate_proj: upload_g_lin(&format!("{pfx}.ffn_gate.weight"), &mut owned, &mut weights_bytes)?,
+                        up_proj: upload_g_lin(&format!("{pfx}.ffn_up.weight"), &mut owned, &mut weights_bytes)?,
+                        down_proj: upload_g_lin(&format!("{pfx}.ffn_down.weight"), &mut owned, &mut weights_bytes)?,
+                    });
+                }
+                (fc, hidden_norm, final_norm, sel_h_proj, pred_cb, succ_cb, layers)
+            } else {
+                let repo = ShardRepo::open(dir)?;
+                let fc = Self::upload_linear(nv, &repo, "fc.weight", precision, &mut owned, &mut weights_bytes)?;
+                let hidden_norm = Self::upload_bf16(nv, &repo, "hidden_norm.weight", &mut owned, &mut weights_bytes)?;
+                let final_norm = Self::upload_bf16(nv, &repo, "norm.weight", &mut owned, &mut weights_bytes)?;
+                let sel_h_proj = Self::upload_linear(
+                    nv,
+                    &repo,
+                    "candidate_selector.hidden_projection.weight",
+                    precision,
+                    &mut owned,
+                    &mut weights_bytes,
+                )?;
+                let pred_cb = Self::upload_bf16(
+                    nv,
+                    &repo,
+                    "candidate_selector.predecessor_codebook",
+                    &mut owned,
+                    &mut weights_bytes,
+                )?;
+                let succ_cb = Self::upload_bf16(
+                    nv,
+                    &repo,
+                    "candidate_selector.successor_codebook",
+                    &mut owned,
+                    &mut weights_bytes,
+                )?;
+                let mut layers = Vec::with_capacity(cfg.num_layers);
+                for l in 0..cfg.num_layers {
+                    let pfx = format!("layers.{l}");
+                    layers.push(DFlash2LayerWeights {
+                        input_ln: Self::upload_bf16(nv, &repo, &format!("{pfx}.input_layernorm.weight"), &mut owned, &mut weights_bytes)?,
+                        post_attn_ln: Self::upload_bf16(nv, &repo, &format!("{pfx}.post_attention_layernorm.weight"), &mut owned, &mut weights_bytes)?,
+                        ac_base: Self::upload_bf16(nv, &repo, &format!("{pfx}.attention_conv.base_kernel"), &mut owned, &mut weights_bytes)?,
+                        ac_kproj: Self::upload_linear(nv, &repo, &format!("{pfx}.attention_conv.kernel_projection.weight"), precision, &mut owned, &mut weights_bytes)?,
+                        q_proj: Self::upload_linear(nv, &repo, &format!("{pfx}.self_attn.q_proj.weight"), precision, &mut owned, &mut weights_bytes)?,
+                        k_proj: Self::upload_linear(nv, &repo, &format!("{pfx}.self_attn.k_proj.weight"), precision, &mut owned, &mut weights_bytes)?,
+                        v_proj: Self::upload_linear(nv, &repo, &format!("{pfx}.self_attn.v_proj.weight"), precision, &mut owned, &mut weights_bytes)?,
+                        o_proj: Self::upload_linear(nv, &repo, &format!("{pfx}.self_attn.o_proj.weight"), precision, &mut owned, &mut weights_bytes)?,
+                        q_norm: Self::upload_bf16(nv, &repo, &format!("{pfx}.self_attn.q_norm.weight"), &mut owned, &mut weights_bytes)?,
+                        k_norm: Self::upload_bf16(nv, &repo, &format!("{pfx}.self_attn.k_norm.weight"), &mut owned, &mut weights_bytes)?,
+                        mc_base: Self::upload_bf16(nv, &repo, &format!("{pfx}.mlp_conv.base_kernel"), &mut owned, &mut weights_bytes)?,
+                        mc_kproj: Self::upload_linear(nv, &repo, &format!("{pfx}.mlp_conv.kernel_projection.weight"), precision, &mut owned, &mut weights_bytes)?,
+                        gate_proj: Self::upload_linear(nv, &repo, &format!("{pfx}.mlp.gate_proj.weight"), precision, &mut owned, &mut weights_bytes)?,
+                        up_proj: Self::upload_linear(nv, &repo, &format!("{pfx}.mlp.up_proj.weight"), precision, &mut owned, &mut weights_bytes)?,
+                        down_proj: Self::upload_linear(nv, &repo, &format!("{pfx}.mlp.down_proj.weight"), precision, &mut owned, &mut weights_bytes)?,
+                    });
+                }
+                (fc, hidden_norm, final_norm, sel_h_proj, pred_cb, succ_cb, layers)
+            };
 
         // Precompute exact F64->F32 Neox RoPE cos/sin [rope_len, 64]
         let rope_len = max_seq.max(4096) + cfg.block_size + 16;
@@ -1020,7 +1209,9 @@ impl DFlash2Engine {
             .ok()
             .and_then(|v| v.parse::<usize>().ok())
             .unwrap_or(default_draft_vocab);
-        let draft_vocab_prefix = if has_fast16_draft_vocab
+        let is_gguf_drafter = Self::resolve_gguf_path(dir).is_some();
+        let draft_vocab_prefix = if !is_gguf_drafter
+            && has_fast16_draft_vocab
             && req_draft_vocab >= 1024
             && req_draft_vocab < cfg.vocab_size
         {
@@ -1159,6 +1350,7 @@ impl DFlash2Engine {
             draft_graphs: vec![None; max_b + 1],
             draft_graphs_bs8: vec![None; max_b + 1],
             ingest_graphs: vec![None; 33],
+            graph_oom: false,
             owned_ptrs: owned,
             h_io_pinned,
             governor: SpecGovernor::new_dflash2_for_device(
@@ -1735,9 +1927,14 @@ impl DFlash2Engine {
         let kv_dim = (self.cfg.num_key_value_heads * self.cfg.head_dim) as u32;
         let rmask = (self.cfg.sliding_window - 1) as u32;
 
-        if m <= 32.min(self.ingest_chunk) && m < self.ingest_graphs.len() && d_bf16_src == self.d_taps_bf16 {
+        let mut ran_ingest_graph = false;
+        if m <= 32.min(self.ingest_chunk)
+            && m < self.ingest_graphs.len()
+            && d_bf16_src == self.d_taps_bf16
+            && (!self.graph_oom || self.ingest_graphs[m].is_some())
+        {
             let cap_one = |this: &mut Self, cm: usize| -> Result<(), BackendError> {
-                if this.ingest_graphs[cm].is_some() {
+                if this.ingest_graphs[cm].is_some() || this.graph_oom {
                     return Ok(());
                 }
                 let cmu = cm as u32;
@@ -1776,27 +1973,41 @@ impl DFlash2Engine {
                 })();
                 let graph = nv.drv.end_capture(stream)?;
                 cap_res?;
-                let exec = nv.drv.instantiate_graph(graph)?;
-                nv.drv.destroy_graph(graph);
-                this.ingest_graphs[cm] = Some(exec);
+                match nv.drv.instantiate_graph(graph) {
+                    Ok(exec) => {
+                        nv.drv.destroy_graph(graph);
+                        this.ingest_graphs[cm] = Some(exec);
+                    }
+                    Err(_) => {
+                        nv.drv.destroy_graph(graph);
+                        this.graph_oom = true;
+                    }
+                }
                 Ok(())
             };
-            nv.drv.upload_into_stream(self.d_ctx_sids, sids, stream)?;
-            nv.drv.upload_into_stream(self.d_ctx_pos, positions, stream)?;
-            if self.ingest_graphs[m].is_none() {
+            if self.ingest_graphs[m].is_none() && !self.graph_oom {
                 let pre_cap = self.cfg.block_size.min(self.ingest_chunk).min(16);
                 if m <= pre_cap {
                     // Pre-capture all B=1 accept-count graphs (1..=block_size) once during warmup so
                     // measured decode requests incur zero mid-request cuGraphInstantiate stalls!
                     for cm in 1..=pre_cap {
                         cap_one(self, cm)?;
+                        if self.graph_oom {
+                            break;
+                        }
                     }
                 } else {
                     cap_one(self, m)?;
                 }
             }
-            nv.drv.launch_graph(self.ingest_graphs[m].unwrap(), stream)?;
-        } else {
+            if let Some(exec) = self.ingest_graphs[m] {
+                nv.drv.upload_into_stream(self.d_ctx_sids, sids, stream)?;
+                nv.drv.upload_into_stream(self.d_ctx_pos, positions, stream)?;
+                nv.drv.launch_graph(exec, stream)?;
+                ran_ingest_graph = true;
+            }
+        }
+        if !ran_ingest_graph {
             let mut off = 0usize;
             // cycle3-r97: Skip leading rows that would be overwritten in the `sliding_window` ring
             // buffer during contiguous single-stream prefill (0-ULP identical ring state).
@@ -2305,6 +2516,35 @@ impl DFlash2Engine {
                     off += take;
                 }
             }
+            DraftLmHead::Gguf { d_w, ty } => {
+                nv.launch_q4_gguf_gemm(
+                    self.d_sample_h,
+                    d_w,
+                    ty,
+                    self.d_draft_logits,
+                    0,
+                    s_rows,
+                    lm_n,
+                    h,
+                    false,
+                    stream,
+                )?;
+            }
+            DraftLmHead::GgufV2 { d_w, ty } => {
+                nv.launch_q4_gguf_gemm_v2(
+                    self.d_sample_h,
+                    d_w,
+                    ty,
+                    self.d_draft_logits,
+                    0,
+                    s_rows,
+                    lm_n,
+                    h,
+                    false,
+                    false,
+                    stream,
+                )?;
+            }
         }
         nv.launch_dflash2_topk16(
             self.d_draft_logits,
@@ -2355,6 +2595,7 @@ impl DFlash2Engine {
                     vocab,
                     stream,
                 )?,
+                DraftLmHead::Gguf { .. } | DraftLmHead::GgufV2 { .. } => false,
             };
             if ok_extra {
                 nv.launch_dflash2_topk16_merge_extra(
@@ -2532,24 +2773,38 @@ impl DFlash2Engine {
             nv.drv.trace_end_and_report(stream, &format!("dflash2_draft_b{b}_bs{bs}"))?;
         } else if use_graphs && (bs == self.cfg.block_size || use_bs8_graph) {
             let cached = if use_bs8_graph { self.draft_graphs_bs8[b] } else { self.draft_graphs[b] };
-            let exec = if let Some(ex) = cached {
-                ex
-            } else {
+            let maybe_exec = if let Some(ex) = cached {
+                Some(ex)
+            } else if !self.graph_oom {
                 nv.drv.sync_stream(stream)?;
                 nv.drv.begin_capture(stream)?;
                 let cap_res = self.record_propose_body(nv, b, bs, d_embed_bf16, lm_head, stream);
                 let graph = nv.drv.end_capture(stream)?;
                 cap_res?;
-                let ex = nv.drv.instantiate_graph(graph)?;
-                nv.drv.destroy_graph(graph);
-                if use_bs8_graph {
-                    self.draft_graphs_bs8[b] = Some(ex);
-                } else {
-                    self.draft_graphs[b] = Some(ex);
+                match nv.drv.instantiate_graph(graph) {
+                    Ok(ex) => {
+                        nv.drv.destroy_graph(graph);
+                        if use_bs8_graph {
+                            self.draft_graphs_bs8[b] = Some(ex);
+                        } else {
+                            self.draft_graphs[b] = Some(ex);
+                        }
+                        Some(ex)
+                    }
+                    Err(_) => {
+                        nv.drv.destroy_graph(graph);
+                        self.graph_oom = true;
+                        None
+                    }
                 }
-                ex
+            } else {
+                None
             };
-            nv.drv.launch_graph(exec, stream)?;
+            if let Some(exec) = maybe_exec {
+                nv.drv.launch_graph(exec, stream)?;
+            } else {
+                self.record_propose_body(nv, b, bs, d_embed_bf16, lm_head, stream)?;
+            }
         } else {
             self.record_propose_body(nv, b, bs, d_embed_bf16, lm_head, stream)?;
         }

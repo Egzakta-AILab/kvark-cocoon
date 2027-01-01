@@ -105,6 +105,18 @@ impl DenseLinearBlock {
                 reuse_prequant,
                 stream,
             ),
+            DenseWeight::Gguf { d_w, ty } => nv.launch_q4_gguf_gemm(
+                d_x,
+                d_w,
+                ty,
+                d_out,
+                0,
+                m,
+                self.out_dim,
+                self.in_dim,
+                false,
+                stream,
+            ),
         }
     }
 

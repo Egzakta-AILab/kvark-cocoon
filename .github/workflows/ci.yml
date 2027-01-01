@@ -106,14 +106,17 @@ jobs:
     needs: invariants
     continue-on-error: true
     runs-on: ubuntu-latest
-    container:
-      image: nvidia/cuda:12.8.1-devel-ubuntu24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Install Python 3 for offline PTX harness
-        run: apt-get update && apt-get install -y --no-install-recommends python3
+      - name: Install CUDA 12.8 ptxas (minimal toolkit, no GPU required)
+        run: |
+          wget -q https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/cuda-keyring_1.1-1_all.deb
+          sudo dpkg -i cuda-keyring_1.1-1_all.deb
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends cuda-nvcc-12-8
+          /usr/local/cuda-12.8/bin/ptxas --version
       - name: Assemble all PTX modules with ptxas (CI-only, no GPU)
-        run: python3 scripts/check_ptxas_all.py .
+        run: PATH="/usr/local/cuda-12.8/bin:$PATH" python3 scripts/check_ptxas_all.py .
 
   build-and-test:
     name: Build & Unit Tests (${{ matrix.os }})

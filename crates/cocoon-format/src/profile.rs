@@ -767,6 +767,7 @@ impl NumericProfile {
                 | "bf16_tc_hc_bf16xn_qbf16"        // docs/public/invariance/sparkle2_i1_http_open_loop_v3.json
                 | "bf16_tc_hc_bf16xn_hbf16"        // docs/public/invariance/sparkle2_i1_http_open_loop_v3.json
                 | "bf16_tc_hc_bf16xn_hbf16_qbf16"  // docs/public/invariance/sparkle2_i1_http_open_loop_v3.json
+                | "portable_gguf_sm80"             // crates/cocoon-engine/src/qwen4_gguf.rs::tests::sparkle22_gguf_live_sm120_e2e_parity_tiers_mtp_dflash2_and_ple
         );
         let moe_ok = matches!(
             self.kernel_family_moe.as_str(),
@@ -782,6 +783,9 @@ impl NumericProfile {
                 | "tiered_grouped_nvfp4_i32"     // crates/cocoon-nv/src/lib.rs::test_sm120_fast18_s8tc_v2_and_i32_moe_parity_and_speed + crates/cocoon-engine/src/cpu_nvfp4_moe.rs::test_cpu_nvfp4_moe_i32_0ulp_vs_gpu_dp4a_and_bw
                 | "tiered_grouped_fp8"           // crates/cocoon-nv/src/lib.rs::test_wp5_tiered_moe_invariance_fuzz
                 | "dense_no_moe"                 // docs/public/benchmarks/cocoon_gemma4_bf16_invariance.json
+                | "portable_gguf_moe_sm80"       // crates/cocoon-engine/src/qwen4_gguf.rs::tests::sparkle22_gguf_live_sm120_e2e_parity_tiers_mtp_dflash2_and_ple
+                | "mapped_gguf_sm80"             // crates/cocoon-engine/src/qwen4_gguf.rs::tests::sparkle22_gguf_live_sm120_e2e_parity_tiers_mtp_dflash2_and_ple
+                | "tiered_gguf_sm80"             // crates/cocoon-engine/src/qwen4_gguf.rs::tests::sparkle22_gguf_live_sm120_e2e_parity_tiers_mtp_dflash2_and_ple
         );
         let gdn_ok = matches!(
             self.gdn_algorithm.as_str(),

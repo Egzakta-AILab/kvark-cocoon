@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <strong>Release 0.9.0</strong> · RTX 3090, RTX 4090, and RTX 6000 Ada · Apache-2.0
+  <strong>Release 0.9.1</strong> · Native Single-File <code>Kvark-Sparkle-2.2-35B-A3B-GGUF</code> Across All NVIDIA GPUs (8 GB–141 GB) · Apache-2.0
 </p>
 
 Kvark Cocoon is a ~19.7 MiB native Rust inference binary (Apache-2.0) with built-in NVIDIA GPU kernels designed to produce repeatable outputs within one GPU architecture family, from single-user desktop cards to multi-user batched serving.
@@ -46,6 +46,10 @@ Release `0.9.0` targets four Ampere and Ada configurations: `RTX 3090 24 GB` (`Q
 
 For early H200 multi-user preview numbers on `Sparkle 2.1` (including the serving throughput chart, batch-cap caveats, and accuracy checks), see [docs/public/BENCHMARKS.md](docs/public/BENCHMARKS.md) and [docs/public/FIDELITY_AND_CAPACITY.md](docs/public/FIDELITY_AND_CAPACITY.md).
 
+## What's new in `0.9.1` — Native single-file `Kvark-Sparkle-2.2-35B-A3B-GGUF` (6/6 GPU classes)
+
+Release `0.9.1` adds portable `sm_80..sm_121` native GGUF v2/v3 execution (`ptx_qwen4_gguf` + `ptx_qwen4_gguf_v2` `Q8_0_SOA` `dp4a` Split-K), zero-external-file embedded GGUF tokenizer, zero-VRAM `IQ4_NL`/`Q8_0` PLE, built-in `blk.40` `MTP-3`, companion `DFlash2-{F16,Q8_0}.gguf` drafters, `32 GB` Full-VRAM `UD-Q6_K_XL` fit, and `24 GB` VMM-aligned `WeightArena` + contiguous slabs + total `0-ULP` lazy CUDA Graph OOM fallback — winning **all 6/6 tested NVIDIA GPU classes** (`RTX PRO 6000 WS 96 GB`, `H200 SXM 141 GB`, `RTX 6000 Ada 48 GB`, `RTX 5090 32 GB` Q4 & Q6, `RTX 4090 24 GB`, `RTX 3090 24 GB`) against `llama.cpp b13866` with `100% 0-ULP` `B=1 == B=4 == B=8` invariance vs `25%–75%` SHA drift and `24 GB` `MTP-3` OOM on `llama.cpp` ([BENCHMARKS.md §9](docs/public/BENCHMARKS.md#9-live-6-card-egzaktakvark-sparkle-22-35b-a3b-gguf-h2h-sweep-vs-llamacpp-b13866)).
+
 ## What to know before deploying
 
 - The raw probability bit-exactness test (`0/2,029` diffs up to batch 448) ran with speculative decoding off over short prompts (`18` to `384` tokens). A matching raw-probability test with speculative decoding on is pending, and the runtime profile guard still marks speculative mode unattested.
@@ -68,6 +72,12 @@ cocoon-serve doctor
 
 # 3. Download weights and start in deterministic mode
 cocoon-serve --pull hf://RadixArk/Qwen4-35B-A3B-NVFP4 \
+  --profile attested --host 127.0.0.1 --port 8080
+
+# Or run single-file Egzakta/Kvark-Sparkle-2.2-35B-A3B-GGUF on ANY NVIDIA GPU (8 GB..141 GB, sm_80..sm_121)
+# with zero external tokenizer files, zero-VRAM IQ4_NL/Q8_0 PLE, built-in MTP-3, or companion DFlash2 GGUF:
+cocoon-serve --pull hf://Egzakta/Kvark-Sparkle-2.2-35B-A3B-GGUF:UD-Q4_K_XL \
+  --dflash2 hf://Egzakta/Kvark-Sparkle-2.2-35B-A3B-GGUF:DFlash2-Q8_0 \
   --profile attested --host 127.0.0.1 --port 8080
 
 # 4. Configure OpenAI-compatible clients:
