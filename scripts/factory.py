@@ -466,6 +466,8 @@ def detect_quantization(root: dict[str, Any], tensors: list[dict[str, Any]]) -> 
         if qcfg.get("use_ue8m0_for_qscales") is True:
             return "mxfp8", dtypes
         qfmt = str(qcfg.get("format") or "").lower().strip()
+        if "nvfp4" in qfmt:
+            return "nvfp4", dtypes
         if "mxfp4" in qfmt:
             return "mxfp4", dtypes
         if "mxfp8" in qfmt:
@@ -475,6 +477,8 @@ def detect_quantization(root: dict[str, Any], tensors: list[dict[str, Any]]) -> 
             for cg in cgroups.values():
                 if isinstance(cg, dict):
                     cgf = str(cg.get("format") or "").lower().strip()
+                    if "nvfp4" in cgf:
+                        return "nvfp4", dtypes
                     if "mxfp4" in cgf:
                         return "mxfp4", dtypes
                     if "mxfp8" in cgf:
@@ -495,7 +499,7 @@ def detect_quantization(root: dict[str, Any], tensors: list[dict[str, Any]]) -> 
             return "nvfp4", dtypes
         if qm:
             return qm, dtypes
-    if any(n.endswith(".weight_scale_2") for n in names):
+    if any(n.endswith((".weight_scale_2", ".weight_global_scale")) for n in names):
         return "nvfp4", dtypes
     if any(n.endswith(".weight_scale_inv") for n in names):
         return "fp8_block128", dtypes

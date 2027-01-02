@@ -4,7 +4,15 @@ All notable releases of Kvark Cocoon.
 
 ## [Unreleased]
 
-## [1.1.0] - 2027-01-02
+## [1.1.1] - 2027-01-02
+
+### Added
+- **Unified `compressed-tensors` W4A16 NVFP4 (`nvfp4-pack-quantized`) Native Support (`crates/cocoon-engine/src/qwen4.rs`, `crates/cocoon-engine/model_registry.json`, `scripts/factory.py`, `scripts/quantize_sparkle22_nvfp4.py`, `recipes/sparkle22-nvfp4.yaml`, Lean 4 proved in `proofs/qwen4_compressed_tensors_nvfp4_safety.lean`, 6 theorems):**
+  - Native zero-PTX-change loader support for standard Hugging Face `compressed-tensors` `nvfp4-pack-quantized` W4A16 checkpoints (`input_activations: null`, `.weight_packed`, `.weight_scale`, `.weight_global_scale` with fail-closed reciprocal `1.0 / weight_global_scale`, `text_config.ple_embedding_dtype: "float8_e4m3fn"`) across Full-VRAM, Host-RAM, 3-Tier NVMe (`8 GB` laptops), and `mtp.layers.0` (`MTP-3`), alongside existing `modelopt` checkpoints.
+  - Allows a **single canonical Hugging Face NVFP4 checkpoint** (`Egzakta/Kvark-Sparkle-2.2-35B-A3B-NVFP4`, as well as community `compressed-tensors` Qwen4 NVFP4 models such as `ThinkingCap-Qwen4-35B-A3B-NVFP4`) to run identically across **vLLM**, **OpenEvals**, and our native runtime with zero duplicate quants.
+  - Upgraded `scripts/quantize_sparkle22_nvfp4.py` and `recipes/sparkle22-nvfp4.yaml` to the canonical exact discrete FP8-ULP global-minimum L2 MSE `W4A16 compressed-tensors` quantizer (`10,496` experts including `MTP0`, joint `gate_proj`/`up_proj` `weight_global_scale`, `-17.74%` MSE vs RTN, `rel_rmse = 0.085809`).
+
+## [1.16.0] - 2027-01-02
 
 ### Added
 - **`Kvark-Sparkle-2.2-35B-A3B-NVFP4` Quantizer & Live 4-GPU Verification (`scripts/quantize_sparkle22_nvfp4.py`, `proofs/sparkle22_nvfp4_quant_safety.lean`, `docs/public/benchmarks/sparkle22_nvfp4_live/`, [BENCHMARKS.md §12.1](docs/public/BENCHMARKS.md#121-kvark-sparkle-22-35b-a3b-nvfp4-mse-optimal-nvfp4-g16--fp8-ple-100-0-ulp-across-4-gpu-classes)):**

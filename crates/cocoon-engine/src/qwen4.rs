@@ -19,7 +19,7 @@ use crate::blocks::pp_stage::{PpMicroBatchSchedule, PpTopology};
 use crate::olmoe::{GenParams, GenStats};
 use crate::sampling::{GpuLogitsSampler, SampleSpec, SampledToken};
 use cocoon_core::BackendError;
-use cocoon_format::json::parse_json;
+use cocoon_format::json::{parse_json, JsonValue};
 use cocoon_format::safetensors::{
     open_file_direct, read_exact_at_direct, read_exact_at_file, SafeDtype, SafeTensorEntry,
     SafeTensorsShard,
@@ -179,18 +179,7 @@ impl Qwen4Config {
         let indexer_kv_heads = get_u("indexer_kv_heads", 1);
         let has_mtp = get_u("mtp_num_hidden_layers", 0) > 0;
 
-        let qc = root.get("quantization_config");
-        let quant = if let Some(q) = qc {
-            let qm = q.get("quant_method").and_then(|v| v.as_str()).unwrap_or("");
-            let qa = q.get("quant_algo").and_then(|v| v.as_str()).unwrap_or("");
-            if qm == "modelopt" || qa.contains("NVFP4") || qa == "MIXED_PRECISION" {
-                Qwen4Quant::NvFp4Group16
-            } else {
-                Qwen4Quant::Fp8Block128
-            }
-        } else {
-            Qwen4Quant::Fp8Block128
-        };
+        let quant = detect_qwen4_quant_from_config(&root);
 
         Ok(Self {
             hidden_size,
@@ -1409,14 +1398,7 @@ fn read_expert_from_disk(
                     let len = (loc.byte_len as usize).min(4);
                     do_read(&files[loc.file_idx as usize], loc.byte_off, &mut raw[..len])
                         .map_err(|e| BackendError::Device(format!("NVMe scale2 pread: {e}")))?;
-                    sc2[j] = match scale2_dtype[j] {
-                        0 if len >= 4 => f32::from_le_bytes(raw),
-                        1 if len >= 2 => {
-                            let u = u16::from_le_bytes([raw[0], raw[1]]);
-                            f32::from_bits((u as u32) << 16)
-                        }
-                        _ => 1.0,
-                    };
+                    sc2[j] = decode_nvfp4_scale2_bytes(scale2_dtype[j], &raw[..len])?;
                 }
                 Ok(sc2)
             } else {
@@ -3419,6 +3401,32 @@ impl ShardRepo {
                 Ok(f32::from_bits((u as u32) << 16))
             }
             _ => Err(BackendError::Shape(format!("unexpected scalar dtype for {name}: {dt:?}"))),
+        }
+    }
+
+    /// Read routed expert packed weights supporting both `modelopt` (`{proj}.weight`)
+    /// and standard Hugging Face `compressed-tensors` (`{proj}.weight_packed`).
+    pub(crate) fn read_expert_weight_bytes(&self, proj_prefix: &str) -> Result<(SafeDtype, Vec<usize>, Vec<u8>), BackendError> {
+        let direct = format!("{proj_prefix}.weight");
+        if self.map.contains_key(&direct) {
+            self.read_bytes(&direct)
+        } else {
+            self.read_bytes(&format!("{proj_prefix}.weight_packed"))
+        }
+    }
+
+    /// Read NVFP4 tensor-level `scale2 = gmax / 2688` supporting both:
+    /// - `modelopt`: `{proj}.weight_scale_2` (direct `scale2`), and
+    /// - `compressed-tensors` (`nvfp4-pack-quantized`): `{proj}.weight_global_scale`
+    ///   (`gscale = 2688 / gmax`, converted fail-closed via `1.0 / gscale`).
+    pub(crate) fn read_nvfp4_scale2(&self, proj_prefix: &str) -> Result<f32, BackendError> {
+        let direct = format!("{proj_prefix}.weight_scale_2");
+        if self.map.contains_key(&direct) {
+            self.read_f32_scalar(&direct)
+        } else {
+            let gscale_key = format!("{proj_prefix}.weight_global_scale");
+            let gscale = self.read_f32_scalar(&gscale_key)?;
+            invert_nvfp4_global_scale(gscale, &gscale_key)
         }
     }
 }
@@ -5711,9 +5719,9 @@ impl Qwen4Engine {
                             let ep = format!("{pfx}.mlp.experts.{e}");
                             let res: Result<(), BackendError> = (|| {
                                 let dst = &mut bp[local * stride..(local + 1) * stride];
-                                let (_, _, gw) = repo_ref.read_bytes(&format!("{ep}.gate_proj.weight"))?;
-                                let (_, _, uw) = repo_ref.read_bytes(&format!("{ep}.up_proj.weight"))?;
-                                let (_, _, dw) = repo_ref.read_bytes(&format!("{ep}.down_proj.weight"))?;
+                                let (_, _, gw) = repo_ref.read_expert_weight_bytes(&format!("{ep}.gate_proj"))?;
+                                let (_, _, uw) = repo_ref.read_expert_weight_bytes(&format!("{ep}.up_proj"))?;
+                                let (_, _, dw) = repo_ref.read_expert_weight_bytes(&format!("{ep}.down_proj"))?;
                                 dst[bl.off_gate_w..bl.off_gate_w + gw.len()].copy_from_slice(&gw);
                                 dst[bl.off_up_w..bl.off_up_w + uw.len()].copy_from_slice(&uw);
                                 dst[bl.off_down_w..bl.off_down_w + dw.len()].copy_from_slice(&dw);
@@ -5734,9 +5742,9 @@ impl Qwen4Engine {
                                         dst[bl.off_up_s..bl.off_up_s + us.len()].copy_from_slice(&us);
                                         dst[bl.off_down_s..bl.off_down_s + ds.len()].copy_from_slice(&ds);
                                         sp[local] = [
-                                            repo_ref.read_f32_scalar(&format!("{ep}.gate_proj.weight_scale_2"))?,
-                                            repo_ref.read_f32_scalar(&format!("{ep}.up_proj.weight_scale_2"))?,
-                                            repo_ref.read_f32_scalar(&format!("{ep}.down_proj.weight_scale_2"))?,
+                                            repo_ref.read_nvfp4_scale2(&format!("{ep}.gate_proj"))?,
+                                            repo_ref.read_nvfp4_scale2(&format!("{ep}.up_proj"))?,
+                                            repo_ref.read_nvfp4_scale2(&format!("{ep}.down_proj"))?,
                                         ];
                                     }
                                     Qwen4Quant::Gguf { .. } => unreachable!(),
@@ -5947,9 +5955,17 @@ impl Qwen4Engine {
                 } else {
                     for e in 0..cfg.num_experts {
                         let ep = format!("{pfx}.mlp.experts.{e}");
-                        let (gate_w, _) = make_loc(repo, &format!("{ep}.gate_proj.weight"))?;
-                        let (up_w, _) = make_loc(repo, &format!("{ep}.up_proj.weight"))?;
-                        let (down_w, _) = make_loc(repo, &format!("{ep}.down_proj.weight"))?;
+                        let make_weight_loc = |proj: &str| -> Result<(TensorSliceLoc, SafeDtype), BackendError> {
+                            let direct = format!("{ep}.{proj}.weight");
+                            if repo.map.contains_key(&direct) {
+                                make_loc(repo, &direct)
+                            } else {
+                                make_loc(repo, &format!("{ep}.{proj}.weight_packed"))
+                            }
+                        };
+                        let (gate_w, _) = make_weight_loc("gate_proj")?;
+                        let (up_w, _) = make_weight_loc("up_proj")?;
+                        let (down_w, _) = make_weight_loc("down_proj")?;
                         let (gate_s, up_s, down_s, scale2_loc, scale2_dtype, sc2_loaded) = match l_quant {
                             Qwen4Quant::Fp8Block128 => (
                                 make_loc(repo, &format!("{ep}.gate_proj.weight_scale_inv"))?.0,
@@ -5963,15 +5979,30 @@ impl Qwen4Engine {
                                 let gs = make_loc(repo, &format!("{ep}.gate_proj.weight_scale"))?.0;
                                 let us = make_loc(repo, &format!("{ep}.up_proj.weight_scale"))?.0;
                                 let ds = make_loc(repo, &format!("{ep}.down_proj.weight_scale"))?.0;
-                                let (g2, g2_dt) = make_loc(repo, &format!("{ep}.gate_proj.weight_scale_2"))?;
-                                let (u2, u2_dt) = make_loc(repo, &format!("{ep}.up_proj.weight_scale_2"))?;
-                                let (d2, d2_dt) = make_loc(repo, &format!("{ep}.down_proj.weight_scale_2"))?;
-                                let enc_dt = |dt: SafeDtype| match dt {
-                                    SafeDtype::F32 => 0u8,
-                                    SafeDtype::BF16 => 1u8,
-                                    _ => 255u8,
+                                let make_s2_loc = |proj: &str| -> Result<(TensorSliceLoc, u8), BackendError> {
+                                    let direct = format!("{ep}.{proj}.weight_scale_2");
+                                    if repo.map.contains_key(&direct) {
+                                        let (loc, dt) = make_loc(repo, &direct)?;
+                                        let tag = match dt {
+                                            SafeDtype::F32 => 0u8,
+                                            SafeDtype::BF16 => 1u8,
+                                            _ => 255u8,
+                                        };
+                                        Ok((loc, tag))
+                                    } else {
+                                        let (loc, dt) = make_loc(repo, &format!("{ep}.{proj}.weight_global_scale"))?;
+                                        let tag = match dt {
+                                            SafeDtype::F32 => 2u8,
+                                            SafeDtype::BF16 => 3u8,
+                                            _ => 255u8,
+                                        };
+                                        Ok((loc, tag))
+                                    }
                                 };
-                                (gs, us, ds, [g2, u2, d2], [enc_dt(g2_dt), enc_dt(u2_dt), enc_dt(d2_dt)], false)
+                                let (g2, g2_tag) = make_s2_loc("gate_proj")?;
+                                let (u2, u2_tag) = make_s2_loc("up_proj")?;
+                                let (d2, d2_tag) = make_s2_loc("down_proj")?;
+                                (gs, us, ds, [g2, u2, d2], [g2_tag, u2_tag, d2_tag], false)
                             }
                             Qwen4Quant::Gguf { .. } => unreachable!(),
                         };
@@ -31260,9 +31291,91 @@ pub fn qwen4_prefill_ab_xbf16_allowed(
     is_bf16_qkv && !is_gguf && bf16_prefill_hc_active
 }
 
+/// Detect Qwen4 SafeTensors quantization format from `config.json`, supporting:
+/// - `modelopt` (`quant_algo` containing `NVFP4` / `MIXED_PRECISION`),
+/// - `compressed-tensors` (`format` / `config_groups.*.format` containing `nvfp4`,
+///   e.g. `nvfp4-pack-quantized` W4A16 checkpoints compatible with vLLM & OpenEvals),
+/// - default `Fp8Block128` (and BF16 auto-quantized on boot).
+pub(crate) fn detect_qwen4_quant_from_config(root: &JsonValue) -> Qwen4Quant {
+    let qc = root.get("quantization_config");
+    if let Some(q) = qc {
+        let qm = q.get("quant_method").and_then(|v| v.as_str()).unwrap_or("");
+        let qa = q.get("quant_algo").and_then(|v| v.as_str()).unwrap_or("");
+        let qfmt = q.get("format").and_then(|v| v.as_str()).unwrap_or("");
+        let mut is_ct_nvfp4 = qfmt.to_ascii_lowercase().contains("nvfp4");
+        if !is_ct_nvfp4 && qm == "compressed-tensors" {
+            if let Some(groups) = q.get("config_groups").and_then(|v| v.as_obj()) {
+                for g in groups.values() {
+                    if let Some(gf) = g.get("format").and_then(|v| v.as_str()) {
+                        if gf.to_ascii_lowercase().contains("nvfp4") {
+                            is_ct_nvfp4 = true;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        if qm == "modelopt" || qa.contains("NVFP4") || qa == "MIXED_PRECISION" || is_ct_nvfp4 {
+            return Qwen4Quant::NvFp4Group16;
+        }
+    }
+    Qwen4Quant::Fp8Block128
+}
+
+/// Fail-closed reciprocal conversion from `compressed-tensors` `weight_global_scale`
+/// (`gscale = 2688 / global_max`) to internal `scale2 = global_max / 2688 = 1.0 / gscale`.
+/// Proved in `proofs/qwen4_compressed_tensors_nvfp4_safety.lean`.
+#[inline]
+pub fn invert_nvfp4_global_scale(gscale: f32, key: &str) -> Result<f32, BackendError> {
+    if !gscale.is_finite() || gscale <= 0.0 {
+        return Err(BackendError::Shape(format!(
+            "invalid non-positive/non-finite NVFP4 weight_global_scale for {key}: {gscale}"
+        )));
+    }
+    let scale2 = 1.0f32 / gscale;
+    if !scale2.is_finite() || scale2 <= 0.0 {
+        return Err(BackendError::Shape(format!(
+            "overflowing/underflowing reciprocal NVFP4 scale2 for {key}: gscale={gscale}"
+        )));
+    }
+    Ok(scale2)
+}
+
+/// Decode NVFP4 tensor-level `scale2` bytes for lazy 3-Tier NVMe reads:
+/// - `0` = F32 direct (`modelopt` `weight_scale_2`)
+/// - `1` = BF16 direct (`modelopt` `weight_scale_2`)
+/// - `2` = F32 reciprocal (`compressed-tensors` `weight_global_scale`)
+/// - `3` = BF16 reciprocal (`compressed-tensors` `weight_global_scale`)
+#[inline]
+pub fn decode_nvfp4_scale2_bytes(dtype_tag: u8, raw: &[u8]) -> Result<f32, BackendError> {
+    match dtype_tag {
+        0 if raw.len() >= 4 => Ok(f32::from_le_bytes([raw[0], raw[1], raw[2], raw[3]])),
+        1 if raw.len() >= 2 => {
+            let u = u16::from_le_bytes([raw[0], raw[1]]);
+            Ok(f32::from_bits((u as u32) << 16))
+        }
+        2 if raw.len() >= 4 => {
+            let g = f32::from_le_bytes([raw[0], raw[1], raw[2], raw[3]]);
+            invert_nvfp4_global_scale(g, "nvme_weight_global_scale_f32")
+        }
+        3 if raw.len() >= 2 => {
+            let u = u16::from_le_bytes([raw[0], raw[1]]);
+            let g = f32::from_bits((u as u32) << 16);
+            invert_nvfp4_global_scale(g, "nvme_weight_global_scale_bf16")
+        }
+        other => Err(BackendError::Shape(format!(
+            "invalid NVFP4 scale2 dtype_tag={other} (len={})",
+            raw.len()
+        ))),
+    }
+}
+
 #[cfg(test)]
 mod h200_gguf_prefill_hc_safety_tests {
-    use super::qwen4_prefill_ab_xbf16_allowed;
+    use super::{
+        decode_nvfp4_scale2_bytes, detect_qwen4_quant_from_config, invert_nvfp4_global_scale,
+        qwen4_prefill_ab_xbf16_allowed, Qwen4Quant,
+    };
 
     #[test]
     fn h200_gguf_prefill_ab_never_consumes_unwritten_d_bf16_blk() {
@@ -31275,5 +31388,63 @@ mod h200_gguf_prefill_hc_safety_tests {
         // Pure BF16 Hopper prefill preserves the fast 4-stage WGMMA xbf16 path.
         assert!(qwen4_prefill_ab_xbf16_allowed(true, false, true));
         assert!(!qwen4_prefill_ab_xbf16_allowed(true, false, false));
+    }
+
+    #[test]
+    fn compressed_tensors_w4a16_nvfp4_config_and_scale2_parity() {
+        // 1. compressed-tensors W4A16 (Egzakta/Kvark-Sparkle-2.2-35B-A3B-NVFP4 & ThinkingCap-NVFP4)
+        let ct_json = r#"{
+            "quantization_config": {
+                "quant_method": "compressed-tensors",
+                "format": "nvfp4-pack-quantized",
+                "config_groups": {
+                    "group_0": {
+                        "format": "nvfp4-pack-quantized",
+                        "input_activations": null
+                    }
+                }
+            }
+        }"#;
+        let ct_val = super::parse_json(ct_json).unwrap();
+        assert_eq!(detect_qwen4_quant_from_config(&ct_val), Qwen4Quant::NvFp4Group16);
+
+        // 2. compressed-tensors with format only inside config_groups
+        let ct_grp_json = r#"{
+            "quantization_config": {
+                "quant_method": "compressed-tensors",
+                "config_groups": { "group_0": { "format": "nvfp4-pack-quantized" } }
+            }
+        }"#;
+        let ct_grp_val = super::parse_json(ct_grp_json).unwrap();
+        assert_eq!(detect_qwen4_quant_from_config(&ct_grp_val), Qwen4Quant::NvFp4Group16);
+
+        // 3. modelopt legacy NVFP4 & FP8 still classified accurately
+        let mo_val = super::parse_json(r#"{"quantization_config":{"quant_method":"modelopt","quant_algo":"NVFP4"}}"#).unwrap();
+        assert_eq!(detect_qwen4_quant_from_config(&mo_val), Qwen4Quant::NvFp4Group16);
+        let fp8_val = super::parse_json(r#"{"quantization_config":{"quant_method":"fp8"}}"#).unwrap();
+        assert_eq!(detect_qwen4_quant_from_config(&fp8_val), Qwen4Quant::Fp8Block128);
+
+        // 4. Exact reciprocal equivalence between weight_scale_2 (gmax/2688) and weight_global_scale (2688/gmax)
+        let gmax = 0.25f32;
+        let scale2_direct = gmax / 2688.0f32;
+        let gscale = 2688.0f32 / gmax;
+        let recovered = invert_nvfp4_global_scale(gscale, "test").unwrap();
+        assert!((recovered - scale2_direct).abs() <= 1e-12);
+
+        // 5. Lazy 3-Tier NVMe byte decoder parity across direct (0/1) and reciprocal (2/3) tags
+        assert_eq!(decode_nvfp4_scale2_bytes(0, &scale2_direct.to_le_bytes()).unwrap(), scale2_direct);
+        let dec_rec = decode_nvfp4_scale2_bytes(2, &gscale.to_le_bytes()).unwrap();
+        assert!((dec_rec - scale2_direct).abs() <= 1e-12);
+        let bf16_2 = 2.0f32.to_bits() >> 16;
+        let bf16_bytes = (bf16_2 as u16).to_le_bytes();
+        assert_eq!(decode_nvfp4_scale2_bytes(1, &bf16_bytes).unwrap(), 2.0f32);
+        assert_eq!(decode_nvfp4_scale2_bytes(3, &bf16_bytes).unwrap(), 0.5f32);
+
+        // 6. Fail-closed on zero, negative, NaN, Inf, or invalid tag
+        assert!(invert_nvfp4_global_scale(0.0, "zero").is_err());
+        assert!(invert_nvfp4_global_scale(-1.0, "neg").is_err());
+        assert!(invert_nvfp4_global_scale(f32::NAN, "nan").is_err());
+        assert!(invert_nvfp4_global_scale(f32::INFINITY, "inf").is_err());
+        assert!(decode_nvfp4_scale2_bytes(255, &[0, 0, 0, 0]).is_err());
     }
 }

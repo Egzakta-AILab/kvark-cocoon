@@ -1,4 +1,4 @@
-# Kvark Cocoon `1.1.0` architecture
+# Kvark Cocoon `1.1.1` architecture
 
 Kvark Cocoon is licensed under the Apache License 2.0 across all 19 workspace crates. It compiles directly from Rust `std` into a single ~19.7 MiB native binary with built-in GPU kernels for NVIDIA Ampere, Ada, Hopper, and Blackwell cards. At runtime on Linux, it loads the host NVIDIA driver (`libcuda.so.1`) and system TLS/crypto libraries directly (host OS and driver CVEs depend on your host image).
 

@@ -6,14 +6,14 @@
 # Usage:
 #   # Default 1-click prebuilt binary install (recommended; verifies SHA256SUMS.txt):
 #   bash scripts/install.sh
-#   bash scripts/install.sh --version v1.1.0
+#   bash scripts/install.sh --version v1.1.1
 #   COCOON_INSTALL_DIR=$HOME/.local/bin bash scripts/install.sh
 #
 #   # Build from cloned repository (requires cargo / Rust stable):
 #   bash scripts/install.sh --from-source
 #
 #   # Install from an explicit archive URL with mandatory SHA-256 verification:
-#   COCOON_RELEASE_URL=https://github.com/Egzakta-AILab/kvark-cocoon/releases/download/v1.1.0/kvark-cocoon-linux-x86_64.tar.gz \
+#   COCOON_RELEASE_URL=https://github.com/Egzakta-AILab/kvark-cocoon/releases/download/v1.1.1/kvark-cocoon-linux-x86_64.tar.gz \
 #     bash scripts/install.sh
 
 set -euo pipefail
@@ -39,7 +39,7 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --version)
-            RELEASE_VERSION="${2:?--version requires a tag such as v1.1.0}"
+            RELEASE_VERSION="${2:?--version requires a tag such as v1.1.1}"
             shift 2
             ;;
         --install-dir)

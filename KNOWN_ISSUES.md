@@ -1,6 +1,6 @@
 # Known issues and open gaps
 
-This page lists every open gap, unverified claim, and hardware limitation in Kvark Cocoon (`1.1.0`). Read it alongside [README.md](README.md) and [docs/public/FACTORY.md](docs/public/FACTORY.md) before deciding whether Cocoon fits your workload.
+This page lists every open gap, unverified claim, and hardware limitation in Kvark Cocoon (`1.1.1`). Read it alongside [README.md](README.md) and [docs/public/FACTORY.md](docs/public/FACTORY.md) before deciding whether Cocoon fits your workload.
 
 ## Repeatability and verification gaps
 

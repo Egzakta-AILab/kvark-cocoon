@@ -62,7 +62,7 @@
           {"regex": "^(model\\.language_model|model)\\.layers\\.\\d+\\.(attn_hyper_connection|mlp_hyper_connection)\\.(hc_norm|input_mix_weight_down|input_mix_weight_up|block_inject_weight)\\.weight$", "role": "hyper_connection"},
           {"regex": "^(model\\.language_model|model)\\.layers\\.\\d+\\.linear_attn\\.(in_proj_qkv|in_proj_z|in_proj_a|in_proj_b|in_proj_ba|in_proj_qkvz|conv1d|norm|out_proj|A_log|dt_bias)(\\.(weight|bias|weight_scale|weight_scale_inv|weight_scale_2|input_scale))?$", "role": "gdn_mixer"},
           {"regex": "^(model\\.language_model|model)\\.layers\\.\\d+\\.self_attn\\.(q_proj|k_proj|v_proj|o_proj|q_norm|k_norm|indexer\\.[A-Za-z0-9_.]+)(\\.(weight|bias|weight_scale|weight_scale_inv|weight_scale_2|input_scale))?$", "role": "qsa_attention"},
-          {"regex": "^(model\\.language_model|model)\\.layers\\.\\d+\\.mlp\\.(gate|shared_expert_gate|shared_expert\\.(gate_proj|up_proj|down_proj)|experts(\\.\\d+)?\\.(gate_proj|up_proj|down_proj|gate_up_proj))\\.(weight|bias|weight_scale|weight_scale_inv|weight_scale_2|input_scale)$", "role": "moe_ffn"},
+          {"regex": "^(model\\.language_model|model)\\.layers\\.\\d+\\.mlp\\.(gate|shared_expert_gate|shared_expert\\.(gate_proj|up_proj|down_proj)|experts(\\.\\d+)?\\.(gate_proj|up_proj|down_proj|gate_up_proj))\\.(weight|weight_packed|bias|weight_scale|weight_scale_inv|weight_scale_2|weight_global_scale|input_scale)$", "role": "moe_ffn"},
           {"regex": "^(model\\.language_model|model)\\.layers\\.\\d+\\.ple\\.[A-Za-z0-9_.]+$", "role": "ple_ngram"},
           {"regex": "^mtp\\.[A-Za-z0-9_.]+$", "role": "optional_mtp_drafter"}
         ],
@@ -113,7 +113,7 @@
           {"regex": "^(model\\.language_model|model)\\.layers\\.\\d+\\.(attn_hyper_connection|mlp_hyper_connection)\\.(hc_norm|input_mix_weight_down|input_mix_weight_up|block_inject_weight)\\.weight$", "role": "hyper_connection"},
           {"regex": "^(model\\.language_model|model)\\.layers\\.\\d+\\.linear_attn\\.(in_proj_qkv|in_proj_z|in_proj_a|in_proj_b|in_proj_ba|in_proj_qkvz|conv1d|norm|out_proj|A_log|dt_bias)(\\.(weight|bias|weight_scale|weight_scale_inv|weight_scale_2|input_scale))?$", "role": "gdn_mixer"},
           {"regex": "^(model\\.language_model|model)\\.layers\\.\\d+\\.self_attn\\.(q_proj|k_proj|v_proj|o_proj|q_norm|k_norm|indexer\\.[A-Za-z0-9_.]+)(\\.(weight|bias|weight_scale|weight_scale_inv|weight_scale_2|input_scale))?$", "role": "qsa_attention"},
-          {"regex": "^(model\\.language_model|model)\\.layers\\.\\d+\\.mlp\\.(gate|shared_expert_gate|shared_expert\\.(gate_proj|up_proj|down_proj)|experts(\\.\\d+)?\\.(gate_proj|up_proj|down_proj|gate_up_proj))\\.(weight|bias|weight_scale|weight_scale_inv|weight_scale_2|input_scale)$", "role": "moe_ffn"},
+          {"regex": "^(model\\.language_model|model)\\.layers\\.\\d+\\.mlp\\.(gate|shared_expert_gate|shared_expert\\.(gate_proj|up_proj|down_proj)|experts(\\.\\d+)?\\.(gate_proj|up_proj|down_proj|gate_up_proj))\\.(weight|weight_packed|bias|weight_scale|weight_scale_inv|weight_scale_2|weight_global_scale|input_scale)$", "role": "moe_ffn"},
           {"regex": "^(model\\.language_model|model)\\.layers\\.\\d+\\.mlp\\.experts\\.(gate_up_proj|down_proj)$", "role": "moe_ffn_fused_bf16"},
           {"regex": "^(model\\.language_model|model)\\.layers\\.\\d+\\.ple\\.[A-Za-z0-9_.]+$", "role": "ple_ngram"},
           {"regex": "^mtp\\.[A-Za-z0-9_.]+$", "role": "optional_mtp_drafter"}
@@ -159,6 +159,11 @@
             "type": "int",
             "allowed_values": [4],
             "note": "ptx_qwen4.rs q4_ple_dilated_conv_add_f32 hardcodes k=4, d=3, state=9"
+          },
+          "ple_embedding_dtype": {
+            "type": "str",
+            "allowed_values": ["float8_e4m3fn", "bfloat16"],
+            "note": "vLLM / compressed-tensors W4A16 NVFP4 Qwen4 PLE table dtype annotation"
           },
           "split_ngram_parts": {
             "type": "int",

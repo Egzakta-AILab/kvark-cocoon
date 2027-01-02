@@ -1,48 +1,65 @@
-# Locked Reproducible Quantization Recipe for Egzakta/Kvark-Sparkle-2.2-35B-A3B-NVFP4
-# Formally verified VRAM & cold-expert bounds: proofs/sparkle22_nvfp4_quant_safety.lean
-schema: cocoon-nvfp4-recipe/1
-recipe_id: sparkle22-nvfp4-v1
-source_checkpoint:
-  hf_repo: Egzakta/Kvark-Sparkle-2.2-35B-A3B
-  dtype: bfloat16
-  note: "Always quantize directly from BF16 master weights; never re-quantize from GGUF."
-target_checkpoint:
-  hf_repo: Egzakta/Kvark-Sparkle-2.2-35B-A3B-NVFP4
-  companion_dflash2_repo: Egzakta/Kvark-Sparkle-2.2-35B-A3B-DFlash2
-  schema_compatible_with: RadixArk/Qwen4-35B-A3B-NVFP4
+# Unified Reproducible W4A16 compressed-tensors NVFP4-g16 + FP8-PLE Quantization Manifest
+# Source: Egzakta/Kvark-Sparkle-2.2-35B-A3B (BF16)
+# Target: Egzakta/Kvark-Sparkle-2.2-35B-A3B-NVFP4 (Apache-2.0)
+# Compatible with: vLLM 0.36+ (OpenEvals v0.3) and native compressed-tensors W4A16 engines
+
+schema: kvark-sparkle-quant-manifest/2
+model_family: qwen4_moe
+source_repo: Egzakta/Kvark-Sparkle-2.2-35B-A3B
+target_repo: Egzakta/Kvark-Sparkle-2.2-35B-A3B-NVFP4
+reference_eval_repo: Egzakta/Kvark-Sparkle-2.2-35B-A3B-FP8
+companion_drafter_repo: Egzakta/Kvark-Sparkle-2.2-35B-A3B-DFlash2
+license: apache-2.0
+
 quantization:
-  algorithm: nvfp4_g16_mse_weight_optimal
-  group_size: 16
-  mse_alpha_grid: [0.80, 0.85, 0.90, 0.95, 1.00]
-  cold_expert_protection: "Exact per-group L2 weight-MSE optimization on every expert e in 0..255 across all 40 layers (0-hit experts never receive zero/collapsed scales)."
-  targets:
-    routed_moe_experts:
-      pattern: "model.language_model.layers.{0..39}.mlp.experts.{0..255}.{gate_proj,up_proj,down_proj}"
-      format: NVFP4
-      group_size: 16
-      tensors: ["weight (U8 packed 2xE2M1)", "weight_scale (F8_E4M3)", "weight_scale_2 (F32 scalar)", "input_scale (F32 scalar)"]
-    ple_ngram_embedding:
-      pattern: "model.language_model.layers.1.ple.ple_embedding.ngram_embedding.shard_{0..127}.weight"
-      format: FP8_E4M3
-      shared_scale_tensor: "model.language_model.layers.1.ple.ple_embedding.ngram_embedding.weight_scale"
-  preserved_bf16:
-    - "model.language_model.embed_tokens.weight"
-    - "lm_head.weight"
-    - "model.language_model.layers.*.linear_attn.*"
-    - "model.language_model.layers.*.self_attn.*"
-    - "model.language_model.layers.*.*hyper_connection.*"
-    - "model.language_model.layers.*.mlp.gate.weight"
-    - "model.language_model.layers.*.mlp.shared_expert.*"
-    - "model.language_model.layers.*.mlp.shared_expert_gate.weight"
-    - "mtp.*"
-verification_gates:
-  c2_fidelity_vs_bf16:
-    eval_suite: "Disjoint held-out prompts (never used for calibration)"
-    top1_agreement_min_pct: 80.0
-    top5_agreement_min_pct: 95.0
-    kl_divergence_max: 0.05
-    empty_or_looping_outputs_max: 0
-  determinism:
-    b1_eq_b4_eq_b8_raw_logprob_0ulp: true
-    mtp3_vs_mtp0_0ulp: true
-    dflash2_vs_mtp0_0ulp: true
+  quant_method: compressed-tensors
+  format: nvfp4-pack-quantized
+  activation_precision: bf16_w4a16_input_activations_null
+  algorithm: discrete_fp8_ulp_exact_l2_mse
+  script: scripts/quantize_sparkle22_nvfp4.py
+  search_steps: 10
+  mse_improvement_vs_rtn_pct: 17.74
+  joint_gate_up_global_scale: true
+  routed_moe_experts:
+    layers: 41 # 40 main layers + 1 MTP0 layer
+    experts_per_layer: 256
+    total_experts: 10496
+    format: nvfp4_e2m1_g16_fp8_e4m3_weight_scale_f32_weight_global_scale
+  ple_ngram_embeddings:
+    shards: 128
+    format: fp8_e4m3fn_bf16_weight_scale
+    ple_embedding_dtype: float8_e4m3fn
+    gpu_vram_required_gib: 0.0
+  lossless_bf16_tensors:
+    - attention_qkv_o_and_indexer
+    - gdn_ssm_projections_and_conv1d
+    - hyper_connections_hc
+    - router_gates
+    - shared_experts
+    - rms_norms
+    - token_embeddings_and_lm_head
+    - vision_tower
+    - mtp_dense_projections
+
+artifacts:
+  num_safetensors_shards: 12
+  total_tensors: 95849
+  total_bytes: 45703447034
+  total_gb: 45.703
+  total_gib: 42.565
+  active_vllm_vram_gb: 24.663
+  overall_rel_rmse_mse: 0.085809
+  overall_rel_rmse_rtn: 0.094610
+
+quality_verification:
+  vllm_100_prompt_parity_vs_fp8:
+    thinking_50_top1_pct: 100.0
+    thinking_50_top5_pct: 100.0
+    thinking_50_median_kl: 0.003655
+    all_100_top1_pct: 93.0
+    all_100_top5_pct: 100.0
+  tb21_20task_differential_gate:
+    nvfp4_w4a16_passed: 14
+    ud_q4_k_xl_gguf_passed: 4
+    fp8_reference_passed: 16
+    infra_errors: 0

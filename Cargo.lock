@@ -4,14 +4,14 @@ version = 4
 
 [[package]]
 name = "cocoon-actor"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "cocoon-core",
 ]
 
 [[package]]
 name = "cocoon-amd"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "cocoon-core",
  "cocoon-format",
@@ -19,7 +19,7 @@ dependencies = [
 
 [[package]]
 name = "cocoon-batch"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "cocoon-core",
  "cocoon-engine",
@@ -31,7 +31,7 @@ dependencies = [
 
 [[package]]
 name = "cocoon-bench"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "cocoon-actor",
  "cocoon-amd",
@@ -44,14 +44,14 @@ dependencies = [
 
 [[package]]
 name = "cocoon-core"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "cocoon-format",
 ]
 
 [[package]]
 name = "cocoon-engine"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "cocoon-actor",
  "cocoon-core",
@@ -64,29 +64,29 @@ dependencies = [
 
 [[package]]
 name = "cocoon-ep"
-version = "1.1.0"
+version = "1.1.1"
 
 [[package]]
 name = "cocoon-format"
-version = "1.1.0"
+version = "1.1.1"
 
 [[package]]
 name = "cocoon-grammar"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "cocoon-format",
 ]
 
 [[package]]
 name = "cocoon-horizon-calib"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "cocoon-format",
 ]
 
 [[package]]
 name = "cocoon-nv"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "cocoon-core",
  "cocoon-format",
@@ -94,21 +94,21 @@ dependencies = [
 
 [[package]]
 name = "cocoon-pack"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "cocoon-format",
 ]
 
 [[package]]
 name = "cocoon-rashomon"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "cocoon-format",
 ]
 
 [[package]]
 name = "cocoon-serve"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "cocoon-batch",
  "cocoon-engine",
@@ -117,7 +117,7 @@ dependencies = [
 
 [[package]]
 name = "cocoon-serve-core"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "cocoon-core",
  "cocoon-engine",
@@ -129,7 +129,7 @@ dependencies = [
 
 [[package]]
 name = "cocoon-spec"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "cocoon-core",
  "cocoon-format",
@@ -137,14 +137,14 @@ dependencies = [
 
 [[package]]
 name = "cocoon-tok"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "cocoon-format",
 ]
 
 [[package]]
 name = "cocoon-uni"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "cocoon-core",
  "cocoon-format",
@@ -152,7 +152,7 @@ dependencies = [
 
 [[package]]
 name = "cocoon-verify"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "cocoon-format",
 ]
