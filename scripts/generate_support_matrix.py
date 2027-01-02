@@ -22,22 +22,50 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 OUT_MD = REPO / "docs" / "public" / "SUPPORT_MATRIX.md"
 CONF_DIR = REPO / "docs" / "public" / "conformance"
 BENCH_DIR = REPO / "docs" / "public" / "benchmarks"
+REGISTRY_PATH = REPO / "crates" / "cocoon-engine" / "model_registry.json"
+BRANDS_DIR = REPO / "brands"
 
-# All models registered in the tree (Amendment 12 Section E0)
-TREE_MODELS = [
-    "Qwen4-35B-A3B",
-    "Qwen3.8-27B",
-    "Qwen3.8-Flash-Next",
-    "Gemma-4-31B-IT",
-    "Inkling-2-Mini",
-    "DeepSeek-V4.1-Flash",
-    "Kvark-Sparkle-1.0-27B",
-    "Kvark-Sparkle-1.1-27B",
-    "Kvark-Sparkle-1.2",
-    "Kvark-Sparkle-1.5",
-    "Kvark-Sparkle-2.1-35B-A3B",
-    "Muse-Glimmer-1.5-30B",
-]
+
+def _detect_repo_brand() -> str:
+    readme = REPO / "README.md"
+    if readme.is_file():
+        head = readme.read_text(encoding="utf-8", errors="ignore")[:1200]
+        if "kvark_cocoon_banner" in head or "Kvark Cocoon" in head.splitlines()[0:12].__str__():
+            if "lmtek_hive_banner" not in head:
+                return "kvark-cocoon"
+    return "lmtek-hive"
+
+
+def _load_brand_title(brand: str = "auto") -> str:
+    if brand == "auto":
+        brand = _detect_repo_brand()
+    manifest = BRANDS_DIR / f"{brand}.toml"
+    if manifest.is_file():
+        try:
+            import tomllib  # Python 3.11+
+            data = tomllib.loads(manifest.read_text(encoding="utf-8"))
+            title = data.get("support_matrix_title")
+            if isinstance(title, str) and title.strip():
+                return title.strip()
+        except Exception:
+            for line in manifest.read_text(encoding="utf-8").splitlines():
+                s = line.strip()
+                if s.startswith("support_matrix_title") and "=" in s:
+                    val = s.split("=", 1)[1].strip().strip('"').strip("'")
+                    if val:
+                        return val
+    return "# Kvark Cocoon model and GPU support matrix" if brand == "kvark-cocoon" else "# LM Tek Hive model and GPU support matrix"
+
+
+def _load_model_registry() -> dict:
+    return json.loads(REGISTRY_PATH.read_text(encoding="utf-8"))
+
+
+_MODEL_REGISTRY = _load_model_registry()
+
+# All models registered in the tree (loaded from canonical crates/cocoon-engine/model_registry.json)
+TREE_MODEL_SPECS: list[dict] = list(_MODEL_REGISTRY["tree_models"])
+TREE_MODELS: list[str] = [m["name"] for m in TREE_MODEL_SPECS]
 
 GPU_FAMILIES = [
     ("Hopper (H200 / H100, sm_90)", "sm_90"),
@@ -47,18 +75,9 @@ GPU_FAMILIES = [
     ("Ampere (RTX 3090, sm_86)", "sm_86"),
 ]
 
-# Planned roadmap entries (listed as Planned until a conformance JSON lands)
-PLANNED_MODELS = [
-    ("Qwen4-35B-A3B-FP8", "H200 / H100 / RTX 5090 / RTX 4090 / 8 GB Laptop", "Lead benchmark target"),
-    ("Inkling-2-Mini", "H200 / H100", "Planned conformance target"),
-    ("Qwen3.8-27B-FP8", "H200 / H100 / RTX 5090 / RTX 4090", "Planned desktop and H200 target"),
-    ("DeepSeek-V4.1-Flash", "1/2/4x H200 (PCIe-only) / 4x RTX PRO 6000", "Planned multi-GPU target"),
-    ("Qwen3.8-Flash-Next", "1/2/4x H200 / 4x RTX PRO 6000 / DGX Spark", "Planned multi-GPU target"),
-    ("GLM-5.3-Flash", "4x RTX PRO 6000 / 2x DGX Spark", "Planned multi-GPU target"),
-    ("Gemma-4-31B-IT", "H200", "Planned H200 target"),
-    ("Kimi-K3.1", "H200 / 4x RTX PRO 6000", "Planned H200 / workstation target"),
-    ("MiniMax-M3.1-Flash", "H200", "Planned H200 target"),
-    ("Hy4", "H200", "Planned H200 target"),
+# Planned roadmap entries (loaded from canonical crates/cocoon-engine/model_registry.json)
+PLANNED_MODELS: list[tuple[str, str, str]] = [
+    (p["name"], p["gpu_scope"], p["note"]) for p in _MODEL_REGISTRY["planned_models"]
 ]
 
 
@@ -72,32 +91,20 @@ def fmt_opt(v, suffix="") -> str:
 
 def canonical_model(name: str, filename: str) -> str | None:
     s = (name + " " + filename).lower()
-    if "muse" in s or "glimmer" in s:
-        return "Muse-Glimmer-1.5-30B"
-    if "sparkle" in s:
-        if "2.1" in s or "sparkle21" in s or "sparkle_2_1" in s:
-            return "Kvark-Sparkle-2.1-35B-A3B"
-        if "1.5" in s or "sparkle15" in s:
-            return "Kvark-Sparkle-1.5"
-        if "1.2" in s or "sparkle12" in s:
-            return "Kvark-Sparkle-1.2"
-        if "1.1" in s or "sparkle11" in s or "sparkle_1_1" in s:
-            return "Kvark-Sparkle-1.1-27B"
-        if "1.0" in s or "sparkle10" in s or "sparkle_1_0" in s or "sparkle27b" in s:
-            return "Kvark-Sparkle-1.0-27B"
-        return None
-    if "qwen3.8-flash" in s or "qwen38_flash" in s or "flash-next" in s or "flash_next" in s:
-        return "Qwen3.8-Flash-Next"
-    if "qwen4" in s or "qwen_4" in s:
-        return "Qwen4-35B-A3B"
-    if "qwen3.8" in s or "qwen38" in s:
-        return "Qwen3.8-27B"
-    if "gemma" in s:
-        return "Gemma-4-31B-IT"
-    if "inkling" in s:
-        return "Inkling-2-Mini"
-    if "deepseek" in s or "dsv41" in s:
-        return "DeepSeek-V4.1-Flash"
+    # Evaluate more-specific entries first (e.g. sparkle variants, flash-next before base qwen3.8)
+    ordered = sorted(
+        TREE_MODEL_SPECS,
+        key=lambda m: (
+            0 if m.get("match_all_group") else 1,
+            -max((len(k) for k in m.get("match_any", [])), default=0),
+        ),
+    )
+    for spec in ordered:
+        req_group = spec.get("match_all_group") or []
+        if req_group and not all(k in s for k in req_group):
+            continue
+        if any(k in s for k in spec.get("match_any", [])):
+            return spec["name"]
     return None
 
 
@@ -109,7 +116,7 @@ def canonical_gpu_family(gpu_model: str, card_label: str, filename: str) -> str 
         return "sm_121"
     if any(k in s for k in ("5090", "pro 6000", "pro6000", "5070", "5060", "5080", "sm_120", "blackwell")):
         return "sm_120"
-    if any(k in s for k in ("4090", "6000 ada", "6000_ada", "sm_89")):
+    if any(k in s for k in ("4090", "6000 ada", "6000_ada", "6000ada", "sm_89")):
         return "sm_89"
     if any(k in s for k in ("3090", "sm_86")):
         return "sm_86"
@@ -135,12 +142,16 @@ def collect_e0_cells() -> dict[tuple[str, str], dict]:
                 doc = json.loads(cf.read_text(encoding="utf-8"))
             except Exception:
                 continue
+            tier = str(doc.get("tier") or "")
+            if not tier:
+                # Skip auxiliary conformance extras (e.g. *_32k_tools.json, *_s3_determinism_c2.json)
+                # that have no top-level tier so they never clobber the primary conformance record.
+                continue
             mod = canonical_model(str(doc.get("model_name") or ""), cf.name)
             fam = canonical_gpu_family(str(doc.get("gpu_model") or ""), str(doc.get("card_label") or ""), cf.name)
             if not mod or not fam or (mod, fam) not in cells:
                 continue
             rel = cf.relative_to(REPO).as_posix()
-            tier = str(doc.get("tier") or "")
             cell = cells[(mod, fam)]
             cell["conformance"] = rel
             if tier == "Certified":
@@ -150,15 +161,16 @@ def collect_e0_cells() -> dict[tuple[str, str], dict]:
             elif tier == "Failed" and cell["state"] == "Not attempted":
                 cell["state"] = "Attempted-failed"
 
-    # 2. Active Arena B / H100 / Spark benchmark JSONs (never _superseded)
+    # 2. Active Arena B / H100 / Spark / E1 DSV4.1 benchmark JSONs (never _superseded)
     if BENCH_DIR.is_dir():
         for bf in sorted(BENCH_DIR.glob("*.json")):
-            # Only consider Arena B / H100 / Spark H2H / invariance evidence JSONs
+            # Consider Arena B / H100 / Spark / E1 DSV4.1 H2H / invariance evidence JSONs
             if not (
                 bf.name.startswith("h2h_")
                 or bf.name.startswith("c2_laptop_")
                 or bf.name.startswith("bench_s1_")
                 or bf.name.startswith("invariance_logits_")
+                or bf.name.startswith("dsv41_")
             ):
                 continue
             try:
@@ -175,10 +187,58 @@ def collect_e0_cells() -> dict[tuple[str, str], dict]:
             if cell["state"] == "Not attempted":
                 cell["state"] = "Benchmarked"
 
+    # 3. Live 6-card Kvark-Sparkle-2.2-35B-A3B-GGUF H2H sweep JSONs
+    s22_dir = BENCH_DIR / "sparkle22_gguf_live"
+    if s22_dir.is_dir():
+        for bf in sorted(s22_dir.glob("sparkle22_*.json")):
+            if "llamacpp_h2h" in bf.name:
+                continue
+            try:
+                doc = json.loads(bf.read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            tel = doc.get("telemetry") if isinstance(doc.get("telemetry"), dict) else {}
+            gpu_str = str(tel.get("gpu_name") or tel.get("gpu_model") or "")
+            mod = canonical_model("Kvark-Sparkle-2.2-35B-A3B", bf.name)
+            fam = canonical_gpu_family(gpu_str, "", bf.name)
+            if not mod or not fam or (mod, fam) not in cells:
+                continue
+            rel = bf.relative_to(REPO).as_posix()
+            cell = cells[(mod, fam)]
+            if rel not in cell["benchmarks"]:
+                cell["benchmarks"].append(rel)
+            if cell["state"] == "Not attempted":
+                cell["state"] = "Benchmarked"
+
+    # 4. Wave 5A live cloud BlockEngine & Svila verification JSONs
+    w5a_dir = BENCH_DIR / "wave5a_live"
+    if w5a_dir.is_dir():
+        for bf in sorted(w5a_dir.glob("wave5a_*.json")):
+            try:
+                doc = json.loads(bf.read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            gpu_str = str(doc.get("gpu") or "")
+            fam = canonical_gpu_family(gpu_str, "", bf.name)
+            if not fam:
+                continue
+            rel = bf.relative_to(REPO).as_posix()
+            for key, entry in doc.items():
+                if not isinstance(entry, dict):
+                    continue
+                mod = canonical_model(key, key)
+                if not mod or (mod, fam) not in cells:
+                    continue
+                cell = cells[(mod, fam)]
+                if rel not in cell["benchmarks"]:
+                    cell["benchmarks"].append(rel)
+                if cell["state"] == "Not attempted":
+                    cell["state"] = "Benchmarked"
+
     return cells
 
 
-def build_matrix() -> str:
+def build_matrix(brand: str = "lmtek-hive") -> str:
     e0_cells = collect_e0_cells()
 
     conf_files = sorted(CONF_DIR.glob("*.json")) if CONF_DIR.is_dir() else []
@@ -192,7 +252,7 @@ def build_matrix() -> str:
         except Exception:
             pass
 
-    h_title = "# Kvark Cocoon model and GPU support matrix"
+    h_title = _load_brand_title(brand)
     h_defs = "## Status definitions"
     h_cert = "- **Certified**: Every speed, accuracy, and repeatability check passed on a clean release build."
     h_grid = "## Model and GPU family overview"
@@ -269,10 +329,14 @@ def build_matrix() -> str:
         if cf.name == "conformance_gemma4_31b_it_h200_c3.json":
             continue
         doc = json.loads(cf.read_text(encoding="utf-8"))
+        tier = doc.get("tier")
+        if not tier:
+            # Skip auxiliary conformance extras (*_32k_tools.json, *_s3_determinism_c2.json)
+            # so they are never emitted as bogus "Planned" rows.
+            continue
         model = doc.get("model_name", cf.stem)
         seen_models.add(model)
         gpu = doc.get("gpu_model", "-")
-        tier = doc.get("tier", "Planned")
         tok = doc.get("tokenizer_parity", {})
         tok_s = f"`{fmt_opt(tok.get('exact_match_pct'), '%')}` ({tok.get('passed', 0)}/{tok.get('total', 0)})" if tok else "-"
         fid = doc.get("fidelity_runs_tier", {})
@@ -307,9 +371,14 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--write", action="store_true")
     ap.add_argument("--check", action="store_true")
+    ap.add_argument(
+        "--brand",
+        default="auto",
+        help="Brand manifest id under brands/<brand>.toml (default: auto-detect)",
+    )
     args = ap.parse_args()
 
-    md = build_matrix()
+    md = build_matrix(brand=args.brand)
     if not args.write and not args.check:
         print(md)
         return 0

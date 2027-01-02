@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kvark Cocoon v0.9.0-beta — Architecture Overview</title>
+  <title>Kvark Cocoon v0.9.0+ — Architecture Overview</title>
   <style>
     :root { --bg: #0d1117; --card: #161b22; --border: #30363d; --fg: #e6edf3; --muted: #8b949e; --accent: #58a6ff; --ok: #3fb950; --warn: #d29922; }
     * { box-sizing: border-box; }
@@ -24,7 +24,7 @@
 </head>
 <body>
   <div class="wrap">
-    <h1>Kvark Cocoon v0.9.0-beta — Bare-Metal Architecture</h1>
+    <h1>Kvark Cocoon v0.9.0+ — Bare-Metal Architecture</h1>
     <div class="sub">Zero external Rust crates · Direct dynamic CUDA Driver API + pure-ASCII PTX 8.0/8.1 · Self-contained air-gap binary</div>
     <div class="grid">
       <div class="card">
@@ -39,21 +39,21 @@
         <div class="kv"><span>Allocator</span><span class="mono">AlignedHostSlab (4 KiB pinned)</span></div>
         <div class="kv"><span>Policy</span><span class="mono">Scan-resistant LFU-LRU</span></div>
         <div class="kv"><span>Transfer</span><span class="mono">Async cuMemcpyHtoDAsync_v2</span></div>
-        <div class="kv"><span>Multi-GPU (Enterprise)</span><span class="mono">PCIe /dev/shm &amp; RoCE v2</span></div>
+        <div class="kv"><span>Multi-GPU (Apache-2.0)</span><span class="mono">PCIe /dev/shm &amp; RoCE v2</span></div>
       </div>
       <div class="card">
         <h2>Tier 0 · GPU VRAM &amp; PTX 8.0/8.1</h2>
         <div class="kv"><span>Runtime Linking</span><span class="mono">libc / libm / libgcc_s only</span></div>
         <div class="kv"><span>Batch Invariance</span><span class="mono ok">Zero-atomic Split-K (B=1..=8)</span></div>
         <div class="kv"><span>Prefill</span><span class="mono">V7.3 chunked TC GEMM (M&le;512)</span></div>
-        <div class="kv"><span>Compliance CLIs</span><span class="mono">rashomon · verify · horizon-calib</span></div>
+        <div class="kv"><span>Compliance CLIs</span><span class="mono">cocoon-rashomon · cocoon-verify · cocoon-horizon-calib</span></div>
       </div>
     </div>
     <div class="note">
-      <strong>Status Note (v0.9.0-beta):</strong> All reported batch-invariance numbers reflect internal self-consistency
+      <strong>Status Note (v0.9.0+):</strong> All reported batch-invariance numbers reflect internal self-consistency
       (B=1 vs B=8, MTP=0 vs MTP=K). Independent HuggingFace reference logit/perplexity gates, controlled head-to-head
-      competitor benchmarks, and unmeasured hardware targets (e.g. RTX PRO 6000) are tracked separately in
-      <code>docs/public/BENCHMARKS.md</code>.
+      competitor benchmarks, and hardware coverage are tracked in <code>docs/public/BENCHMARKS.md</code> and
+      <code>docs/public/SUPPORT_MATRIX.md</code>.
     </div>
   </div>
 </body>

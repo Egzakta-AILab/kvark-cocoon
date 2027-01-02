@@ -1,11 +1,12 @@
-# Kvark Cocoon `0.9.0` install guide
+# Kvark Cocoon install guide
 
 Follow this guide to install, start, and verify `cocoon-serve` on a Linux or Windows machine with an NVIDIA GPU.
 
 Jump to the path you need:
 - Running from any terminal coding agent: go to [Agent prompt](#agent-prompt).
 - Installing the default Apache-2.0 build: follow steps 1 to 4.
-- Building from source (full batched server or minimal single-user): see [Build from source](#build-from-source).
+- Using Model Factory on a new checkpoint: see [docs/public/FACTORY.md](docs/public/FACTORY.md).
+- Building from source: see [Build from source](#build-from-source).
 - Reviewing open caveats before production use: see [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
 ## Agent prompt
@@ -18,19 +19,19 @@ Done when the agent reports all four hardware/profile fields and a successful `P
 
 ## 1. Install or build
 
-Linux:
+Linux (builds from source, or downloads and SHA-256-verifies a `.tar.gz` GitHub Release archive via `SHA256SUMS.txt` when `COCOON_RELEASE_URL` is set):
 
 ```bash
 bash scripts/install.sh
 ```
 
-Windows PowerShell:
+Windows PowerShell (builds from source, or downloads and SHA-256-verifies a `.zip` GitHub Release archive via `SHA256SUMS.txt` when `$env:COCOON_RELEASE_URL` is set):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/install.ps1
 ```
 
-Done when `cocoon-serve --version` prints `0.9.0` (or `target/release/cocoon-serve` exists after a source build).
+Done when `cocoon-serve --version` prints the version (or `target/release/cocoon-serve` exists after a source build).
 
 ## 2. Inspect hardware and pick a model
 
@@ -46,9 +47,7 @@ Done when `doctor --json` outputs your GPU model, available VRAM, driver version
 
 ## 3. Download weights and start the server
 
-`--pull` downloads Hugging Face checkpoints into `~/.cache/cocoon/models/` (override with `COCOON_MODEL_CACHE`).
-
-Supported in `0.9.0` (`RTX 3090`, `RTX 4090`, `RTX 6000 Ada`):
+`--pull` downloads Hugging Face checkpoints into `~/.cache/hive/models/` (override with `COCOON_MODEL_CACHE`), verifies all weight shards before marking the cache complete, and supports pinning an exact revision via `@<commit-sha>` or `--revision <commit-sha>`.
 
 ```bash
 # RTX 3090 / RTX 4090 (24 GB VRAM) and RTX 6000 Ada (48 GB VRAM)
@@ -60,27 +59,11 @@ cocoon-serve --pull hf://nvidia/Qwen3.8-27B-NVFP4 \
   --profile attested --host 127.0.0.1 --port 8080
 ```
 
-Preview / outside `0.9.0` scope (see [KNOWN_ISSUES.md](KNOWN_ISSUES.md)):
-
-```bash
-# 48 GB+ VRAM FP8 dense (RTX 6000 Ada, RTX PRO 6000, H100, H200)
-cocoon-serve --pull hf://Egzakta/Kvark-Sparkle-1.1-27B-FP8 \
-  --profile attested --host 127.0.0.1 --port 8080
-
-# 94 to 96 GB+ VRAM FP8 MoE (RTX PRO 6000 96 GB, H100 NVL, H200)
-cocoon-serve --pull hf://Egzakta/Kvark-Sparkle-2.1-35B-A3B-FP8 \
-  --profile attested --host 127.0.0.1 --port 8080
-```
-
-Tool-calling default: `0.9.0` enables declared tool-name normalization by default. Pass `--no-normalize-tool-names` to inspect raw unnormalized model output (benchmark numbers in [BENCHMARKS.md](docs/public/BENCHMARKS.md)).
-
 Authentication: pass `--api-key <secret>` (or set `COCOON_API_KEY`) whenever binding beyond loopback. Put TLS termination in front of the server with nginx, Envoy, or Caddy.
 
 Done when `curl -s http://127.0.0.1:8080/health` returns JSON with HTTP 200 and a non-empty `numeric_profile_sha256`.
 
 ## 4. Verify endpoints and connect any coding agent
-
-Verify health, OpenAI-compatible `/v1/chat/completions`, and Anthropic-compatible `/v1/messages`:
 
 ```bash
 curl -sf http://127.0.0.1:8080/health | jq .
@@ -118,18 +101,14 @@ export ANTHROPIC_BASE_URL=http://127.0.0.1:8080
 export ANTHROPIC_API_KEY=local-cocoon
 ```
 
-If you launched `cocoon-serve` with `--api-key <secret>`, set your client's API key variable to `<secret>` to match.
-
-Done when the endpoint probes return `"OK"` with HTTP 200.
-
 ## Build from source
 
 ```bash
-# Default full Apache-2.0 build (multi-user batching, prompt cache, /metrics, experimental audit log)
+# Unified Apache-2.0 build (single-user and multi-user batching, prompt cache, Model Factory BlockEngine, /metrics)
 cargo build --release -p cocoon-serve
 
-# Minimal single-user build (one user at a time on one GPU)
-cargo build --release --no-default-features -p cocoon-serve
+# Optional Linux InfiniBand / RoCE v2 RDMA transport (requires libibverbs headers)
+cargo build --release -p cocoon-serve --features rdma
 ```
 
 Done when `target/release/cocoon-serve` (or `target\release\cocoon-serve.exe` on Windows) exists and exits 0 on `--help`.

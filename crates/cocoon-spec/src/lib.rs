@@ -288,7 +288,7 @@ mod tests {
             let draft_tok = sample_from_probs(&p_draft, 1.0, next_f32());
             let res = verify_draft_chain(
                 &[draft_tok],
-                &[p_draft.clone()],
+                std::slice::from_ref(&p_draft),
                 &[p_target.clone(), p_target.clone()],
                 &[next_f32()],
                 next_f32(),

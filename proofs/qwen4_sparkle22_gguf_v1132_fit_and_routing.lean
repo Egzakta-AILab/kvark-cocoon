@@ -1,5 +1,5 @@
 /-
-  Kvark Cocoon v1.13.2 — Pre-GPU Formal Verification Gate
+  LM Tek Hive / Kvark Cocoon v1.13.2 — Pre-GPU Formal Verification Gate
   Exact-Fit GGUF VRAM Budget, Mixed-Quant Per-Layer Exact Slab Pinning,
   Unused MTP Skipping, and Gemma-4 MoE vs Dense Routing Disjointness.
 

@@ -1,0 +1,100 @@
+{
+  "sparse_saturation": {
+    "default_mtp3": {
+      "b64_ctx4k": {
+        "batch": 64,
+        "avg_prompt_toks": 3606.8,
+        "total_gen_toks": 12288,
+        "wall_s": 6.805,
+        "gen_tok_s": 1805.61
+      },
+      "b128_ctx4k": {
+        "batch": 128,
+        "avg_prompt_toks": 3606.8,
+        "total_gen_toks": 24576,
+        "wall_s": 8.018,
+        "gen_tok_s": 3065.04
+      },
+      "b256_ctx4k": {
+        "batch": 256,
+        "avg_prompt_toks": 3607.3,
+        "total_gen_toks": 49152,
+        "wall_s": 15.231,
+        "gen_tok_s": 3227.04
+      },
+      "b64_ctx16k": {
+        "batch": 64,
+        "avg_prompt_toks": 14258.9,
+        "total_gen_toks": 12288,
+        "wall_s": 18.363,
+        "gen_tok_s": 669.19
+      }
+    },
+    "unified_2wg_mtp3": {
+      "b64_ctx4k": {
+        "batch": 64,
+        "avg_prompt_toks": 3606.8,
+        "total_gen_toks": 12288,
+        "wall_s": 6.687,
+        "gen_tok_s": 1837.58
+      },
+      "b128_ctx4k": {
+        "batch": 128,
+        "avg_prompt_toks": 3606.8,
+        "total_gen_toks": 24576,
+        "wall_s": 7.976,
+        "gen_tok_s": 3081.26
+      },
+      "b256_ctx4k": {
+        "batch": 256,
+        "avg_prompt_toks": 3607.3,
+        "total_gen_toks": 49152,
+        "wall_s": 15.135,
+        "gen_tok_s": 3247.54
+      },
+      "b64_ctx16k": {
+        "batch": 64,
+        "avg_prompt_toks": 14258.9,
+        "total_gen_toks": 12288,
+        "wall_s": 18.394,
+        "gen_tok_s": 668.05
+      }
+    },
+    "comparison": {
+      "b64_ctx4k": {
+        "default_tok_s": 1805.61,
+        "unified_2wg_tok_s": 1837.58,
+        "speedup_ratio": 1.0177,
+        "delta_pct": 1.77
+      },
+      "b128_ctx4k": {
+        "default_tok_s": 3065.04,
+        "unified_2wg_tok_s": 3081.26,
+        "speedup_ratio": 1.0053,
+        "delta_pct": 0.53
+      },
+      "b256_ctx4k": {
+        "default_tok_s": 3227.04,
+        "unified_2wg_tok_s": 3247.54,
+        "speedup_ratio": 1.0064,
+        "delta_pct": 0.64
+      },
+      "b64_ctx16k": {
+        "default_tok_s": 669.19,
+        "unified_2wg_tok_s": 668.05,
+        "speedup_ratio": 0.9983,
+        "delta_pct": -0.17
+      }
+    }
+  },
+  "parity_509": {
+    "total_prompts": 509,
+    "sparse_gt_2048_prompts": 128,
+    "short_prompts": 381,
+    "text_mismatches": 0,
+    "logprob_positions": 16288,
+    "logprob_bit_diffs": 0,
+    "logprob_max_abs_diff": 0.0,
+    "exact_0ulp": true
+  }
+}

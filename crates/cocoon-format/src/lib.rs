@@ -20,6 +20,8 @@ use std::path::Path;
 
 pub mod archive;
 pub mod crypto;
+pub mod dsv41_mxfp4;
+pub mod engram_unicode;
 pub mod exl3;
 pub mod gguf;
 pub mod http_client;
@@ -64,6 +66,12 @@ impl From<std::io::Error> for FormatError {
 /// Zero-dependency IEEE 802.3 CRC32 implementation.
 pub struct Crc32 {
     state: u32,
+}
+
+impl Default for Crc32 {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl Crc32 {
@@ -120,7 +128,7 @@ pub fn par_chunks_mut_exec<T: Send>(
         return;
     }
     let threads = num_cpus().min(total_units);
-    let units_per_thread = (total_units + threads - 1) / threads;
+    let units_per_thread = total_units.div_ceil(threads);
     let f_ref = &f;
 
     std::thread::scope(|s| {
@@ -230,7 +238,7 @@ pub struct StratumATensor {
 
 impl StratumATensor {
     pub fn from_bf16(bf16: &[u16], rows: usize, cols: usize) -> Result<Self, FormatError> {
-        if cols % GROUP_SIZE != 0 || bf16.len() != rows * cols {
+        if !cols.is_multiple_of(GROUP_SIZE) || bf16.len() != rows * cols {
             return Err(FormatError::InvalidShape(format!(
                 "expected cols % {GROUP_SIZE} == 0 and len == rows*cols, got {rows}x{cols}"
             )));
@@ -241,7 +249,7 @@ impl StratumATensor {
         let mut scales = vec![0f32; rows * groups_per_row];
 
         let threads = num_cpus().min(rows);
-        let rows_per_t = (rows + threads - 1) / threads;
+        let rows_per_t = rows.div_ceil(threads);
         std::thread::scope(|s| {
             let mut p_rest = packed.as_mut_slice();
             let mut s_rest = scales.as_mut_slice();
@@ -355,7 +363,7 @@ pub struct TcaTbeTensor {
 
 impl TcaTbeTensor {
     pub fn encode_bf16(bf16: &[u16], rows: usize, cols: usize) -> Result<Self, FormatError> {
-        if cols % GROUP_SIZE != 0 || bf16.len() != rows * cols {
+        if !cols.is_multiple_of(GROUP_SIZE) || bf16.len() != rows * cols {
             return Err(FormatError::InvalidShape(format!(
                 "expected cols % {GROUP_SIZE} == 0 and len == rows*cols, got {rows}x{cols}"
             )));
@@ -363,7 +371,7 @@ impl TcaTbeTensor {
 
         // 1. Parallel histogram of 256 BF16 exponents -> Top-7 register codebook
         let threads = num_cpus().min(rows.max(1));
-        let chunk_len = (bf16.len() + threads - 1) / threads;
+        let chunk_len = bf16.len().div_ceil(threads);
         let hist: [u64; 256] = std::thread::scope(|s| {
             let mut handles = Vec::new();
             for chunk in bf16.chunks(chunk_len.max(1)) {
@@ -386,7 +394,7 @@ impl TcaTbeTensor {
         });
 
         let mut order: Vec<(usize, u64)> = hist.iter().copied().enumerate().collect();
-        order.sort_by(|a, b| b.1.cmp(&a.1));
+        order.sort_by_key(|a| std::cmp::Reverse(a.1));
 
         let mut exp_to_code = [7u8; 256];
         let mut exp_lut_u64 = 0u64;
@@ -399,8 +407,9 @@ impl TcaTbeTensor {
         let tiles_per_row = cols / 32;
 
         // 2. Parallel row-block encoding
-        let rows_per_t = (rows + threads - 1) / threads;
-        let blocks: Vec<(Vec<u32>, Vec<u32>, Vec<u32>, Vec<u8>)> = std::thread::scope(|s| {
+        type EncodedRowBlock = (Vec<u32>, Vec<u32>, Vec<u32>, Vec<u8>);
+        let rows_per_t = rows.div_ceil(threads);
+        let blocks: Vec<EncodedRowBlock> = std::thread::scope(|s| {
             let mut handles = Vec::new();
             let mut r_off = 0;
             while r_off < rows {
@@ -562,7 +571,7 @@ pub fn transcode_tca_tbe_raw_to_stratum_a4(
     let mut scales = vec![0f32; rows * groups_per_row];
 
     let threads = num_cpus().min(rows.max(1));
-    let rows_per_t = (rows + threads - 1) / threads;
+    let rows_per_t = rows.div_ceil(threads);
     std::thread::scope(|s| {
         let mut p_rest = packed.as_mut_slice();
         let mut s_rest = scales.as_mut_slice();
@@ -578,7 +587,7 @@ pub fn transcode_tca_tbe_raw_to_stratum_a4(
                     let r = start_r + lr;
                     let row_p = &mut p_chunk[lr * bytes_per_row..(lr + 1) * bytes_per_row];
                     let row_s = &mut s_chunk[lr * groups_per_row..(lr + 1) * groups_per_row];
-                    for g in 0..groups_per_row {
+                    for (g, scale_slot) in row_s.iter_mut().enumerate().take(groups_per_row) {
                         let g_idx = r * groups_per_row + g;
                         let mut esc_cursor = read_u32(eo_bytes, g_idx) as usize;
                         let mut max_abs = 0.0f32;
@@ -613,7 +622,7 @@ pub fn transcode_tca_tbe_raw_to_stratum_a4(
                         }
                         let scale = max_abs / 7.0;
                         let inv_scale = if scale > 0.0 { 1.0 / scale } else { 0.0 };
-                        row_s[g] = scale;
+                        *scale_slot = scale;
                         for lane in 0..32 {
                             let b = lane * 4;
                             let q0 = (grp_f[b] * inv_scale).round().clamp(-7.0, 7.0) as i32 + 8;
@@ -893,7 +902,7 @@ impl NativeMmap {
         }
 
         let len = file.metadata()?.len() as usize;
-        let handle = file.as_raw_handle() as *mut c_void;
+        let handle = file.as_raw_handle();
         let mapping = unsafe {
             CreateFileMappingW(handle, std::ptr::null_mut(), PAGE_READONLY, 0, 0, std::ptr::null())
         };

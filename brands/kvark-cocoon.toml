@@ -1,0 +1,51 @@
+# Canonical public brand manifest for Kvark Cocoon (Apache-2.0).
+# Consumed by scripts/stage_public_export.py, scripts/generate_support_matrix.py,
+# and scripts/verify_public_parity.py.
+
+id = "kvark-cocoon"
+product_name = "Kvark Cocoon"
+organization = "Egzakta AI Lab"
+public_repo = "Egzakta-AILab/kvark-cocoon"
+lab_repo = "Egzakta-AILab/kvark-cocoon-lab"
+binary_prefix = "cocoon"
+env_prefix = "COCOON_"
+banner_asset = "docs/public/assets/kvark_cocoon_banner.png"
+forbidden_assets = [
+  "docs/public/assets/lmtek_hive_banner.png",
+]
+support_matrix_title = "# Kvark Cocoon model and GPU support matrix"
+
+[lint]
+scan_globs = [
+  "LICENSE",
+  "README.md",
+  "KNOWN_ISSUES.md",
+  "AGENT_INSTALL.md",
+  "CHANGELOG.md",
+  "SECURITY.md",
+  "CONTRIBUTING.md",
+  "docs/public/*.md",
+  "docs/public/*.html",
+  ".github/ISSUE_TEMPLATE/*.md",
+  ".github/workflows/release.yml",
+  "scripts/install.sh",
+  "scripts/install.ps1",
+]
+
+forbidden_literals = [
+  "LM Tek Hive",
+  "lmtek-hive",
+  "marolinik/lmtek-hive",
+  "lmtek_hive_banner.png",
+]
+
+forbidden_regexes = [
+  '\bhive-(?:serve|verify|rashomon|horizon-calib|pack|bench|moe-bench)\b',
+  '\bHIVE_(?:API_KEY|ADMIN_KEY|MODEL_CACHE|RELEASE_URL|SVILA[A-Z0-9_]*)\b',
+]
+
+# Single explicit transparent Ecosystem & 1:1 Edition Note allowed in README.md / NOTICE
+# plus dual-compat env fallbacks in scripts/install.{sh,ps1} if explicitly tagged.
+allowlist_regexes = [
+  '<!--\s*edition-note\s*-->.*<!--\s*/edition-note\s*-->',
+]

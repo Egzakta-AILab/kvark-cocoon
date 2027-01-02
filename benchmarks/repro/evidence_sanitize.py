@@ -30,7 +30,10 @@ RENTED_ID_KEYS = frozenset({
 _RX_WIN_USER = re.compile(r"[A-Za-z]:\\Users\\[^\\/\s\"']+\\?", re.I)
 _RX_WIN_USER_FWD = re.compile(r"[A-Za-z]:/Users/[^/\s\"']+/?", re.I)
 _RX_UNIX_HOME = re.compile(r"/(?:home|Users)/[A-Za-z0-9._-]+/", re.I)
-_RX_DRIVE_ABS = re.compile(r"[A-Za-z]:(?:\\|/)(?:Projects|models|Temp)(?:(?:\\|/)[^\s\"']*)?", re.I)
+_RX_DRIVE_ABS = re.compile(
+    r"[A-Za-z]:(?:\\|/)(?:Projects|models|Temp|cocoon-arena-b-tools[^\s\"'\\/]*)(?:(?:\\|/)[^\s\"']*)?",
+    re.I,
+)
 _RX_BRAIN = re.compile(r"[^\s\"']*\.gemini[/\\]antigravity[/\\]brain[/\\][^\s\"']*", re.I)
 _RX_SSH = re.compile(r"\b[A-Za-z][A-Za-z0-9._-]{1,31}@(?:[0-9]{1,3}(?:\.[0-9]{1,3}){3}|[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)(?::\d+)?\b")
 _RX_SSH_PORT = re.compile(r"ssh\s+-p\s+\d+\s+\S+", re.I)

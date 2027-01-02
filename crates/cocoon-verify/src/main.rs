@@ -31,16 +31,22 @@ use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+/// Pinned release ECDSA P-256 public key embedded at compile time from `docs/public/cocoon_release_p256.pub.pem`.
+/// Used automatically by `evidence`, `verify-bundle`, and `verify-manifest` when `--pubkey` is omitted.
+const DEFAULT_PINNED_RELEASE_PUBKEY_PEM: &str =
+    include_str!("../../../docs/public/cocoon_release_p256.pub.pem");
+
 fn print_usage() {
     eprintln!(
-        "cocoon-verify (Kvark Cocoon v0.9.0-beta — Apache-2.0 Zero-Dependency Offline Auditor)\n\n\
+        "cocoon-verify (Kvark Cocoon v1.13.1 — Apache-2.0 Zero-Dependency Offline Auditor)\n\n\
          Usage:\n\
            cocoon-verify verify <ledger.jsonl|record_dir> [--keys-dir <dir>] [--anchor <checkpoint.json>] [--hmac-key <file|hex>] [--pubkey <file.pem|hex>] [--anchor-series <anchors.jsonl>] [--allow-partial] [--show-payloads]\n\
            cocoon-verify replay <ledger.jsonl|record_dir> --seq <N> --endpoint <http(s)://host:port> [--keys-dir <dir>] [--api-key <tok>] [--model <override>] [--insecure-tls] [--allow-fingerprint-mismatch] [--out <proof.json>] [--sign-key <priv.key>]\n\
-           cocoon-verify evidence <evidence.json> --pubkey <file.pem|hex>\n\
+           cocoon-verify evidence <evidence.json|dir> [--pubkey <file.pem|hex>] (defaults to pinned release pubkey)\n\
+           cocoon-verify verify-bundle <release_bundle_sig.json> [--root <dir>] [--pubkey <file.pem|hex>] (defaults to pinned release pubkey)\n\
            cocoon-verify sign-evidence <evidence.json> --privkey <priv.key> [--out <signed.json>]\n\
            cocoon-verify sign-manifest --privkey <priv.key> --profile <64hex> --build-id <64hex> --evidence <path>... --out <attested_manifest.json>\n\
-           cocoon-verify verify-manifest <attested_manifest.json> --pubkey <file.pem|hex>\n\
+           cocoon-verify verify-manifest <attested_manifest.json> [--pubkey <file.pem|hex>] (defaults to pinned release pubkey)\n\
            cocoon-verify keygen --out-priv <priv.key> --out-pub <pub.pem>\n\
            cocoon-verify shred  --keys-dir <dir> --subject <subject_id>"
     );
@@ -348,9 +354,17 @@ fn verify_evidence_json(raw: &str, pubkey: &[u8; 65]) -> Result<String, String> 
         .get("signature_hex")
         .and_then(|v| v.as_str())
         .ok_or_else(|| "missing evidence_signature.signature_hex".to_string())?;
+    let expected_pub_sha = sha256_hex(pubkey);
+    if let Some(embedded_pub_sha) = sig_val.get("pubkey_sha256").and_then(|v| v.as_str()) {
+        if !embedded_pub_sha.is_empty() && !embedded_pub_sha.eq_ignore_ascii_case(&expected_pub_sha) {
+            return Err(format!(
+                "evidence_signature.pubkey_sha256 mismatch (embedded={embedded_pub_sha}, pinned={expected_pub_sha})"
+            ));
+        }
+    }
     let canon = canonical_json(&JsonValue::Object(map));
     let expected_sha = sha256_hex(format!("cocoon-evidence-sig/1|{canon}").as_bytes());
-    if stored_sha != expected_sha {
+    if !stored_sha.eq_ignore_ascii_case(&expected_sha) {
         return Err(format!(
             "evidence payload_sha256 mismatch (stored={stored_sha}, computed={expected_sha})"
         ));
@@ -365,9 +379,36 @@ fn verify_evidence_json(raw: &str, pubkey: &[u8; 65]) -> Result<String, String> 
     Ok(expected_sha)
 }
 
+fn load_pubkey_or_pinned(pubkey_arg: Option<&str>) -> Result<([u8; 65], &'static str), String> {
+    if let Some(parg) = pubkey_arg {
+        Ok((load_explicit_pubkey(parg)?, "explicit"))
+    } else {
+        Ok((
+            ecdsa_p256_parse_pubkey(DEFAULT_PINNED_RELEASE_PUBKEY_PEM.as_bytes())?,
+            "pinned",
+        ))
+    }
+}
+
+fn collect_json_files_recursive(root: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
+    let mut entries: Vec<PathBuf> = fs::read_dir(root)
+        .map_err(|e| format!("read_dir {}: {e}", root.display()))?
+        .filter_map(|e| e.ok().map(|x| x.path()))
+        .collect();
+    entries.sort();
+    for p in entries {
+        if p.is_dir() {
+            collect_json_files_recursive(&p, out)?;
+        } else if p.extension().and_then(|s| s.to_str()) == Some("json") {
+            out.push(p);
+        }
+    }
+    Ok(())
+}
+
 fn run_evidence_args(args: &[String]) -> (i32, String) {
     if args.is_empty() {
-        return (2, "missing evidence file path".into());
+        return (2, "missing evidence file or directory path".into());
     }
     let path = PathBuf::from(&args[0]);
     let mut pubkey_arg: Option<String> = None;
@@ -384,30 +425,135 @@ fn run_evidence_args(args: &[String]) -> (i32, String) {
         }
         i += 1;
     }
-    let Some(parg) = pubkey_arg else {
-        return (2, "missing required --pubkey <file.pem|hex>".into());
-    };
-    let pubkey = match load_explicit_pubkey(&parg) {
+    let (pubkey, key_src) = match load_pubkey_or_pinned(pubkey_arg.as_deref()) {
         Ok(k) => k,
-        Err(e) => return (1, format!("[cocoon-verify] ERROR loading --pubkey: {e}\n")),
+        Err(e) => return (1, format!("[cocoon-verify] ERROR loading pubkey: {e}\n")),
     };
-    let raw = match fs::read_to_string(&path) {
-        Ok(s) => s,
-        Err(e) => return (1, format!("[cocoon-verify] ERROR reading {}: {e}\n", path.display())),
+    let targets: Vec<PathBuf> = if path.is_dir() {
+        let mut v = Vec::new();
+        if let Err(e) = collect_json_files_recursive(&path, &mut v) {
+            return (1, format!("[cocoon-verify] ERROR scanning {}: {e}\n", path.display()));
+        }
+        if v.is_empty() {
+            return (1, format!("[cocoon-verify] EVIDENCE FAIL: no .json files under {}\n", path.display()));
+        }
+        v
+    } else {
+        vec![path.clone()]
     };
-    match verify_evidence_json(&raw, &pubkey) {
-        Ok(sha) => (
-            0,
-            format!(
-                "[cocoon-verify] EVIDENCE PASS: {} (ecdsa-p256-sha256 verified, payload_sha256={sha})\n",
-                path.display()
-            ),
-        ),
-        Err(e) => (
-            1,
-            format!("[cocoon-verify] EVIDENCE FAIL: {} ({e})\n", path.display()),
-        ),
+
+    let mut out = String::new();
+    let mut failed = 0usize;
+    for tp in &targets {
+        let raw = match fs::read_to_string(tp) {
+            Ok(s) => s,
+            Err(e) => {
+                out.push_str(&format!("[cocoon-verify] ERROR reading {}: {e}\n", tp.display()));
+                failed += 1;
+                continue;
+            }
+        };
+        match verify_evidence_json(&raw, &pubkey) {
+            Ok(sha) => out.push_str(&format!(
+                "[cocoon-verify] EVIDENCE PASS: {} (ecdsa-p256-sha256 verified via {key_src} pubkey, payload_sha256={sha})\n",
+                tp.display()
+            )),
+            Err(e) => {
+                out.push_str(&format!("[cocoon-verify] EVIDENCE FAIL: {} ({e})\n", tp.display()));
+                failed += 1;
+            }
+        }
     }
+    (if failed == 0 { 0 } else { 1 }, out)
+}
+
+/// Verify an offline-signed `hive-release-bundle/1` manifest and all file SHA-256 digests on disk.
+fn run_verify_bundle_args(args: &[String]) -> (i32, String) {
+    if args.is_empty() {
+        return (2, "missing release bundle manifest path".into());
+    }
+    let bundle_path = PathBuf::from(&args[0]);
+    let mut root_dir: Option<PathBuf> = None;
+    let mut pubkey_arg: Option<String> = None;
+    let mut i = 1;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--root" => {
+                i += 1;
+                if i < args.len() {
+                    root_dir = Some(PathBuf::from(&args[i]));
+                }
+            }
+            "--pubkey" => {
+                i += 1;
+                if i < args.len() {
+                    pubkey_arg = Some(args[i].clone());
+                }
+            }
+            other => return (2, format!("Unknown option for verify-bundle: {other}")),
+        }
+        i += 1;
+    }
+    let (pubkey, key_src) = match load_pubkey_or_pinned(pubkey_arg.as_deref()) {
+        Ok(k) => k,
+        Err(e) => return (1, format!("[cocoon-verify] ERROR loading pubkey: {e}\n")),
+    };
+    let raw = match fs::read_to_string(&bundle_path) {
+        Ok(s) => s,
+        Err(e) => return (1, format!("[cocoon-verify] ERROR reading {}: {e}\n", bundle_path.display())),
+    };
+    let payload_sha = match verify_evidence_json(&raw, &pubkey) {
+        Ok(s) => s,
+        Err(e) => return (1, format!("[cocoon-verify] BUNDLE FAIL: {} ({e})\n", bundle_path.display())),
+    };
+    let jv = match parse_json(&raw) {
+        Ok(v) => v,
+        Err(e) => return (1, format!("[cocoon-verify] BUNDLE FAIL: invalid JSON ({e})\n")),
+    };
+    let schema = jv.get("schema").and_then(|v| v.as_str()).unwrap_or("");
+    if schema != "hive-release-bundle/1" && schema != "cocoon-release-bundle/1" {
+        return (1, format!("[cocoon-verify] BUNDLE FAIL: unexpected schema '{schema}' in {}\n", bundle_path.display()));
+    }
+    let Some(files_map) = jv.get("files").and_then(|v| v.as_obj()) else {
+        return (1, format!("[cocoon-verify] BUNDLE FAIL: missing 'files' object in {}\n", bundle_path.display()));
+    };
+    if files_map.is_empty() {
+        return (1, format!("[cocoon-verify] BUNDLE FAIL: empty 'files' object in {}\n", bundle_path.display()));
+    }
+    let base_root = root_dir.unwrap_or_else(|| {
+        bundle_path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| PathBuf::from("."))
+    });
+    for (rel, meta) in files_map {
+        let Some(exp_sha) = meta.get("sha256").and_then(|v| v.as_str()) else {
+            return (1, format!("[cocoon-verify] BUNDLE FAIL: missing sha256 for '{rel}'\n"));
+        };
+        let target = base_root.join(rel);
+        let bytes = match fs::read(&target) {
+            Ok(b) => b,
+            Err(e) => return (1, format!("[cocoon-verify] BUNDLE FAIL: cannot read '{}': {e}\n", target.display())),
+        };
+        let got_sha = sha256_hex(&bytes);
+        if !got_sha.eq_ignore_ascii_case(exp_sha) {
+            return (
+                1,
+                format!(
+                    "[cocoon-verify] BUNDLE FAIL: sha256 mismatch for '{rel}' (expected={exp_sha}, got={got_sha})\n"
+                ),
+            );
+        }
+    }
+    (
+        0,
+        format!(
+            "[cocoon-verify] BUNDLE PASS: {} ({} files verified via {key_src} pubkey, payload_sha256={payload_sha})\n",
+            bundle_path.display(),
+            files_map.len()
+        ),
+    )
 }
 
 fn run_sign_evidence_args(args: &[String]) -> (i32, String) {
@@ -545,16 +691,17 @@ fn run_verify_manifest_args(args: &[String]) -> (i32, String) {
             return (2, format!("Unknown option for verify-manifest: {}", args[i]));
         }
     }
-    let Some(parg) = pubkey_arg else {
-        return (2, "missing --pubkey".into());
-    };
-    let pk_str = if Path::new(&parg).is_file() {
-        match fs::read_to_string(&parg) {
-            Ok(s) => s,
-            Err(e) => return (1, format!("[cocoon-verify] ERROR reading --pubkey: {e}\n")),
+    let pk_str = if let Some(parg) = pubkey_arg {
+        if Path::new(&parg).is_file() {
+            match fs::read_to_string(&parg) {
+                Ok(s) => s,
+                Err(e) => return (1, format!("[cocoon-verify] ERROR reading --pubkey: {e}\n")),
+            }
+        } else {
+            parg
         }
     } else {
-        parg
+        DEFAULT_PINNED_RELEASE_PUBKEY_PEM.to_string()
     };
     let raw = match fs::read_to_string(&path) {
         Ok(s) => s,
@@ -667,6 +814,7 @@ struct ReplayCheckResult {
     passed: bool,
 }
 
+#[allow(clippy::too_many_arguments)]
 fn evaluate_replay_checks(
     orig_resp_sha256: &str,
     rep_resp_sha256: &str,
@@ -1016,6 +1164,19 @@ fn main() {
                 std::process::exit(code);
             }
         }
+        "verify-bundle" => {
+            if args.len() < 3 {
+                print_usage();
+                std::process::exit(2);
+            }
+            let (code, text) = run_verify_bundle_args(&args[2..]);
+            if code == 0 {
+                print!("{text}");
+            } else {
+                eprint!("{text}");
+                std::process::exit(code);
+            }
+        }
         "sign-evidence" => {
             if args.len() < 3 {
                 print_usage();
@@ -1198,6 +1359,8 @@ mod tests {
             manifest_verified: false,
             manifest_sha256: String::new(),
             horizon_budget: -1,
+            tokenizer_sha256: String::new(),
+            chat_template_sha256: String::new(),
         }
     }
 
@@ -1696,6 +1859,91 @@ mod tests {
 
         let bodies = server_th.join().unwrap();
         assert!(bodies[0].contains("\"seed\":777"), "replay request did not restore seed: {}", bodies[0]);
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn phase_a_pinned_release_pubkey_parses() {
+        // Default pinned release pubkey parses cleanly on every OS (including macOS) as 65-byte uncompressed P-256
+        let (pinned_pk, src_lbl) = load_pubkey_or_pinned(None).expect("pinned pubkey must parse");
+        assert_eq!(src_lbl, "pinned");
+        assert_eq!(pinned_pk[0], 0x04);
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn phase_a_pinned_release_pubkey_and_offline_bundle_verification() {
+        // 1. Default pinned release pubkey parses cleanly as a 65-byte uncompressed P-256 point
+        let (pinned_pk, src_lbl) = load_pubkey_or_pinned(None).expect("pinned pubkey must parse");
+        assert_eq!(src_lbl, "pinned");
+        assert_eq!(pinned_pk[0], 0x04);
+
+        // 2. Ephemeral offline keypair: sign evidence + release bundle -> verify PASS, tamper FAIL, wrong (pinned) key FAIL
+        let (pub65, priv96) = ecdsa_p256_generate_keypair().expect("p256 keygen");
+        let pub_pem = ecdsa_p256_pubkey_to_pem(&pub65);
+        let base = std::env::temp_dir().join(format!("hive_verify_phase_a_{}", new_ulid("")));
+        fs::create_dir_all(&base).unwrap();
+
+        let pub_p = base.join("ephemeral.pub.pem");
+        fs::write(&pub_p, &pub_pem).unwrap();
+
+        let ev_raw = r#"{"schema":"cocoon-evidence/3","metric":100.0,"kl":0.00005,"mismatches":0}"#;
+        let (signed_ev, _) = sign_evidence_json(ev_raw, &priv96).expect("sign evidence");
+        let ev_p = base.join("ev.json");
+        fs::write(&ev_p, &signed_ev).unwrap();
+
+        let (c_ok, o_ok) = run_evidence_args(&[
+            ev_p.to_string_lossy().into_owned(),
+            "--pubkey".into(),
+            pub_p.to_string_lossy().into_owned(),
+        ]);
+        assert_eq!(c_ok, 0, "valid signed evidence must pass: {o_ok}");
+
+        // Reject under pinned key (different key)
+        let (c_wrong, _) = run_evidence_args(&[ev_p.to_string_lossy().into_owned()]);
+        assert_eq!(c_wrong, 1, "evidence signed by non-pinned key must fail default pinned check");
+
+        // Reject tampered evidence
+        let tampered_p = base.join("ev_tampered.json");
+        fs::write(&tampered_p, signed_ev.replace("\"mismatches\":0", "\"mismatches\":1")).unwrap();
+        let (c_tamper, _) = run_evidence_args(&[
+            tampered_p.to_string_lossy().into_owned(),
+            "--pubkey".into(),
+            pub_p.to_string_lossy().into_owned(),
+        ]);
+        assert_eq!(c_tamper, 1, "tampered evidence must fail closed");
+
+        // Signed release bundle manifest + file hash check
+        let payload_p = base.join("artifact.txt");
+        fs::write(&payload_p, b"deterministic-release-artifact\n").unwrap();
+        let art_sha = sha256_hex(b"deterministic-release-artifact\n");
+        let bundle_unsigned = format!(
+            r#"{{"schema":"hive-release-bundle/1","brand":"kvark-cocoon","release_version":"v1.0.0-rc1","files":{{"artifact.txt":{{"sha256":"{art_sha}","bytes":31}}}}}}"#
+        );
+        let (signed_bundle, _) = sign_evidence_json(&bundle_unsigned, &priv96).expect("sign bundle");
+        let bundle_p = base.join("release_bundle_sig.json");
+        fs::write(&bundle_p, &signed_bundle).unwrap();
+
+        let (bc_ok, bo_ok) = run_verify_bundle_args(&[
+            bundle_p.to_string_lossy().into_owned(),
+            "--root".into(),
+            base.to_string_lossy().into_owned(),
+            "--pubkey".into(),
+            pub_p.to_string_lossy().into_owned(),
+        ]);
+        assert_eq!(bc_ok, 0, "valid release bundle must pass: {bo_ok}");
+
+        // Tamper artifact on disk -> verify-bundle MUST fail closed!
+        fs::write(&payload_p, b"tampered-release-artifact\n").unwrap();
+        let (bc_bad, _) = run_verify_bundle_args(&[
+            bundle_p.to_string_lossy().into_owned(),
+            "--root".into(),
+            base.to_string_lossy().into_owned(),
+            "--pubkey".into(),
+            pub_p.to_string_lossy().into_owned(),
+        ]);
+        assert_eq!(bc_bad, 1, "tampered file in release bundle must fail closed");
+
         let _ = fs::remove_dir_all(&base);
     }
 }

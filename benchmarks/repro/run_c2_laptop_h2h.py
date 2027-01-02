@@ -274,10 +274,31 @@ def build_engine_specs(args, tmp_dir: pathlib.Path) -> list[dict]:
     basalt_model = TOOLS_ROOT / "models" / "basalt" / "Qwen4-35B-A3B-NVFP4.basalt"
     strata_dir = TOOLS_ROOT / "models" / "strata"
 
-    llama_exe = TOOLS_ROOT / "llama_cpp" / "llama-server.exe"
-    flyx_exe = TOOLS_ROOT / "flyx" / "flyx-0.3.1-windows-x86_64-cuda13" / "bin" / "flyx.exe"
+    v2_env = os.environ.get("COCOON_ARENA_B_TOOLS_V2", "").strip()
+    v2_root = pathlib.Path(v2_env) if v2_env else TOOLS_ROOT
+    llama_v2 = v2_root / "llama-b13710" / "llama-server.exe"
+    if llama_v2.exists():
+        llama_exe = llama_v2
+        llama_ver = "b13710 (5090ef288)"
+    else:
+        llama_exe = TOOLS_ROOT / "llama_cpp" / "llama-server.exe"
+        llama_ver = "b13171 (88405c1af)"
+
+    flyx_v2 = v2_root / "flyx-0.4.2" / "flyx-0.4.2-windows-x86_64-cuda13" / "bin" / "flyx.exe"
+    if flyx_v2.exists():
+        flyx_exe = flyx_v2
+        flyx_ver = "v0.4.2"
+    else:
+        flyx_exe = TOOLS_ROOT / "flyx" / "flyx-0.3.1-windows-x86_64-cuda13" / "bin" / "flyx.exe"
+        flyx_ver = "v0.3.1"
+
+    basalt_v11_dir = v2_root / "basalt-v0.11.0" / "basalt-v0.11.0-windows-x64"
     basalt_v8_dir = TOOLS_ROOT / "basalt" / "basalt-v0.8.0-windows-x64" / "basalt-v0.8.0-windows-x64"
-    if (basalt_v8_dir / "bin" / "basalt.exe").exists() and (basalt_v8_dir / ".venv" / "Scripts" / "python.exe").exists():
+    if (basalt_v11_dir / "bin" / "basalt.exe").exists() and (basalt_v11_dir / ".venv" / "Scripts" / "python.exe").exists():
+        basalt_exe = basalt_v11_dir / "bin" / "basalt.exe"
+        basalt_py = basalt_v11_dir / ".venv" / "Scripts" / "python.exe"
+        basalt_ver = "v0.11.0 (14a54d7236)"
+    elif (basalt_v8_dir / "bin" / "basalt.exe").exists() and (basalt_v8_dir / ".venv" / "Scripts" / "python.exe").exists():
         basalt_exe = basalt_v8_dir / "bin" / "basalt.exe"
         basalt_py = basalt_v8_dir / ".venv" / "Scripts" / "python.exe"
         basalt_ver = "v0.8.0"
@@ -390,7 +411,7 @@ def build_engine_specs(args, tmp_dir: pathlib.Path) -> list[dict]:
         {
             "engine": "llama_cpp",
             "mode": "off",
-            "version": "b13171 (88405c1af)",
+            "version": llama_ver,
             "quant": "UD-Q4_K_M",
             "binary": str(llama_exe),
             "model_file": str(gguf_main),
@@ -411,7 +432,7 @@ def build_engine_specs(args, tmp_dir: pathlib.Path) -> list[dict]:
         {
             "engine": "llama_cpp",
             "mode": "best",
-            "version": "b13171 (88405c1af)",
+            "version": llama_ver,
             "quant": "UD-Q4_K_M+DFlash2-Q4_K_M",
             "binary": str(llama_exe),
             "model_file": str(gguf_main),
@@ -434,7 +455,7 @@ def build_engine_specs(args, tmp_dir: pathlib.Path) -> list[dict]:
         {
             "engine": "flyx",
             "mode": "off",
-            "version": "v0.3.1",
+            "version": flyx_ver,
             "quant": "UD-Q4_K_M",
             "binary": str(flyx_exe),
             "model_file": str(gguf_main),
@@ -451,7 +472,7 @@ def build_engine_specs(args, tmp_dir: pathlib.Path) -> list[dict]:
         {
             "engine": "flyx",
             "mode": "best",
-            "version": "v0.3.1",
+            "version": flyx_ver,
             "quant": "UD-Q4_K_M+DFlash2-Q4_K_M",
             "binary": str(flyx_exe),
             "model_file": str(gguf_main),

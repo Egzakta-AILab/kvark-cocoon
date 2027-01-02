@@ -1,0 +1,222 @@
+{
+  "schema": "sparkle22-h200-llamacpp-h2h-v1",
+  "telemetry": {
+    "utc_timestamp": "2026-12-31T16:07:02Z",
+    "platform": "Linux-5.15.0-119-generic-x86_64-with-glibc2.39",
+    "gpu_model": "NVIDIA H200",
+    "driver_version": "595.112.07",
+    "vram_total_mib": 143771,
+    "vram_used_start_mib": 0,
+    "power_draw_w": 76.77,
+    "gpu_power_limit_w": 700.0,
+    "gpu_default_power_limit_w": 700.0,
+    "power_limited": false,
+    "gpu_pcie_link_gen": "5",
+    "gpu_pcie_link_width": "16",
+    "temp_c": 28.0,
+    "compute_cap": "9.0",
+    "other_gpu_processes": [],
+    "host_ram_gib": 2015.51,
+    "host_ram_avail_gib": 1619.77
+  },
+  "q4_llamacpp_mtp0": {
+    "tag": "q4_mtp0",
+    "status": "ok",
+    "boot_s": 105.05,
+    "health": {
+      "status": "ok"
+    },
+    "vram_used_loaded_mib": 24021,
+    "coherence_b1": {
+      "runs": [
+        {
+          "elapsed_s": 13.0091,
+          "prompt_tokens": 56,
+          "completion_tokens": 200,
+          "tok_s": 15.37,
+          "finish_reason": "length",
+          "text_sha256": "4436a410cf1c4e6a968d8a8b26ab528702c2b5c081ce9628ddac11ffbf369d50",
+          "content_preview": "",
+          "reasoning_preview": "The user wants a concise Python function to merge overlapping intervals. Let me write it cleanly.\n\nStandard approach: sort by start, then iterate.\n\nLet me write"
+        },
+        {
+          "elapsed_s": 1.131,
+          "prompt_tokens": 73,
+          "completion_tokens": 200,
+          "tok_s": 176.83,
+          "finish_reason": "length",
+          "text_sha256": "297ccb0f64988ee773f5ed32486b5907b7b91759dfa36aaa9aa9f61bfcdcfee3",
+          "content_preview": "## Step 1: Tokens per batch type\n\n**3 batches of 17 requests:**\n- Requests: 3 \u00d7 17 = 51\n- Tokens: 51 \u00d7 64 = 3,264\n\n*(Check: 51 \u00d7 64 = 50 \u00d7 64 + 1 \u00d7 64 = 3,200 +",
+          "reasoning_preview": "3 batches of 17 requests = 51 requests. 4 batches of 23 = 92 requests. Total = 143 requests. \u00d7 64 tokens = 9152.\n\n143 \u00d7 64 = 9152. Check: 143 \u00d7 64 = 143 \u00d7 60 + "
+        },
+        {
+          "elapsed_s": 1.1153,
+          "prompt_tokens": 69,
+          "completion_tokens": 200,
+          "tok_s": 179.33,
+          "finish_reason": "length",
+          "text_sha256": "0c7b79f275b908958c8fe97995def82e82479a424713a6baf6cfdecefa4c3074",
+          "content_preview": "",
+          "reasoning_preview": "The user asks in Serbian: \"Explain briefly in 4 points why deterministic GPU inference (0-ULP batch invariance) is important for production AI systems.\"\n\nI shou"
+        }
+      ],
+      "mean_tok_s": 39.33
+    },
+    "b4_h2h": {
+      "wall_s": 7.6952,
+      "agg_tok_s": 49.9,
+      "b1_vs_b4_sha_mismatches": 3,
+      "total_requests": 4
+    }
+  },
+  "q4_llamacpp_mtp3": {
+    "tag": "q4_mtp3",
+    "status": "ok",
+    "boot_s": 8.03,
+    "health": {
+      "status": "ok"
+    },
+    "vram_used_loaded_mib": 24705,
+    "coherence_b1": {
+      "runs": [
+        {
+          "elapsed_s": 2.501,
+          "prompt_tokens": 56,
+          "completion_tokens": 200,
+          "tok_s": 79.97,
+          "finish_reason": "length",
+          "text_sha256": "ae2ccfc80accc2b6c7aaf4525385b09c415cc9e00eb9189ccb17c3932d5acacd",
+          "content_preview": "",
+          "reasoning_preview": "The user wants a concise Python function to merge overlapping intervals. Let me write it cleanly.\n\nStandard approach: sort by start, then iterate.\n\nLet me write"
+        },
+        {
+          "elapsed_s": 0.8438,
+          "prompt_tokens": 73,
+          "completion_tokens": 200,
+          "tok_s": 237.01,
+          "finish_reason": "length",
+          "text_sha256": "d48e7e32cb7b16b90a3bf8b07dfc56fba1289e2ca0d3b39aa99f7213569bb13f",
+          "content_preview": "## Step 1: Tokens from the first group\n\n**Requests:** 3 batches \u00d7 17 requests = 51 requests\n\n**Tokens:** 51 \u00d7 64 = 3,264 tokens\n\n*(Check: 50 \u00d7",
+          "reasoning_preview": "3 batches of 17 requests = 51 requests. 4 batches of 23 = 92 requests. Total = 143 requests. \u00d7 64 tokens = 9152.\n\n143 \u00d7 64 = 9152. Check: 143 \u00d7 64 = 143 \u00d7 60 + "
+        },
+        {
+          "elapsed_s": 1.0066,
+          "prompt_tokens": 69,
+          "completion_tokens": 200,
+          "tok_s": 198.69,
+          "finish_reason": "length",
+          "text_sha256": "f6803d32c8f06d96c0d07799ae4cddb0fb10611a49a4b0e554660f369fb609e9",
+          "content_preview": "",
+          "reasoning_preview": "The user asks in Serbian: \"Explain briefly in 4 points why deterministic GPU inference (0-ULP batch invariance) is important for production AI systems.\"\n\nI shou"
+        }
+      ],
+      "mean_tok_s": 137.89
+    },
+    "b4_h2h": {
+      "wall_s": 2.7533,
+      "agg_tok_s": 139.47,
+      "b1_vs_b4_sha_mismatches": 3,
+      "total_requests": 4
+    }
+  },
+  "q8_llamacpp_mtp0": {
+    "tag": "q8_mtp0",
+    "status": "ok",
+    "boot_s": 10.42,
+    "health": {
+      "status": "ok"
+    },
+    "vram_used_loaded_mib": 36259,
+    "coherence_b1": {
+      "runs": [
+        {
+          "elapsed_s": 1.3903,
+          "prompt_tokens": 56,
+          "completion_tokens": 200,
+          "tok_s": 143.85,
+          "finish_reason": "length",
+          "text_sha256": "c2f1bd8a312956b8084c5c9bb4b7d56379bb98e254b0683f0f619f7389297da8",
+          "content_preview": "",
+          "reasoning_preview": "The user wants a concise Python function to merge overlapping intervals, sorted output, plus one short example. Let me write clean code.\n\nStandard approach: sor"
+        },
+        {
+          "elapsed_s": 1.2481,
+          "prompt_tokens": 73,
+          "completion_tokens": 200,
+          "tok_s": 160.25,
+          "finish_reason": "length",
+          "text_sha256": "2d2e1cec3df6a333aa5e288759432d77291eda43e9027c3b4c8684087faaf2b7",
+          "content_preview": "## Step 1: Tokens from the first group\n\n3 batches \u00d7 17 requests = **51 requests**\n\n51 requests \u00d7 64 tokens = **3,264 tokens**\n\n*(Check: 51 \u00d7 6",
+          "reasoning_preview": "3 batches of 17 requests = 51 requests. 4 batches of 23 = 92 requests. Total = 143 requests. \u00d7 64 tokens = 9152.\n\n143 \u00d7 64 = 9152. Let me verify: 143 \u00d7 64 = 143"
+        },
+        {
+          "elapsed_s": 1.2473,
+          "prompt_tokens": 69,
+          "completion_tokens": 200,
+          "tok_s": 160.35,
+          "finish_reason": "length",
+          "text_sha256": "5331e3024737c79a6ef03053174e32db72e9eef929ec5e323ac97ed2b5286284",
+          "content_preview": "",
+          "reasoning_preview": "The user asks in Serbian: \"Explain briefly in 4 points why deterministic GPU inference (0-ULP batch invariance) is important for production AI systems.\"\n\nI shou"
+        }
+      ],
+      "mean_tok_s": 154.41
+    },
+    "b4_h2h": {
+      "wall_s": 0.9989,
+      "agg_tok_s": 384.44,
+      "b1_vs_b4_sha_mismatches": 3,
+      "total_requests": 4
+    }
+  },
+  "q8_llamacpp_mtp3": {
+    "tag": "q8_mtp3",
+    "status": "ok",
+    "boot_s": 10.36,
+    "health": {
+      "status": "ok"
+    },
+    "vram_used_loaded_mib": 37251,
+    "coherence_b1": {
+      "runs": [
+        {
+          "elapsed_s": 1.0161,
+          "prompt_tokens": 56,
+          "completion_tokens": 200,
+          "tok_s": 196.83,
+          "finish_reason": "length",
+          "text_sha256": "24e3812f264a33996453c696ed6ccc92edb4584d2e54f7eee36568dcd4990615",
+          "content_preview": "",
+          "reasoning_preview": "The user wants a concise Python function to merge overlapping intervals, plus a short example. Let me write clean code.\n\nStandard approach: sort by start, then "
+        },
+        {
+          "elapsed_s": 0.8081,
+          "prompt_tokens": 73,
+          "completion_tokens": 200,
+          "tok_s": 247.49,
+          "finish_reason": "length",
+          "text_sha256": "2d2e1cec3df6a333aa5e288759432d77291eda43e9027c3b4c8684087faaf2b7",
+          "content_preview": "## Step 1: Tokens from the first group\n\n3 batches \u00d7 17 requests = **51 requests**\n\n51 requests \u00d7 64 tokens = **3,264 tokens**\n\n*(Check: 51 \u00d7 6",
+          "reasoning_preview": "3 batches of 17 requests = 51 requests. 4 batches of 23 = 92 requests. Total = 143 requests. \u00d7 64 tokens = 9152.\n\n143 \u00d7 64 = 9152. Let me verify: 143 \u00d7 64 = 143"
+        },
+        {
+          "elapsed_s": 1.0296,
+          "prompt_tokens": 69,
+          "completion_tokens": 200,
+          "tok_s": 194.24,
+          "finish_reason": "length",
+          "text_sha256": "860853c012671e8e24b27ee237d93d3092a2dea94aa1094fb398ac356eb7b62e",
+          "content_preview": "",
+          "reasoning_preview": "The user asks in Serbian: \"Explain briefly in 4 points why deterministic GPU inference (0-ULP batch invariance) is important for production AI systems.\"\n\nI shou"
+        }
+      ],
+      "mean_tok_s": 210.25
+    },
+    "b4_h2h": {
+      "wall_s": 3.2624,
+      "agg_tok_s": 117.7,
+      "b1_vs_b4_sha_mismatches": 2,
+      "total_requests": 4
+    }
+  }
+}

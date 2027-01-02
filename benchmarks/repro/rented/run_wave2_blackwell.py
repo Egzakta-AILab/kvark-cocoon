@@ -197,6 +197,7 @@ def main() -> int:
     ap.add_argument("--vram-gb", type=int, default=32)
     ap.add_argument("--rounds", type=int, default=9, help="Amendment 7 A2 bands-2 rounds (default 9; 21 for second-look)")
     ap.add_argument("--reps-per-round", type=int, default=3, help="Amendment 7 A2 measurements per metric per round (default 3)")
+    ap.add_argument("--include-b8", action="store_true", help="Include B=8 Enterprise + parallel opponents on <=16 GB cards (e.g. RTX 5070 12 GB)")
     args = ap.parse_args()
 
     out = pathlib.Path(f"/tmp/out/{args.stage}")
@@ -234,11 +235,11 @@ def main() -> int:
             dl_file(f"https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/3260a77d6f04/{fn}", gguf_dir / pathlib.Path(fn).name)
         gguf_main = str(gguf_dir / "Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf")
         gguf_draft = str(gguf_dir / "dflash-Qwen4-35B-A3B-Q4_K_M.gguf")
-        batches = "1" if args.vram_gb <= 16 else "1,8"
-        max_b = "1" if args.vram_gb <= 16 else "8"
+        include_b8 = args.include_b8 or (args.vram_gb > 16)
+        batches = "1,8" if include_b8 else "1"
+        max_b = "8" if include_b8 else "1"
         cocoon_env_base = {"COCOON_QWEN4_MTP": "0"}
-        if args.vram_gb <= 16:
-            cocoon_env_base["COCOON_RAM_SLOTS"] = "10240"
+        df_quant_lbl = "NVFP4-g16+DFlash2-nvfp4" if args.vram_gb <= 16 else "NVFP4-g16+DFlash2-fp8"
         # Amendment 7 H1/H2: B=1 cells use Core (--no-default-features); B=8 cells use Enterprise
         specs = [
             {
@@ -249,12 +250,12 @@ def main() -> int:
             },
             {
                 "key": "cocoon_best", "engine": "cocoon", "mode": "best", "edition": "core", "cargo_features": [],
-                "quant": "NVFP4-g16+DFlash2-nvfp4", "batches": "1", "weights_path": str(nvfp4_dir), "bin": cocoon_core,
+                "quant": df_quant_lbl, "batches": "1", "weights_path": str(nvfp4_dir), "bin": cocoon_core,
                 "cmd": [cocoon_core, "--model", str(nvfp4_dir), "--profile", "attested", "--max-seq", "4096", "--host", "127.0.0.1", "--port", str(PORT), "--no-ledger"],
-                "env": dict(cocoon_env_base, COCOON_DFLASH2_DIR=str(df_dir), COCOON_DFLASH2_PREC="nvfp4", COCOON_DFLASH2_GOVERNOR="1"),
+                "env": dict(cocoon_env_base, COCOON_DFLASH2_DIR=str(df_dir), COCOON_DFLASH2_GOVERNOR="1"),
             },
         ]
-        if args.vram_gb > 16:
+        if include_b8:
             specs.extend([
                 {
                     "key": "cocoon_off_b8", "engine": "cocoon", "mode": "off", "edition": "enterprise", "cargo_features": ["enterprise"],
@@ -264,43 +265,49 @@ def main() -> int:
                 },
                 {
                     "key": "cocoon_best_b8", "engine": "cocoon", "mode": "best", "edition": "enterprise", "cargo_features": ["enterprise"],
-                    "quant": "NVFP4-g16+DFlash2-nvfp4", "batches": "8", "weights_path": str(nvfp4_dir), "bin": cocoon_ent,
+                    "quant": df_quant_lbl, "batches": "8", "weights_path": str(nvfp4_dir), "bin": cocoon_ent,
                     "cmd": [cocoon_ent, "--model", str(nvfp4_dir), "--profile", "attested", "--max-batch", "8", "--max-seq", "4096", "--host", "127.0.0.1", "--port", str(PORT), "--no-ledger"],
-                    "env": dict(cocoon_env_base, COCOON_DFLASH2_DIR=str(df_dir), COCOON_DFLASH2_PREC="nvfp4", COCOON_DFLASH2_GOVERNOR="1"),
+                    "env": dict(cocoon_env_base, COCOON_DFLASH2_DIR=str(df_dir), COCOON_DFLASH2_GOVERNOR="1"),
                 },
             ])
+        llama_ctx = ("20480" if args.vram_gb <= 12 else "32768") if include_b8 else "4096"
         if llama_bin:
+            llama_env_off = {"LD_LIBRARY_PATH": f"{llama_dir}:{os.environ.get('LD_LIBRARY_PATH', '')}"}
+            llama_env_best = dict(llama_env_off)
+            if args.vram_gb <= 16:
+                llama_env_best["GGML_CUDA_DISABLE_GRAPHS"] = "1"
             specs.extend([
                 {
                     "key": "llama_cpp_off", "engine": "llama.cpp", "mode": "off", "edition": "shipped", "cargo_features": [],
                     "quant": "UD-Q4_K_M", "batches": batches, "weights_path": str(gguf_dir), "bin": llama_bin,
                     "version": (opp.get("llama_cpp") or {}).get("version", ""),
-                    "cmd": [llama_bin, "-m", gguf_main, "--host", "127.0.0.1", "--port", str(PORT), "-c", "4096" if args.vram_gb <= 16 else "32768", "-np", max_b, "--fit", "on", "--spec-type", "none", "--reasoning-budget", "0"],
-                    "env": {"LD_LIBRARY_PATH": f"{llama_dir}:{os.environ.get('LD_LIBRARY_PATH', '')}"},
+                    "cmd": [llama_bin, "-m", gguf_main, "--host", "127.0.0.1", "--port", str(PORT), "-c", llama_ctx, "-np", max_b, "--fit", "on", "--spec-type", "none", "--reasoning-budget", "0"],
+                    "env": llama_env_off,
                 },
                 {
                     "key": "llama_cpp_best", "engine": "llama.cpp", "mode": "best", "edition": "shipped", "cargo_features": [],
                     "quant": "UD-Q4_K_M+DFlash2-Q4_K_M", "batches": batches, "weights_path": str(gguf_dir), "bin": llama_bin,
                     "version": (opp.get("llama_cpp") or {}).get("version", ""),
                     "fallback_cmd": [llama_bin, "-m", gguf_main, "--host", "127.0.0.1", "--port", str(PORT), "-c", "4096", "-np", "1", "--fit", "on", "--spec-type", "draft-dflash2", "--spec-draft-model", gguf_draft, "--spec-draft-n-max", "7", "--reasoning-budget", "0"],
-                    "cmd": [llama_bin, "-m", gguf_main, "--host", "127.0.0.1", "--port", str(PORT), "-c", "4096" if args.vram_gb <= 16 else "32768", "-np", max_b, "--fit", "on", "--spec-type", "draft-dflash2", "--spec-draft-model", gguf_draft, "--spec-draft-n-max", "7", "--reasoning-budget", "0"],
-                    "env": {"LD_LIBRARY_PATH": f"{llama_dir}:{os.environ.get('LD_LIBRARY_PATH', '')}"},
+                    "cmd": [llama_bin, "-m", gguf_main, "--host", "127.0.0.1", "--port", str(PORT), "-c", llama_ctx, "-np", max_b, "--fit", "on", "--spec-type", "draft-dflash2", "--spec-draft-model", gguf_draft, "--spec-draft-n-max", "7", "--reasoning-budget", "0"],
+                    "env": llama_env_best,
                 },
             ])
         if flyx_bin:
+            flyx_sess = ["--sessions", "8"] if include_b8 else []
             specs.extend([
                 {
                     "key": "flyx_off", "engine": "flyx", "mode": "off", "edition": "shipped", "cargo_features": [],
                     "quant": "UD-Q4_K_M", "batches": batches, "weights_path": str(gguf_dir), "bin": flyx_bin,
                     "version": (opp.get("flyx") or {}).get("version", ""),
-                    "cmd": [flyx_bin, "serve", gguf_main, "--host", "127.0.0.1", "--port", str(PORT), "--ctx", "4096", "--no-monitor", "--no-browser", "--no-spec", "--no-lookup", "--no-think"],
+                    "cmd": [flyx_bin, "serve", gguf_main, "--host", "127.0.0.1", "--port", str(PORT), "--ctx", "4096", *flyx_sess, "--no-monitor", "--no-browser", "--no-spec", "--no-lookup", "--no-think"],
                     "env": {},
                 },
                 {
                     "key": "flyx_best", "engine": "flyx", "mode": "best", "edition": "shipped", "cargo_features": [],
                     "quant": "UD-Q4_K_M+DFlash2-Q4_K_M", "batches": batches, "weights_path": str(gguf_dir), "bin": flyx_bin,
                     "version": (opp.get("flyx") or {}).get("version", ""),
-                    "cmd": [flyx_bin, "serve", gguf_main, "--host", "127.0.0.1", "--port", str(PORT), "--ctx", "4096", "--no-monitor", "--no-browser", "--no-think", "--drafter", "dflash2", "--drafter-file", gguf_draft],
+                    "cmd": [flyx_bin, "serve", gguf_main, "--host", "127.0.0.1", "--port", str(PORT), "--ctx", "4096", *flyx_sess, "--no-monitor", "--no-browser", "--no-think", "--drafter", "dflash2", "--drafter-file", gguf_draft],
                     "env": {},
                 },
             ])
@@ -504,6 +511,54 @@ def main() -> int:
             "--axis", "placement",
             "--out", str(out / "placement_invariance.json"),
         ], check=True)
+
+    # 3b. Non-empty-SHA Rashomon K1 vs K8 batch-invariance probe (enable_thinking=False)
+    rash_path = out / "rashomon_k1_k8.json"
+    if cocoon_sp and not rash_path.is_file():
+        empty_sha = hashlib.sha256(b"").hexdigest()
+        rash_cmd = [cocoon_ent, "--model", cocoon_sp["weights_path"], "--profile", "attested", "--max-batch", "8", "--max-seq", "4096", "--host", "127.0.0.1", "--port", str(PORT), "--no-ledger"]
+        proc, _, mid = start_server("cocoon_rashomon", rash_cmd, dict(cocoon_sp["env"]), out / "boot_rashomon.log")
+        try:
+            prompts = [
+                f"Explain step {i} of building a deterministic GPU inference engine in two concise sentences."
+                for i in range(8)
+            ]
+            def _ask(p_txt: str) -> tuple[str, str]:
+                body = json.dumps({
+                    "model": mid,
+                    "messages": [{"role": "user", "content": p_txt}],
+                    "max_tokens": 48,
+                    "temperature": 0.0,
+                    "seed": 42,
+                    "chat_template_kwargs": {"enable_thinking": False},
+                }).encode("utf-8")
+                req = urllib.request.Request(f"http://127.0.0.1:{PORT}/v1/chat/completions", data=body, headers={"Content-Type": "application/json"})
+                with urllib.request.urlopen(req, timeout=120) as resp:
+                    jj = json.loads(resp.read().decode("utf-8"))
+                msg = (jj.get("choices") or [{}])[0].get("message") or {}
+                txt = (msg.get("content") or msg.get("reasoning_content") or "")
+                return hashlib.sha256(txt.encode("utf-8")).hexdigest(), txt[:80]
+            k1 = [_ask(p) for p in prompts]
+            with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
+                k8 = list(ex.map(_ask, prompts))
+            non_empty_ok = all(h != empty_sha for h, _ in k1) and all(h != empty_sha for h, _ in k8)
+            mismatches = sum(1 for (h1, _), (h8, _) in zip(k1, k8) if h1 != h8)
+            if not non_empty_ok:
+                raise RuntimeError("Rashomon K1xK8 produced empty output SHA!")
+            rash_rec = {
+                "prompts": len(prompts),
+                "max_tokens": 48,
+                "enable_thinking": False,
+                "mismatches": mismatches,
+                "non_empty_verified": non_empty_ok,
+                "k1_sha256": [h for h, _ in k1],
+                "k8_sha256": [h for h, _ in k8],
+                "sample_sha256_prefix": k1[0][0][:12],
+            }
+            rash_path.write_text(json.dumps(rash_rec, indent=2) + "\n", encoding="utf-8")
+            print(f"[RASHOMON K1xK8] mismatches={mismatches}/{len(prompts)} non_empty={non_empty_ok} sample={k1[0][0][:12]}", flush=True)
+        finally:
+            stop_server(proc)
 
     # 4. Strictly alternating bands-2 rounds (Amendment 7 A2: 9 rounds x 3 reps/metric, order flips each round)
     for rnd in range(args.rounds):

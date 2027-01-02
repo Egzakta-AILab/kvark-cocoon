@@ -8,7 +8,7 @@ portable installs of llama.cpp, FLYX, Basalt, and Strata in both win modes (`spe
 `cold_first_request`, GPU utilization sampling, weights manifest, and `cocoon-gates/bands-2`
 paired intervals and states.
 
-Strictly unsigned (`evidence_signature: null`, `verdict: "Pending controller decision"`, Rule R2).
+Strictly unsigned (`evidence_signature: null`, `verdict: "status: provisional"`, Rule R2).
 """
 from __future__ import annotations
 
@@ -494,6 +494,20 @@ def main() -> int:
 
     eff_pwr = round(statistics.median(gpu_pwr_vals), 1) if gpu_pwr_vals else gpu_def_pwr
     power_limited = eff_pwr < (gpu_def_pwr - 0.5)
+    d2_rec = {
+        "schema": "cocoon-d2/machine-record-v2",
+        "utc": utc_now(),
+        "gpu_count": 1,
+        "gpu_frac": 1.0,
+        "gpu_model": gpu_model,
+        "driver_version": driver_ver,
+        "gpu_pcie_link_gen": pcie_gen,
+        "gpu_pcie_link_width": pcie_width,
+        "gpu_power_limit_w": eff_pwr,
+        "gpu_default_power_limit_w": gpu_def_pwr,
+        "power_limited": power_limited,
+        "cool_to_temp_c": getattr(args, "cool_to_temp", 0),
+    }
     doc = {
         "schema": "cocoon-evidence/3",
         "experiment": "c2_laptop_rtx5070_8gb_bands2_c3",
@@ -506,12 +520,12 @@ def main() -> int:
         "edition": "core",
         "git_commit": cocoon_health.get("git_commit", ""),
         "engine_build_id": cocoon_health.get("engine_build_id", ""),
-        "dirty": bool(cocoon_health.get("git_dirty", False)),
+        "dirty": bool(cocoon_health.get("dirty", cocoon_health.get("git_dirty", False))),
         "binary_sha256": bin_shas.get("cocoon_off", ""),
         "numeric_profile_sha256": cocoon_health.get("numeric_profile_sha256", ""),
         "ptx_module_hashes": cocoon_health.get("ptx_module_hashes", {}),
         "batch_invariant": bool(cocoon_health.get("batch_invariant", False)),
-        "cocoon_env": {k: v for k, v in sorted(os.environ.items()) if k.startswith("COCOON_")},
+        "cocoon_env": {k: v for k, v in sorted(os.environ.items()) if k.startswith("COCOON_") and not k.startswith("COCOON_ARENA_B_TOOLS")},
         "command_line": "python3 benchmarks/repro/run_c2_laptop_bands2.py " + " ".join(sys.argv[1:]),
         "input_set_sha256": c2.sha256_file(pathlib.Path(args.mix_jsonl)),
         "weights_manifest": w_manifest,
@@ -523,6 +537,8 @@ def main() -> int:
         "gpu_power_limit_w": eff_pwr,
         "gpu_default_power_limit_w": gpu_def_pwr,
         "power_limited": power_limited,
+        "gpu_frac": 1.0,
+        "d2_machine_record": d2_rec,
         "scoreboard_eligible": not power_limited,
         "other_gpu_processes": [],
         "engine_records": engine_records,
@@ -531,7 +547,7 @@ def main() -> int:
         "bands_v2_state_counts": state_counts,
         "per_item": rounds_data,
         "evidence_signature": None,
-        "verdict": "Pending controller decision",
+        "verdict": "status: provisional",
         "utc_timestamp": utc_now(),
     }
     try:

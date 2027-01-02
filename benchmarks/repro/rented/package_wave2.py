@@ -190,6 +190,10 @@ def build_wave2_v3(
     pwr = float(gpu0.get("power_limit_w", 0) or 0)
     def_pwr = float(gpu0.get("default_power_limit_w", 0) or 0)
     pcie_w = int(gpu0.get("pcie_width", 0) or 0)
+    pcie_w_max = int(gpu0.get("pcie_width_max", 16) or 16)
+    gpu_name_s = str(gpu0.get("name", ""))
+    # RTX 5060 / 5060 Ti (GB206) physically wire 8 PCIe lanes even when a motherboard slot reports width_max=16.
+    req_pcie_w = 8 if "5060" in gpu_name_s else min(16, max(8, pcie_w_max))
     pcie_g = int(gpu0.get("pcie_gen_max", gpu0.get("pcie_gen", 0)) or 0)
     drift_info = summ.get("d3_drift_check") or {}
     drift_ok = bool(drift_info.get("pass_le_3pct", False))
@@ -197,7 +201,7 @@ def build_wave2_v3(
     labels = []
     if d2.get("gpu_frac", 0) != 1.0:
         labels.append("partial_machine")
-    if pcie_w < 16:
+    if pcie_w < req_pcie_w:
         labels.append(f"pcie_x{pcie_w}")
     if pcie_g < 4:
         labels.append(f"pcie_gen{pcie_g}")
@@ -205,7 +209,7 @@ def build_wave2_v3(
         labels.append("power_limited")
     if not drift_ok:
         labels.append("drift_gt_3pct")
-    eligible = (d2.get("gpu_frac") == 1.0) and (pcie_w >= 16) and (pwr >= def_pwr or def_pwr == 0) and drift_ok
+    eligible = (d2.get("gpu_frac") == 1.0) and (pcie_w >= req_pcie_w) and (pwr >= def_pwr or def_pwr == 0) and drift_ok
 
     engines = summ.get("active_engines") or []
     n_rounds = int(summ.get("rounds", 9))
@@ -219,7 +223,8 @@ def build_wave2_v3(
         if rs:
             rounds_by_eng[eng] = rs
 
-    engine_records = summ.get("engine_records") or {}
+    raw_er = summ.get("engine_records") or {}
+    engine_records = {k: v for k, v in raw_er.items() if k in engines}
     for eng in engines:
         b1f = load_json(sdir / f"b1_{eng}.json")
         if b1f:
@@ -390,6 +395,7 @@ def build_wave2_v3(
                 }
 
     placement = load_json(sdir / "placement_invariance.json")
+    rashomon = load_json(sdir / "rashomon_k1_k8.json")
     d4_dump = load_json(sdir / "dump_vram_default.json") if stage == "qwen4" else load_json(sdir / "dump_d4.json")
     primary_manifest = (
         manifests.get(f"manifest_{stage}_nvfp4")
@@ -491,6 +497,7 @@ def build_wave2_v3(
         "banded_comparisons": banded_comparisons,
         "c2_equal_bits_quality_500": c2_quality,
         "placement_invariance": placement,
+        "rashomon_k1_k8": rashomon,
         "d4_cross_machine_dump_summary": d4_summary,
         "per_item": per_item,
         "verdict": "Pending controller decision",

@@ -29,6 +29,35 @@ use std::path::Path;
 use std::time::Instant;
 
 const MAX_BATCH: usize = 8;
+const GEMMA4_BATCH_KV_HEADROOM_BYTES: usize = 2 * 1024 * 1024 * 1024; // 2 GiB safety headroom
+
+/// Pure VRAM-budget continuous-batch cap selector.
+///
+/// Proved in `proofs/gemma4_splitkv_portable_safety.lean` (`autoBatchCap_bounds` &
+/// `autoBatchCap_fits_vram`):
+/// - Always returns `eff` in `1..=wanted` (with `wanted = MAX_BATCH` when `req_cap == 0`).
+/// - When `eff == 1`, `batch_prepare_with_cap` reuses `self.kv_single` directly (`+0.00 GiB`).
+/// - When `eff > 1`, guarantees `eff * per_slot_kv_bytes + headroom_bytes <= free_vram_bytes`.
+pub(crate) fn gemma4_auto_batch_cap(
+    req_cap: usize,
+    max_batch: usize,
+    free_vram_bytes: usize,
+    per_slot_kv_bytes: usize,
+    headroom_bytes: usize,
+) -> usize {
+    let cap_hi = max_batch.max(1);
+    let wanted = if req_cap == 0 {
+        cap_hi
+    } else {
+        req_cap.clamp(1, cap_hi)
+    };
+    if wanted <= 1 || per_slot_kv_bytes == 0 {
+        return wanted;
+    }
+    let avail = free_vram_bytes.saturating_sub(headroom_bytes);
+    let fit = avail / per_slot_kv_bytes;
+    wanted.min(fit).max(1)
+}
 
 #[derive(Debug, Clone)]
 pub struct Gemma4Config {
@@ -62,13 +91,28 @@ impl Gemma4Config {
         if !p.exists() {
             return false;
         }
-        if let Ok(txt) = fs::read_to_string(p) {
-            return txt.contains("\"gemma4\"")
-                || txt.contains("\"gemma4_text\"")
-                || txt.contains("Gemma4ForConditionalGeneration")
-                || txt.contains("Gemma4ForCausalLM");
+        let Ok(txt) = fs::read_to_string(p) else {
+            return false;
+        };
+        let is_g4 = txt.contains("\"gemma4\"")
+            || txt.contains("\"gemma4_text\"")
+            || txt.contains("Gemma4ForConditionalGeneration")
+            || txt.contains("Gemma4ForCausalLM");
+        if !is_g4 {
+            return false;
         }
-        false
+        // Dense Gemma-4 (e.g. Gemma-4-31B-IT) runs on flagship Gemma4Engine.
+        // Gemma-4 MoE (26B-A4B), PLE (E2B/E4B), and KV-shared variants route to BlockEngine B3 (L1).
+        if let Ok(root) = parse_json(&txt) {
+            let tc = root.get("text_config").unwrap_or(&root);
+            let moe = tc.get("enable_moe_block").and_then(|v| v.as_bool()).unwrap_or(false);
+            let ple = tc.get("hidden_size_per_layer_input").and_then(|v| v.as_u64()).unwrap_or(0) > 0;
+            let kvs = tc.get("num_kv_shared_layers").and_then(|v| v.as_u64()).unwrap_or(0) > 0;
+            if moe || ple || kvs {
+                return false;
+            }
+        }
+        true
     }
 
     pub fn from_dir(dir: &Path) -> Result<Self, BackendError> {
@@ -307,6 +351,8 @@ pub struct Gemma4Engine {
     d_h: CuDevicePtr,
     d_xn: CuDevicePtr,
     d_bf16_x: CuDevicePtr,
+    d_splitkv_scratch: CuDevicePtr,
+    splitkv_scratch_cap_f32: usize,
     d_q_in: CuDevicePtr,
     d_k_in: CuDevicePtr,
     d_v_in: CuDevicePtr,
@@ -738,6 +784,15 @@ impl Gemma4Engine {
         } else {
             0
         };
+        // Portable sm_80+ Split-KV scratch for non-Hopper GPUs (8.03 MiB, proved in
+        // proofs/gemma4_splitkv_portable_safety.lean for M <= 8, nq <= 32, hd <= 512, S = 16).
+        let (d_splitkv_scratch, splitkv_scratch_cap_f32) =
+            if !nv.use_hopper_wgmma && nv.fn_g4_gqa_attn_dec_splitkv_sm80.is_some() {
+                let cap_f32 = 2_105_344usize;
+                (alloc_bytes(cap_f32 * 4, &mut owned_ptrs, &mut vram_bytes)?, cap_f32)
+            } else {
+                (0, 0)
+            };
         let d_q_in = alloc_bytes(prefill_chunk * max_q * 4, &mut owned_ptrs, &mut vram_bytes)?;
         let d_k_in = alloc_bytes(prefill_chunk * max_kv * 4, &mut owned_ptrs, &mut vram_bytes)?;
         let d_v_in = alloc_bytes(prefill_chunk * max_kv * 4, &mut owned_ptrs, &mut vram_bytes)?;
@@ -794,6 +849,8 @@ impl Gemma4Engine {
             d_h,
             d_xn,
             d_bf16_x,
+            d_splitkv_scratch,
+            splitkv_scratch_cap_f32,
             d_q_in,
             d_k_in,
             d_v_in,
@@ -1058,7 +1115,9 @@ impl Gemma4Engine {
 
             // 4. Zero-atomic fixed-order GQA Attention:
             //    - Prefill d=256 (M>=32): Hopper WGMMA FlashAttention-3 (+ fused BF16 mirror)
-            //    - Decode (M<=8, d=256|512): Hopper S=16 Split-KV (+ fused BF16 mirror)
+            //    - Decode (M<=8, d=256|512): Hopper S=16 Split-KV (+ fused BF16 mirror), OR
+            //      portable sm_80+ S=16 Split-KV on Blackwell/Ada/Ampere (d_splitkv_scratch != 0).
+            let mut attn_done = false;
             let mut attn_bf16_ready = false;
             if !is_batched && m >= 32 && hd == 256 && self.d_bf16_x != 0 {
                 if self.nv.launch_g4_wgmma_flash_prefill_d256(
@@ -1074,9 +1133,11 @@ impl Gemma4Engine {
                     window,
                     self.stream,
                 )? {
+                    attn_done = true;
                     attn_bf16_ready = true;
                 }
-            } else if m <= 8 && (hd == 256 || hd == 512) && self.d_bf16_x != 0 {
+            }
+            if !attn_done && m <= 8 && (hd == 256 || hd == 512) && self.d_bf16_x != 0 {
                 if self.nv.launch_g4_gqa_attn_dec_splitkv(
                     self.d_q_out,
                     d_kc,
@@ -1093,10 +1154,34 @@ impl Gemma4Engine {
                     is_batched,
                     self.stream,
                 )? {
+                    attn_done = true;
                     attn_bf16_ready = true;
                 }
             }
-            if !attn_bf16_ready {
+            if !attn_done && m <= 8 && (hd == 256 || hd == 512) && self.d_splitkv_scratch != 0 {
+                if self.nv.launch_g4_gqa_attn_dec_splitkv_portable(
+                    self.d_q_out,
+                    d_kc,
+                    d_vc,
+                    self.d_attn_out,
+                    self.d_bf16_x,
+                    d_meta,
+                    self.d_splitkv_scratch,
+                    self.splitkv_scratch_cap_f32,
+                    m_u32,
+                    nq,
+                    nkv,
+                    hd,
+                    window,
+                    kv.kv_slot_stride,
+                    is_batched,
+                    self.stream,
+                )? {
+                    attn_done = true;
+                    attn_bf16_ready = self.d_bf16_x != 0;
+                }
+            }
+            if !attn_done {
                 self.nv.launch_g4_gqa_attn(
                     self.d_q_out,
                     d_kc,
@@ -1112,6 +1197,8 @@ impl Gemma4Engine {
                     is_batched,
                     self.stream,
                 )?;
+            }
+            if !attn_bf16_ready {
                 self.prep_x_bf16(self.d_attn_out, m_u32, q_dim)?;
             }
 
@@ -1628,10 +1715,41 @@ impl Gemma4Engine {
         if !self.kv_batch.is_empty() {
             return Ok(self.batch_cap.max(1));
         }
-        let eff_batch = if req_max_batch == 0 {
+        let wanted = if req_max_batch == 0 {
             MAX_BATCH
         } else {
             req_max_batch.clamp(1, MAX_BATCH)
+        };
+        let per_slot_kv_bytes: usize = self
+            .layers
+            .iter()
+            .map(|layer| {
+                let hd = self.cfg.layer_head_dim(layer.is_full);
+                let nkv = self.cfg.layer_nkv(layer.is_full);
+                self.max_seq
+                    .saturating_mul(nkv)
+                    .saturating_mul(hd)
+                    .saturating_mul(4) // K + V BF16 (2 bytes each)
+            })
+            .fold(0usize, usize::saturating_add);
+        let eff_batch = if let Ok((free_bytes, _total_bytes)) = self.nv.drv.mem_get_info() {
+            let auto_cap = gemma4_auto_batch_cap(
+                req_max_batch,
+                MAX_BATCH,
+                free_bytes,
+                per_slot_kv_bytes,
+                GEMMA4_BATCH_KV_HEADROOM_BYTES,
+            );
+            if auto_cap < wanted {
+                eprintln!(
+                    "[cocoon-gemma4] Auto-clamped batch cap {wanted} -> {auto_cap} to fit {:.2} GiB free VRAM ({:.2} GiB/slot KV, 2.00 GiB headroom)",
+                    free_bytes as f64 / (1024.0 * 1024.0 * 1024.0),
+                    per_slot_kv_bytes as f64 / (1024.0 * 1024.0 * 1024.0),
+                );
+            }
+            auto_cap
+        } else {
+            wanted
         };
         let mut added = 0usize;
         if eff_batch == 1 {
@@ -1859,7 +1977,13 @@ impl Gemma4Engine {
                 "batch size {n_req} must be in 1..={MAX_BATCH}"
             )));
         }
-        self.batch_prepare()?;
+        let eff_cap = self.batch_prepare_with_cap(n_req)?;
+        if n_req > eff_cap {
+            return Err(BackendError::Shape(format!(
+                "batch size {n_req} exceeds VRAM-safe batch cap {eff_cap} (max_seq={})",
+                self.max_seq
+            )));
+        }
         for sid in 0..n_req {
             if reqs[sid].0.is_empty() {
                 return Err(BackendError::Shape("empty prompt in batch".into()));
@@ -1956,5 +2080,49 @@ impl Gemma4Engine {
             }
         }
         Ok((results, t_wall.elapsed().as_secs_f64() * 1000.0))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn gemma4_auto_batch_cap_fits_pro6000_h200_and_tight_vram() {
+        // Gemma-4-31B-IT at max_seq=8192: 50 sliding (16 KV * 256 hd * 4 B) + 10 full (4 KV * 512 hd * 4 B)
+        let per_slot_kv = 50 * (8192 * 16 * 256 * 4) + 10 * (8192 * 4 * 512 * 4);
+        assert_eq!(per_slot_kv, 7_381_975_040);
+
+        // 96 GiB RTX PRO 6000 WS (~29 GiB free after 65.13 GiB BF16 weights + kv_single)
+        let pro6000_free = 29 * 1024 * 1024 * 1024;
+        let cap_pro = gemma4_auto_batch_cap(
+            8,
+            MAX_BATCH,
+            pro6000_free,
+            per_slot_kv,
+            GEMMA4_BATCH_KV_HEADROOM_BYTES,
+        );
+        assert_eq!(cap_pro, 3);
+        assert!(cap_pro * per_slot_kv + GEMMA4_BATCH_KV_HEADROOM_BYTES <= pro6000_free);
+
+        // 141 GiB H200 (~75 GiB free) preserves full B=8 (and req_cap=0 defaults to MAX_BATCH)
+        let h200_free = 75 * 1024 * 1024 * 1024;
+        assert_eq!(
+            gemma4_auto_batch_cap(0, MAX_BATCH, h200_free, per_slot_kv, GEMMA4_BATCH_KV_HEADROOM_BYTES),
+            8
+        );
+
+        // Tight VRAM (~10 GiB free) falls back cleanly to B=1 (reusing kv_single at +0.00 GiB)
+        let tight_free = 10 * 1024 * 1024 * 1024;
+        assert_eq!(
+            gemma4_auto_batch_cap(8, MAX_BATCH, tight_free, per_slot_kv, GEMMA4_BATCH_KV_HEADROOM_BYTES),
+            1
+        );
+
+        // Explicit B=1 always succeeds regardless of free VRAM
+        assert_eq!(
+            gemma4_auto_batch_cap(1, MAX_BATCH, 0, per_slot_kv, GEMMA4_BATCH_KV_HEADROOM_BYTES),
+            1
+        );
     }
 }

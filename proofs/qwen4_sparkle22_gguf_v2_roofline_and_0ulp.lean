@@ -32,7 +32,7 @@ compiling PTX, running local `sm_120` microbenchmarks, or renting cloud GPU hard
        canonical `q4_tc_qsa_gqa_paged_splitk_fp8kv` for `k > 3`, and `sm_86` `Attested` Contig32 GDN alignment.
 -/
 
-namespace Cocoon.Qwen4.Sparkle22GgufV2
+namespace Hive.Qwen4.Sparkle22GgufV2
 
 -- ============================================================================
 -- 1. Zero-Requantization `Q8_0_SOA` Split Layout & Alignment Proofs
@@ -397,4 +397,4 @@ theorem v1131_reuse_x_and_ple_isolation :
     pleRowBytes PleFmt.ggufQ8_0 = 136 := by
   decide
 
-end Cocoon.Qwen4.Sparkle22GgufV2
+end Hive.Qwen4.Sparkle22GgufV2

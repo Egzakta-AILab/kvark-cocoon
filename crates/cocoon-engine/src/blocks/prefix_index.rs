@@ -1,6 +1,6 @@
-//! Enterprise Returning-Wave & High-Concurrency Prefix Cache Index (`blocks::prefix_index`).
+//! Returning-Wave & High-Concurrency Prefix Cache Index (`blocks::prefix_index`).
 //!
-//! Solves two enterprise-scale prefix-caching problems with zero external crates:
+//! Solves two high-concurrency prefix-caching problems with zero external crates:
 //! 1. **Generation-suffix boundary alignment (`reusable_prefix_end_pos` / `reusable_prefix_boundary`):**
 //!    Aligning `(prompt_len / 64) * 64` on raw chat prompts captures the trailing chat-template
 //!    generation suffix (`<|im_end|>\n<|im_start|>assistant\n<think>...`, ~5-7 tokens) into the

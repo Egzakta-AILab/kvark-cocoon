@@ -1,35 +1,49 @@
-//! Enterprise Multi-GPU Layer 1: Prefix-Aware Data-Parallel Router (`blocks::dp_router`).
+//! Multi-GPU Layer 1: Prefix-Aware Data-Parallel Router (`blocks::dp_router`) — **EXPERIMENTAL**.
+//!
+//! Status: **experimental** until benchmarked across two or more physical GPUs.
+//! Single-GPU emulated verification only (`topology_emulated: true`); makes no multi-GPU speed claims.
 //!
 //! Pure `std` HTTP/1.1 + SSE front door uniting `N` independent `cocoon-serve` engine replicas
 //! (one per GPU or TP island) behind a single `/v1` OpenAI/Anthropic endpoint:
-//! - **Prefix-aware consistent affinity:** FNV-1a 64-bit hash of the canonical prompt/messages
-//!   prefix routes returning conversations to the replica holding their KV prefix cache.
-//! - **Load-aware spillover:** background `/metrics` scraper tracks per-replica running/waiting
-//!   queue depth and KV occupancy; spills to the least-loaded healthy replica if the owner is
-//!   saturated (`inflight > min + slack` or `kv_pct >= 92%`).
+//! - **Prefix-aware consistent affinity:** FNV-1a 64-bit hash over the full canonical prefix
+//!   (all leading system/developer prompts plus the first user turn, or full `prompt`, with no 512 B cap)
+//!   routes returning turns to the replica holding their KV prefix cache while distributing distinct users
+//!   that share a long system prompt across replicas.
+//! - **Load-aware spillover:** background `/metrics` scraper (supporting Prometheus label sets,
+//!   `cocoon_kv_blocks_total - cocoon_kv_blocks_free`, DNS hostnames, and Bearer auth) tracks per-replica
+//!   running/waiting queue depth and KV occupancy; spills to the least-loaded healthy replica if the owner
+//!   is saturated (`inflight > min + slack` or `kv_pct >= 92%`).
 //! - **Pre-first-byte failover:** if connecting to the primary backend fails or resets before
 //!   HTTP headers arrive, automatically retries on the next healthy replica.
-//! - **Unified operational endpoints:** aggregates `/metrics` (exact `client_server_tok_ratio == 1.000`),
-//!   `/v1/spec_stats`, `/health`, `/v1/models`, and broadcasts `POST /reset_prefix_cache` to all replicas.
+//! - **Unified operational endpoints:** aggregates `/metrics`, `/v1/spec_stats`, `/health`,
+//!   and broadcasts admin-authenticated `POST /reset_prefix_cache` to all replicas.
 //!
-//! Zero external crates. Supports `topology_emulated: true` tagging for single-GPU verification.
+//! Zero external crates.
 
+use cocoon_format::json::{parse_json, JsonValue};
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
-use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::net::{SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
+const MAX_HEAD_LINE_BYTES: usize = 8 * 1024;
+const MAX_HEAD_BYTES: usize = 64 * 1024;
+const MAX_BODY_BYTES: usize = 16 * 1024 * 1024;
+const MAX_BACKEND_META_BYTES: u64 = 4 * 1024 * 1024;
+
 #[derive(Debug, Clone)]
 pub struct DpRouterConfig {
     pub host: String,
     pub port: u16,
-    pub backends: Vec<String>, // e.g. ["127.0.0.1:18101", "127.0.0.1:18102"]
+    pub backends: Vec<String>, // e.g. ["127.0.0.1:18101", "replica-0.local:18102"]
     pub affinity_slack: usize,
     pub kv_spill_pct: f64,
     pub topology_emulated: bool,
+    pub api_key: Option<String>,
+    pub admin_key: Option<String>,
 }
 
 impl DpRouterConfig {
@@ -89,9 +103,77 @@ impl BackendState {
     }
 }
 
+/// Constant-time byte slice equality for Bearer/API-key comparison (zero external crates).
+fn ct_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (&x, &y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
+fn bearer_matches(auth_header: Option<&str>, expected: &str) -> bool {
+    let Some(h) = auth_header else {
+        return false;
+    };
+    let Some(tok) = h
+        .strip_prefix("Bearer ")
+        .or_else(|| h.strip_prefix("bearer "))
+    else {
+        return false;
+    };
+    ct_eq(tok.trim().as_bytes(), expected.as_bytes())
+}
+
+fn header_value<'a>(headers: &'a [(String, String)], name: &str) -> Option<&'a str> {
+    headers
+        .iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case(name))
+        .map(|(_, v)| v.as_str())
+}
+
+fn check_router_api_auth(cfg: &DpRouterConfig, headers: &[(String, String)]) -> bool {
+    let Some(ref expected) = cfg.api_key else {
+        return true;
+    };
+    let auth = header_value(headers, "authorization");
+    let x_key = header_value(headers, "x-api-key");
+    bearer_matches(auth, expected)
+        || x_key
+            .map(|k| ct_eq(k.trim().as_bytes(), expected.as_bytes()))
+            .unwrap_or(false)
+}
+
+fn check_router_admin_auth(
+    cfg: &DpRouterConfig,
+    headers: &[(String, String)],
+) -> Result<(), (&'static str, &'static str)> {
+    let Some(ref expected) = cfg.admin_key else {
+        return Err((
+            "403 Forbidden",
+            "{\"error\":\"admin endpoint disabled; configure --admin-key or COCOON_ADMIN_KEY\"}",
+        ));
+    };
+    let auth = header_value(headers, "authorization");
+    if bearer_matches(auth, expected) {
+        Ok(())
+    } else {
+        Err((
+            "401 Unauthorized",
+            "{\"error\":\"invalid or missing admin bearer token\"}",
+        ))
+    }
+}
+
 /// Deterministic FNV-1a 64-bit hash for prefix affinity (zero external crates).
 pub fn fnv1a64(bytes: &[u8]) -> u64 {
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    fnv1a64_update(0xcbf2_9ce4_8422_2325, bytes)
+}
+
+fn fnv1a64_update(mut h: u64, bytes: &[u8]) -> u64 {
     for &b in bytes {
         h ^= b as u64;
         h = h.wrapping_mul(0x0100_0000_01b3);
@@ -99,43 +181,88 @@ pub fn fnv1a64(bytes: &[u8]) -> u64 {
     h
 }
 
-/// Extract a canonical prefix key from an OpenAI/Anthropic JSON request body so returning turns
-/// (which extend `messages[0..]` or `prompt`) hash to the exact same backend replica.
-pub fn extract_prefix_affinity_key(body: &[u8]) -> Option<u64> {
-    let text = std::str::from_utf8(body).ok()?;
-    // Look for first `"content":"..."` or `"prompt":"..."` string value; hash up to first 512 bytes
-    // of that prefix so multi-turn follow-ups sharing the system/turn-1 prompt hit the same replica.
-    for key in ["\"content\"", "\"prompt\""] {
-        if let Some(kpos) = text.find(key) {
-            let after = &text[kpos + key.len()..];
-            if let Some(colon) = after.find(':') {
-                let val_part = after[colon + 1..].trim_start();
-                if let Some(rest) = val_part.strip_prefix('"') {
-                    let mut end = 0usize;
-                    let mut esc = false;
-                    for (i, b) in rest.bytes().enumerate() {
-                        if esc {
-                            esc = false;
-                            continue;
-                        }
-                        if b == b'\\' {
-                            esc = true;
-                        } else if b == b'"' {
-                            end = i;
-                            break;
-                        }
-                        if i >= 512 {
-                            end = i;
-                            break;
-                        }
+fn hash_json_content_value(val: &JsonValue, h: &mut u64, wrote: &mut bool) {
+    match val {
+        JsonValue::String(s) if !s.is_empty() => {
+            *h = fnv1a64_update(*h, s.as_bytes());
+            *wrote = true;
+        }
+        JsonValue::Array(items) => {
+            for item in items {
+                if let Some(s) = item.as_str() {
+                    if !s.is_empty() {
+                        *h = fnv1a64_update(*h, s.as_bytes());
+                        *h = fnv1a64_update(*h, &[0x1f]);
+                        *wrote = true;
                     }
-                    if end > 0 {
-                        return Some(fnv1a64(&rest.as_bytes()[..end]));
+                } else if let Some(obj) = item.as_obj() {
+                    if let Some(t) = obj
+                        .get("text")
+                        .or_else(|| obj.get("content"))
+                        .and_then(|v| v.as_str())
+                    {
+                        if !t.is_empty() {
+                            *h = fnv1a64_update(*h, t.as_bytes());
+                            *h = fnv1a64_update(*h, &[0x1f]);
+                            *wrote = true;
+                        }
                     }
                 }
             }
         }
+        _ => {}
     }
+}
+
+/// Extract a canonical prefix key from an OpenAI/Anthropic JSON request body so returning turns
+/// (which extend `messages[0..]` or `prompt`) hash to the exact same backend replica.
+///
+/// Hashes the **full** leading system/developer prompt(s) plus the **full** first user turn
+/// (no 512-byte truncation), so:
+/// - Multi-turn follow-ups of one conversation preserve the exact same affinity key.
+/// - Distinct conversations that share a long (>512 B) system prompt distribute across replicas.
+/// - Raw `/v1/completions` `prompt` strings are hashed in full.
+pub fn extract_prefix_affinity_key(body: &[u8]) -> Option<u64> {
+    let text = std::str::from_utf8(body).ok()?;
+    let root = parse_json(text).ok()?;
+    let obj = root.as_obj()?;
+
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    let mut wrote = false;
+
+    if let Some(sys) = obj.get("system") {
+        h = fnv1a64_update(h, b"sys\x00");
+        hash_json_content_value(sys, &mut h, &mut wrote);
+    }
+
+    if let Some(msgs) = obj.get("messages").and_then(|v| v.as_arr()) {
+        for m in msgs {
+            let role = m.get("role").and_then(|v| v.as_str()).unwrap_or("user");
+            let is_sys = matches!(role, "system" | "developer");
+            if is_sys {
+                h = fnv1a64_update(h, b"sys\x00");
+                if let Some(c) = m.get("content") {
+                    hash_json_content_value(c, &mut h, &mut wrote);
+                }
+            } else {
+                h = fnv1a64_update(h, b"u0\x00");
+                h = fnv1a64_update(h, role.as_bytes());
+                h = fnv1a64_update(h, &[0x00]);
+                if let Some(c) = m.get("content") {
+                    hash_json_content_value(c, &mut h, &mut wrote);
+                }
+                break;
+            }
+        }
+        return if wrote { Some(h) } else { None };
+    }
+
+    if let Some(prompt) = obj.get("prompt") {
+        h = fnv1a64_update(h, b"prompt\x00");
+        hash_json_content_value(prompt, &mut h, &mut wrote);
+        return if wrote { Some(h) } else { None };
+    }
+
     None
 }
 
@@ -260,15 +387,48 @@ impl RouterRuntime {
     }
 }
 
-fn http_simple_request(addr: &str, method: &str, path: &str, timeout: Duration) -> Result<(u16, String), String> {
-    let sa: SocketAddr = addr.parse().map_err(|e| format!("bad addr {addr}: {e}"))?;
-    let mut s = TcpStream::connect_timeout(&sa, timeout).map_err(|e| format!("connect {addr}: {e}"))?;
+/// Resolve both `IP:port` literals and DNS `hostname:port` addresses and connect with timeout.
+pub fn connect_backend_timeout(addr: &str, timeout: Duration) -> Result<TcpStream, String> {
+    let addrs: Vec<SocketAddr> = addr
+        .to_socket_addrs()
+        .map_err(|e| format!("resolve {addr}: {e}"))?
+        .collect();
+    if addrs.is_empty() {
+        return Err(format!("resolve {addr}: no addresses returned"));
+    }
+    let mut last_err = String::new();
+    for sa in addrs {
+        match TcpStream::connect_timeout(&sa, timeout) {
+            Ok(s) => return Ok(s),
+            Err(e) => last_err = format!("connect {addr} ({sa}): {e}"),
+        }
+    }
+    Err(last_err)
+}
+
+fn http_simple_request(
+    addr: &str,
+    method: &str,
+    path: &str,
+    bearer_token: Option<&str>,
+    timeout: Duration,
+) -> Result<(u16, String), String> {
+    let mut s = connect_backend_timeout(addr, timeout)?;
     let _ = s.set_read_timeout(Some(timeout));
     let _ = s.set_write_timeout(Some(timeout));
-    let req = format!("{method} {path} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
-    s.write_all(req.as_bytes()).map_err(|e| format!("write {addr}: {e}"))?;
+    let mut req = format!("{method} {path} HTTP/1.1\r\nHost: {addr}\r\n");
+    if let Some(tok) = bearer_token {
+        if !tok.is_empty() {
+            req.push_str(&format!("Authorization: Bearer {tok}\r\n"));
+        }
+    }
+    req.push_str("Connection: close\r\nContent-Length: 0\r\n\r\n");
+    s.write_all(req.as_bytes())
+        .map_err(|e| format!("write {addr}: {e}"))?;
     let mut raw = Vec::new();
-    s.read_to_end(&mut raw).map_err(|e| format!("read {addr}: {e}"))?;
+    s.take(MAX_BACKEND_META_BYTES)
+        .read_to_end(&mut raw)
+        .map_err(|e| format!("read {addr}: {e}"))?;
     let text = String::from_utf8_lossy(&raw).to_string();
     let (hdrs, body) = text.split_once("\r\n\r\n").unwrap_or((&text, ""));
     let code = hdrs
@@ -280,33 +440,116 @@ fn http_simple_request(addr: &str, method: &str, path: &str, timeout: Duration) 
     Ok((code, body.to_string()))
 }
 
-fn parse_prom_metrics(body: &str) -> BTreeMap<String, f64> {
+/// Split a Prometheus text-format sample line into `(series_key, value_str)`,
+/// handling label blocks `{k="v with spaces"}` safely.
+fn split_prom_sample(line: &str) -> Option<(&str, &str)> {
+    let bytes = line.as_bytes();
+    if let Some(open) = line.find('{') {
+        let mut in_quotes = false;
+        let mut esc = false;
+        let mut close = None;
+        for (i, &b) in bytes.iter().enumerate().skip(open + 1) {
+            if esc {
+                esc = false;
+                continue;
+            }
+            if in_quotes {
+                if b == b'\\' {
+                    esc = true;
+                } else if b == b'"' {
+                    in_quotes = false;
+                }
+            } else if b == b'"' {
+                in_quotes = true;
+            } else if b == b'}' {
+                close = Some(i);
+                break;
+            }
+        }
+        let c = close?;
+        let key = line[..=c].trim();
+        let val = line[c + 1..].split_whitespace().next()?;
+        return Some((key, val));
+    }
+    let mut parts = line.split_whitespace();
+    Some((parts.next()?, parts.next()?))
+}
+
+pub fn parse_prom_metrics(body: &str) -> BTreeMap<String, f64> {
     let mut out = BTreeMap::new();
     for line in body.lines() {
         let l = line.trim();
         if l.is_empty() || l.starts_with('#') {
             continue;
         }
-        let mut parts = l.split_whitespace();
-        if let (Some(k), Some(v)) = (parts.next(), parts.next()) {
+        if let Some((k, v)) = split_prom_sample(l) {
             if let Ok(num) = v.parse::<f64>() {
-                out.insert(k.to_string(), num);
+                if num.is_finite() {
+                    *out.entry(k.to_string()).or_insert(0.0) += num;
+                }
             }
         }
     }
     out
 }
 
+/// Sum all series matching a Prometheus metric base name regardless of `{label=...}` tags.
+pub fn prom_metric_sum(metrics: &BTreeMap<String, f64>, base_name: &str) -> Option<f64> {
+    let mut found = false;
+    let mut sum = 0.0f64;
+    for (k, &v) in metrics {
+        let name = k.split('{').next().unwrap_or(k.as_str());
+        if name == base_name {
+            sum += v;
+            found = true;
+        }
+    }
+    if found {
+        Some(sum)
+    } else {
+        None
+    }
+}
+
+/// Compute `(kv_used_blocks, kv_total_blocks)` from Prometheus metrics.
+/// Prefers `cocoon_kv_blocks_total - cocoon_kv_blocks_free` (the metrics exported by `cocoon-serve`)
+/// and falls back to `cocoon_kv_blocks_used` if `free` is absent.
+pub fn compute_kv_used_blocks(metrics: &BTreeMap<String, f64>) -> (u64, u64) {
+    let total = prom_metric_sum(metrics, "cocoon_kv_blocks_total")
+        .unwrap_or(0.0)
+        .max(0.0) as u64;
+    let used = if let Some(free) = prom_metric_sum(metrics, "cocoon_kv_blocks_free") {
+        total.saturating_sub(free.max(0.0) as u64)
+    } else {
+        prom_metric_sum(metrics, "cocoon_kv_blocks_used")
+            .unwrap_or(0.0)
+            .max(0.0) as u64
+    };
+    (used, total)
+}
+
 fn poll_backend_health(rt: &Arc<RouterRuntime>) {
+    let api_key = rt.cfg.api_key.as_deref();
     for b in &rt.backends {
-        match http_simple_request(&b.addr, "GET", "/metrics", Duration::from_millis(800)) {
+        match http_simple_request(&b.addr, "GET", "/metrics", api_key, Duration::from_millis(800)) {
             Ok((200, body)) => {
                 b.healthy.store(true, Ordering::Relaxed);
                 let m = parse_prom_metrics(&body);
-                b.running.store(m.get("cocoon_requests_running").copied().unwrap_or(0.0) as usize, Ordering::Relaxed);
-                b.waiting.store(m.get("cocoon_requests_waiting").copied().unwrap_or(0.0) as usize, Ordering::Relaxed);
-                b.kv_used_blocks.store(m.get("cocoon_kv_blocks_used").copied().unwrap_or(0.0) as u64, Ordering::Relaxed);
-                b.kv_total_blocks.store(m.get("cocoon_kv_blocks_total").copied().unwrap_or(0.0) as u64, Ordering::Relaxed);
+                b.running.store(
+                    prom_metric_sum(&m, "cocoon_requests_running")
+                        .unwrap_or(0.0)
+                        .max(0.0) as usize,
+                    Ordering::Relaxed,
+                );
+                b.waiting.store(
+                    prom_metric_sum(&m, "cocoon_requests_waiting")
+                        .unwrap_or(0.0)
+                        .max(0.0) as usize,
+                    Ordering::Relaxed,
+                );
+                let (kv_used, kv_total) = compute_kv_used_blocks(&m);
+                b.kv_used_blocks.store(kv_used, Ordering::Relaxed);
+                b.kv_total_blocks.store(kv_total, Ordering::Relaxed);
             }
             _ => {
                 b.healthy.store(false, Ordering::Relaxed);
@@ -338,41 +581,127 @@ fn send_text_resp(stream: &mut TcpStream, status: &str, body: &str) {
     let _ = stream.flush();
 }
 
-fn read_http_request(stream: &mut TcpStream) -> Result<(String, String, Vec<(String, String)>, Vec<u8>), String> {
-    let mut reader = BufReader::new(&*stream);
-    let mut req_line = String::new();
-    let n = reader.read_line(&mut req_line).map_err(|e| e.to_string())?;
-    if n == 0 {
-        return Err("eof".into());
+enum ReadReqError {
+    Closed,
+    Http(&'static str, &'static str),
+}
+
+fn read_bounded_line<R: BufRead>(reader: &mut R, limit: usize) -> Result<Option<String>, ReadReqError> {
+    let mut raw = Vec::new();
+    loop {
+        let buf = reader.fill_buf().map_err(|_| ReadReqError::Closed)?;
+        if buf.is_empty() {
+            if raw.is_empty() {
+                return Ok(None);
+            }
+            break;
+        }
+        if let Some(pos) = buf.iter().position(|&b| b == b'\n') {
+            let take = pos + 1;
+            if raw.len() + take > limit {
+                return Err(ReadReqError::Http(
+                    "431 Request Header Fields Too Large",
+                    "{\"error\":\"HTTP header line exceeds 8 KiB limit\"}",
+                ));
+            }
+            raw.extend_from_slice(&buf[..take]);
+            reader.consume(take);
+            break;
+        }
+        if raw.len() + buf.len() > limit {
+            return Err(ReadReqError::Http(
+                "431 Request Header Fields Too Large",
+                "{\"error\":\"HTTP header line exceeds 8 KiB limit\"}",
+            ));
+        }
+        let n = buf.len();
+        raw.extend_from_slice(buf);
+        reader.consume(n);
     }
+    String::from_utf8(raw)
+        .map(Some)
+        .map_err(|_| ReadReqError::Http("400 Bad Request", "{\"error\":\"non-UTF8 HTTP header\"}"))
+}
+
+struct ParsedHttpHead {
+    method: String,
+    path: String,
+    headers: Vec<(String, String)>,
+    content_len: usize,
+}
+
+fn read_http_head<R: BufRead>(reader: &mut R) -> Result<ParsedHttpHead, ReadReqError> {
+    let Some(req_line) = read_bounded_line(reader, MAX_HEAD_LINE_BYTES)? else {
+        return Err(ReadReqError::Closed);
+    };
+    let mut head_bytes = req_line.len();
     let parts: Vec<&str> = req_line.split_whitespace().collect();
     if parts.len() < 2 {
-        return Err("malformed request line".into());
+        return Err(ReadReqError::Http(
+            "400 Bad Request",
+            "{\"error\":\"malformed HTTP request line\"}",
+        ));
     }
     let method = parts[0].to_string();
     let path = parts[1].to_string();
     let mut headers = Vec::new();
-    let mut content_len = 0usize;
+    let mut seen_cl: Option<usize> = None;
     loop {
-        let mut line = String::new();
-        let n = reader.read_line(&mut line).map_err(|e| e.to_string())?;
-        if n == 0 || line == "\r\n" || line == "\n" {
+        let Some(line) = read_bounded_line(reader, MAX_HEAD_LINE_BYTES)? else {
+            break;
+        };
+        head_bytes += line.len();
+        if head_bytes > MAX_HEAD_BYTES {
+            return Err(ReadReqError::Http(
+                "431 Request Header Fields Too Large",
+                "{\"error\":\"HTTP request headers exceed 64 KiB limit\"}",
+            ));
+        }
+        if line == "\r\n" || line == "\n" {
             break;
         }
         if let Some((k, v)) = line.split_once(':') {
             let kt = k.trim().to_string();
             let vt = v.trim().to_string();
             if kt.eq_ignore_ascii_case("content-length") {
-                content_len = vt.parse::<usize>().unwrap_or(0);
+                if vt.is_empty() || !vt.bytes().all(|b| b.is_ascii_digit()) {
+                    return Err(ReadReqError::Http(
+                        "400 Bad Request",
+                        "{\"error\":\"invalid Content-Length header\"}",
+                    ));
+                }
+                let parsed = vt.parse::<usize>().map_err(|_| {
+                    ReadReqError::Http(
+                        "400 Bad Request",
+                        "{\"error\":\"Content-Length overflow\"}",
+                    )
+                })?;
+                if let Some(prev) = seen_cl {
+                    if prev != parsed {
+                        return Err(ReadReqError::Http(
+                            "400 Bad Request",
+                            "{\"error\":\"conflicting duplicate Content-Length headers\"}",
+                        ));
+                    }
+                }
+                seen_cl = Some(parsed);
             }
             headers.push((kt, vt));
         }
     }
-    let mut body = vec![0u8; content_len];
-    if content_len > 0 {
-        reader.read_exact(&mut body).map_err(|e| e.to_string())?;
+    let content_len = seen_cl.unwrap_or(0);
+    if content_len > MAX_BODY_BYTES {
+        return Err(ReadReqError::Http(
+            "413 Payload Too Large",
+            "{\"error\":\"request body exceeds 16 MiB limit\"}",
+        ));
     }
-    Ok((method, path, headers, body))
+    Ok(ParsedHttpHead {
+        method,
+        path,
+        headers,
+        content_len,
+    })
 }
 
 fn proxy_request_with_failover(
@@ -389,14 +718,7 @@ fn proxy_request_with_failover(
     for (pos, idx) in order.into_iter().enumerate() {
         let b = &rt.backends[idx];
         tried += 1;
-        let sa: SocketAddr = match b.addr.parse() {
-            Ok(a) => a,
-            Err(_) => {
-                b.healthy.store(false, Ordering::Relaxed);
-                continue;
-            }
-        };
-        let mut up = match TcpStream::connect_timeout(&sa, Duration::from_secs(2)) {
+        let mut up = match connect_backend_timeout(&b.addr, Duration::from_secs(2)) {
             Ok(s) => s,
             Err(_) => {
                 b.healthy.store(false, Ordering::Relaxed);
@@ -478,11 +800,21 @@ fn proxy_request_with_failover(
 fn handle_client(rt: Arc<RouterRuntime>, mut stream: TcpStream) {
     let _ = stream.set_nodelay(true);
     let _ = stream.set_read_timeout(Some(Duration::from_secs(30)));
-    let Ok((method, path, headers, body)) = read_http_request(&mut stream) else {
-        return;
+    let mut reader = BufReader::new(match stream.try_clone() {
+        Ok(s) => s,
+        Err(_) => return,
+    });
+    let head = match read_http_head(&mut reader) {
+        Ok(h) => h,
+        Err(ReadReqError::Closed) => return,
+        Err(ReadReqError::Http(status, msg)) => {
+            send_json_resp(&mut stream, status, msg);
+            return;
+        }
     };
+    let route_path = head.path.split('?').next().unwrap_or(head.path.as_str());
 
-    if method == "GET" && path == "/health" {
+    if head.method == "GET" && route_path == "/health" {
         let mut reps = Vec::new();
         let mut healthy_n = 0usize;
         for (i, b) in rt.backends.iter().enumerate() {
@@ -502,7 +834,7 @@ fn handle_client(rt: Arc<RouterRuntime>, mut stream: TcpStream) {
         }
         let status = if healthy_n > 0 { "200 OK" } else { "503 Service Unavailable" };
         let body = format!(
-            "{{\"status\":\"{}\",\"role\":\"dp_router\",\"dp_replicas\":{},\"healthy_replicas\":{},\"topology_emulated\":{},\"replicas\":[{}]}}",
+            "{{\"status\":\"{}\",\"role\":\"dp_router\",\"status_maturity\":\"experimental\",\"multi_gpu_qualified\":false,\"dp_replicas\":{},\"healthy_replicas\":{},\"topology_emulated\":{},\"replicas\":[{}]}}",
             if healthy_n > 0 { "ok" } else { "degraded" },
             rt.backends.len(),
             healthy_n,
@@ -513,23 +845,29 @@ fn handle_client(rt: Arc<RouterRuntime>, mut stream: TcpStream) {
         return;
     }
 
-    if method == "POST" && path == "/reset_prefix_cache" {
+    if head.method == "POST" && route_path == "/reset_prefix_cache" {
+        if let Err((status, msg)) = check_router_admin_auth(&rt.cfg, &head.headers) {
+            send_json_resp(&mut stream, status, msg);
+            return;
+        }
         let mut handles = Vec::new();
         for b in &rt.backends {
             let addr = b.addr.clone();
+            let admin_tok = rt.cfg.admin_key.clone();
             handles.push(thread::spawn(move || {
-                http_simple_request(&addr, "POST", "/reset_prefix_cache", Duration::from_secs(5))
+                http_simple_request(
+                    &addr,
+                    "POST",
+                    "/reset_prefix_cache",
+                    admin_tok.as_deref(),
+                    Duration::from_secs(5),
+                )
             }));
         }
         let mut ok_n = 0usize;
-        let mut results = Vec::new();
         for h in handles {
-            match h.join() {
-                Ok(Ok((200, txt))) => {
-                    ok_n += 1;
-                    results.push(txt);
-                }
-                _ => results.push("{\"ok\":false}".to_string()),
+            if let Ok(Ok((200, _))) = h.join() {
+                ok_n += 1;
             }
         }
         let out = format!(
@@ -543,11 +881,22 @@ fn handle_client(rt: Arc<RouterRuntime>, mut stream: TcpStream) {
         return;
     }
 
-    if method == "GET" && path == "/metrics" {
+    // Enforce API key before reading request body or serving metrics/spec_stats/proxy routes.
+    if !check_router_api_auth(&rt.cfg, &head.headers) {
+        send_json_resp(
+            &mut stream,
+            "401 Unauthorized",
+            "{\"error\":{\"message\":\"invalid or missing API key\",\"type\":\"authentication_error\"}}",
+        );
+        return;
+    }
+
+    if head.method == "GET" && route_path == "/metrics" {
         let mut agg: BTreeMap<String, f64> = BTreeMap::new();
         let mut healthy_n = 0usize;
+        let api_tok = rt.cfg.api_key.as_deref();
         for b in &rt.backends {
-            if let Ok((200, txt)) = http_simple_request(&b.addr, "GET", "/metrics", Duration::from_secs(2)) {
+            if let Ok((200, txt)) = http_simple_request(&b.addr, "GET", "/metrics", api_tok, Duration::from_secs(2)) {
                 healthy_n += 1;
                 for (k, v) in parse_prom_metrics(&txt) {
                     *agg.entry(k).or_insert(0.0) += v;
@@ -574,7 +923,7 @@ fn handle_client(rt: Arc<RouterRuntime>, mut stream: TcpStream) {
         return;
     }
 
-    if method == "GET" && path == "/v1/spec_stats" {
+    if head.method == "GET" && route_path == "/v1/spec_stats" {
         let mut steps_total = 0u64;
         let mut spec_cycles = 0u64;
         let mut spec_steps_total = 0u64;
@@ -591,8 +940,9 @@ fn handle_client(rt: Arc<RouterRuntime>, mut stream: TcpStream) {
                 })
                 .unwrap_or(0)
         };
+        let api_tok = rt.cfg.api_key.as_deref();
         for b in &rt.backends {
-            if let Ok((200, txt)) = http_simple_request(&b.addr, "GET", "/v1/spec_stats", Duration::from_secs(2)) {
+            if let Ok((200, txt)) = http_simple_request(&b.addr, "GET", "/v1/spec_stats", api_tok, Duration::from_secs(2)) {
                 steps_total += extract_u64(&txt, "steps_total");
                 spec_cycles += extract_u64(&txt, "spec_cycles");
                 spec_steps_total += extract_u64(&txt, "spec_steps_total");
@@ -608,7 +958,7 @@ fn handle_client(rt: Arc<RouterRuntime>, mut stream: TcpStream) {
             0.0
         };
         let out = format!(
-            "{{\"dp_replicas\":{},\"topology_emulated\":{},\"steps_total\":{steps_total},\"spec_cycles\":{spec_cycles},\"spec_steps_total\":{spec_steps_total},\"drafted\":{drafted},\"accepted\":{accepted},\"emitted_spec_tokens\":{emitted_spec_tokens},\"mtp_active_step_share\":{share:.6},\"mean_accepted_length\":{mean_acc:.4}}}",
+            "{{\"dp_replicas\":{},\"status_maturity\":\"experimental\",\"topology_emulated\":{},\"steps_total\":{steps_total},\"spec_cycles\":{spec_cycles},\"spec_steps_total\":{spec_steps_total},\"drafted\":{drafted},\"accepted\":{accepted},\"emitted_spec_tokens\":{emitted_spec_tokens},\"mtp_active_step_share\":{share:.6},\"mean_accepted_length\":{mean_acc:.4}}}",
             rt.backends.len(),
             rt.cfg.topology_emulated
         );
@@ -616,10 +966,14 @@ fn handle_client(rt: Arc<RouterRuntime>, mut stream: TcpStream) {
         return;
     }
 
-    proxy_request_with_failover(&rt, &mut stream, &method, &path, &headers, &body);
+    let mut body = vec![0u8; head.content_len];
+    if head.content_len > 0 && reader.read_exact(&mut body).is_err() {
+        return;
+    }
+    proxy_request_with_failover(&rt, &mut stream, &head.method, &head.path, &head.headers, &body);
 }
 
-/// Start the blocking prefix-aware DP router HTTP front door.
+/// Start the blocking prefix-aware DP router HTTP front door (EXPERIMENTAL).
 pub fn run_dp_router(cfg: DpRouterConfig) -> Result<(), String> {
     if cfg.backends.is_empty() {
         return Err("DP router requires at least one backend (--dp-backends)".into());
@@ -638,12 +992,13 @@ pub fn run_dp_router(cfg: DpRouterConfig) -> Result<(), String> {
     });
 
     eprintln!(
-        "[cocoon-dp-router] Listening on http://{bind_addr} | replicas={} ({:?}) | affinity_slack={} | kv_spill={:.0}% | topology_emulated={}",
+        "[cocoon-dp-router] [EXPERIMENTAL — unmeasured on real multi-GPU hardware] Listening on http://{bind_addr} | replicas={} ({:?}) | affinity_slack={} | kv_spill={:.0}% | topology_emulated={} | auth={}",
         rt.backends.len(),
         cfg.backends,
         cfg.affinity_slack,
         cfg.kv_spill_pct,
-        cfg.topology_emulated
+        cfg.topology_emulated,
+        cfg.api_key.is_some()
     );
 
     for conn in listener.incoming() {
@@ -694,5 +1049,219 @@ mod tests {
         assert!(!aff4);
         assert_ne!(r4, r1);
         assert!(h_fail[r4]);
+    }
+
+    fn spawn_once_mock_server(
+        listener: TcpListener,
+        handler: impl FnOnce(String) -> String + Send + 'static,
+    ) -> thread::JoinHandle<()> {
+        let _ = listener.set_nonblocking(true);
+        thread::spawn(move || {
+            let deadline = Instant::now() + Duration::from_secs(3);
+            loop {
+                match listener.accept() {
+                    Ok((mut s, _)) => {
+                        let _ = s.set_nonblocking(false);
+                        let _ = s.set_read_timeout(Some(Duration::from_secs(2)));
+                        let mut buf = [0u8; 4096];
+                        let n = s.read(&mut buf).unwrap_or(0);
+                        let req = String::from_utf8_lossy(&buf[..n]).to_string();
+                        let resp = handler(req);
+                        let _ = s.write_all(resp.as_bytes());
+                        let _ = s.flush();
+                        return;
+                    }
+                    Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        if Instant::now() >= deadline {
+                            return;
+                        }
+                        thread::sleep(Duration::from_millis(5));
+                    }
+                    Err(_) => return,
+                }
+            }
+        })
+    }
+
+    #[test]
+    fn brief_b4_labeled_metrics_and_kv_total_minus_free_poll() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let srv = spawn_once_mock_server(listener, |_req| {
+            let body = concat!(
+                "# TYPE cocoon_requests_running gauge\n",
+                "cocoon_requests_running{model=\"qwen4 35b\"} 7\n",
+                "cocoon_requests_waiting{model=\"qwen4 35b\"} 3\n",
+                "cocoon_kv_blocks_total 1000\n",
+                "cocoon_kv_blocks_free 250\n",
+            );
+            format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                body.len(),
+                body
+            )
+        });
+        let cfg = DpRouterConfig {
+            host: "127.0.0.1".into(),
+            port: 0,
+            backends: vec![format!("localhost:{port}")],
+            affinity_slack: 4,
+            kv_spill_pct: 92.0,
+            topology_emulated: true,
+            api_key: None,
+            admin_key: None,
+        };
+        let rt = RouterRuntime::new(cfg);
+        poll_backend_health(&rt);
+        let _ = srv.join();
+
+        let b = &rt.backends[0];
+        assert!(
+            b.healthy.load(Ordering::Relaxed),
+            "DNS localhost backend must resolve and pass health"
+        );
+        assert_eq!(
+            b.running.load(Ordering::Relaxed),
+            7,
+            "must parse labeled cocoon_requests_running{{model=...}}"
+        );
+        assert_eq!(
+            b.waiting.load(Ordering::Relaxed),
+            3,
+            "must parse labeled cocoon_requests_waiting{{model=...}}"
+        );
+        assert_eq!(b.kv_total_blocks.load(Ordering::Relaxed), 1000);
+        assert_eq!(
+            b.kv_used_blocks.load(Ordering::Relaxed),
+            750,
+            "must compute kv_used = total - free"
+        );
+        assert!((b.kv_pct() - 75.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn brief_b4_authenticated_health_probe_admin_reset_and_experimental_status() {
+        // 1. Backend requiring Authorization: Bearer secret-api on /metrics
+        let backend_listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let backend_port = backend_listener.local_addr().unwrap().port();
+        let backend_srv = spawn_once_mock_server(backend_listener, |req| {
+            if req.contains("Authorization: Bearer secret-api") {
+                let body = "cocoon_requests_running{model=\"q\"} 2\ncocoon_kv_blocks_total 100\ncocoon_kv_blocks_free 60\n";
+                format!(
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                )
+            } else {
+                let body = "{\"error\":\"unauthorized\"}";
+                format!(
+                    "HTTP/1.1 401 Unauthorized\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                )
+            }
+        });
+        let cfg = DpRouterConfig {
+            host: "127.0.0.1".into(),
+            port: 0,
+            backends: vec![format!("127.0.0.1:{backend_port}")],
+            affinity_slack: 4,
+            kv_spill_pct: 92.0,
+            topology_emulated: true,
+            api_key: Some("secret-api".into()),
+            admin_key: Some("secret-admin".into()),
+        };
+        let rt = RouterRuntime::new(cfg);
+        poll_backend_health(&rt);
+        let _ = backend_srv.join();
+        assert!(
+            rt.backends[0].healthy.load(Ordering::Relaxed),
+            "authenticated backend must pass health poll when router api_key is configured"
+        );
+        assert_eq!(rt.backends[0].running.load(Ordering::Relaxed), 2);
+        assert_eq!(rt.backends[0].kv_used_blocks.load(Ordering::Relaxed), 40);
+
+        // 2. Verify router /health exposes experimental maturity and /reset_prefix_cache requires admin_key
+        let router_listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let router_addr = router_listener.local_addr().unwrap();
+        let rt_h = Arc::clone(&rt);
+        let h1 = thread::spawn(move || {
+            if let Ok((s, _)) = router_listener.accept() {
+                handle_client(Arc::clone(&rt_h), s);
+            }
+            if let Ok((s, _)) = router_listener.accept() {
+                handle_client(Arc::clone(&rt_h), s);
+            }
+            if let Ok((s, _)) = router_listener.accept() {
+                handle_client(Arc::clone(&rt_h), s);
+            }
+        });
+
+        // 2a. GET /health (public, reports status_maturity: experimental)
+        let (code, body) = http_simple_request(
+            &router_addr.to_string(),
+            "GET",
+            "/health",
+            None,
+            Duration::from_secs(2),
+        )
+        .unwrap();
+        assert_eq!(code, 200);
+        assert!(body.contains("\"status_maturity\":\"experimental\""), "{body}");
+        assert!(body.contains("\"multi_gpu_qualified\":false"), "{body}");
+
+        // 2b. POST /reset_prefix_cache without admin key -> 401
+        let (code, _) = http_simple_request(
+            &router_addr.to_string(),
+            "POST",
+            "/reset_prefix_cache",
+            None,
+            Duration::from_secs(2),
+        )
+        .unwrap();
+        assert_eq!(code, 401);
+
+        // 2c. GET /metrics without api key -> 401
+        let (code, _) = http_simple_request(
+            &router_addr.to_string(),
+            "GET",
+            "/metrics",
+            None,
+            Duration::from_secs(2),
+        )
+        .unwrap();
+        assert_eq!(code, 401);
+
+        let _ = h1.join();
+    }
+
+    #[test]
+    fn brief_b4_prefix_hash_not_capped_at_512_bytes_and_distributes_shared_system_prompt() {
+        let shared_sys = "S".repeat(1200);
+        let req_a_turn1 = format!(
+            "{{\"model\":\"qwen4\",\"messages\":[{{\"role\":\"system\",\"content\":\"{shared_sys}\"}},{{\"role\":\"user\",\"content\":\"Write an ELF parser in Rust.\"}}]}}"
+        );
+        let req_a_turn2 = format!(
+            "{{\"model\":\"qwen4\",\"messages\":[{{\"role\":\"system\",\"content\":\"{shared_sys}\"}},{{\"role\":\"user\",\"content\":\"Write an ELF parser in Rust.\"}},{{\"role\":\"assistant\",\"content\":\"Here is the parser.\"}},{{\"role\":\"user\",\"content\":\"Now add section headers.\"}}]}}"
+        );
+        let req_b_turn1 = format!(
+            "{{\"model\":\"qwen4\",\"messages\":[{{\"role\":\"system\",\"content\":\"{shared_sys}\"}},{{\"role\":\"user\",\"content\":\"Explain PostgreSQL MVCC vacuuming.\"}}]}}"
+        );
+        let h_a1 = extract_prefix_affinity_key(req_a_turn1.as_bytes()).unwrap();
+        let h_a2 = extract_prefix_affinity_key(req_a_turn2.as_bytes()).unwrap();
+        let h_b1 = extract_prefix_affinity_key(req_b_turn1.as_bytes()).unwrap();
+        assert_eq!(h_a1, h_a2, "same conversation turn 2 must preserve prefix affinity");
+        assert_ne!(
+            h_a1, h_b1,
+            "two conversations sharing a >512B system prompt must hash differently via first user turn"
+        );
+
+        let long_prompt_1 = format!("{{\"prompt\":\"{}ALPHA\"}}", "P".repeat(900));
+        let long_prompt_2 = format!("{{\"prompt\":\"{}BETA\"}}", "P".repeat(900));
+        assert_ne!(
+            extract_prefix_affinity_key(long_prompt_1.as_bytes()),
+            extract_prefix_affinity_key(long_prompt_2.as_bytes()),
+            "raw prompt affinity hash must not truncate at 512 bytes"
+        );
     }
 }

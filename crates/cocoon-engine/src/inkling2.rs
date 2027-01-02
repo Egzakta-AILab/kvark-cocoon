@@ -2767,8 +2767,8 @@ impl Inkling2Engine {
             )));
         }
 
-        // Core B=1 fast path uses `cache_single` + captured `self.decode_graph`
-        // (with in-graph embed_gather + rmsnorm, 0-ULP identical to Enterprise `cache_batch`).
+        // Single-stream B=1 fast path uses `cache_single` + captured `self.decode_graph`
+        // (with in-graph embed_gather + rmsnorm, 0-ULP identical to batched `cache_batch`).
         // Always reset recurrent ShortConv states cleanly for each independent generation
         self.reset_state()?;
 
@@ -3307,7 +3307,7 @@ impl Inkling2Engine {
         }
 
         let d_slot_ids = {
-            let bt = self.batch_graph_table.as_ref().unwrap();
+            let bt = self.batch_graph_table.as_mut().unwrap();
             for &sid in sids {
                 let p = bt.slot_pos[sid];
                 if p >= self.batch_kv_cap {

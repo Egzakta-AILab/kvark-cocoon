@@ -89,6 +89,15 @@ impl TokenEmbeddingBlock {
             let dst = d_out + ((i * self.hidden_size * 4) as u64);
             nv.launch_bf16_embed_row(d_embed_bf16, dst, clamped, h, stream)?;
         }
+        if (self.scale - 1.0).abs() > 1e-6 && !token_ids.is_empty() {
+            let total = (token_ids.len() * self.hidden_size) as u32;
+            let ok = nv.launch_blocks_vec_scale_inplace(d_out, total, self.scale, stream)?;
+            if !ok {
+                return Err(BackendError::Device(
+                    "TokenEmbeddingBlock scale kernel (blocks_vec_scale_inplace) unavailable".into(),
+                ));
+            }
+        }
         Ok(())
     }
 

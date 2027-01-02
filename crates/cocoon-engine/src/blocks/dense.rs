@@ -686,11 +686,14 @@ impl SwiGluMlpBlock {
                 DenseWeight::NvFp4 { d_w: dg, d_s: sg, scale2: s2g },
                 DenseWeight::NvFp4 { d_w: du, d_s: su, scale2: s2u },
             ) => {
+                // Item 2B (Lean 4 `proofs/item2_invariance_and_cloud_closing.lean` Theorem 1):
+                // Keep split gate+up prefill strictly phase-keyed (independent of runtime `m`)
+                // so short `B=1` prompts (`m < 64`) and packed `B=8` prefills (`m >= 64`) always
+                // execute the identical `S8-g64` (`sm_86`) / `FP8-g128` (`sm_89`) kernel path.
                 let use_ada_f16_split_gu = !nv.use_hopper_wgmma
                     && nv.mxf4_xq_cap == 0
                     && nv.fp16_x_cap > 0
                     && CocoonNvBackend::sm120_fast10_enabled()
-                    && m >= 64
                     && self.intermediate_size >= 256
                     && self.hidden_size % 64 == 0;
                 if nv.is_prefill_phase(m) && d_up_scratch != 0 && use_ada_f16_split_gu {

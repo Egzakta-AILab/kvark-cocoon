@@ -1,0 +1,69 @@
+{
+  "schema": "dual-brand-parity-manifest/1",
+  "policy": "1:1 identical Rust/PTX kernels, Lean 4 proofs, Model Factory, and benchmark evidence across LM Tek Hive and Kvark Cocoon (100% Apache-2.0, zero feature split).",
+  "paired_releases": {
+    "lmtek-hive": "1.15.0",
+    "kvark-cocoon": "1.0.0"
+  },
+  "strict_byte_identical_dirs": [
+    "proofs",
+    "docs/public/benchmarks",
+    "docs/public/conformance",
+    "docs/public/capacity",
+    "docs/public/logs",
+    "benchmarks"
+  ],
+  "strict_byte_identical_files": [
+    "LICENSE",
+    ".gitignore",
+    ".gitattributes",
+    "parity-manifest.json"
+  ],
+  "brand_only_assets": {
+    "lmtek-hive": [
+      "docs/public/assets/lmtek_hive_banner.png"
+    ],
+    "kvark-cocoon": [
+      "docs/public/assets/kvark_cocoon_banner.png",
+      "docs/public/assets/kvark_cocoon_banner_dark.png"
+    ]
+  },
+  "brand_rendered_files": [
+    "Cargo.toml",
+    "Cargo.lock",
+    "README.md",
+    "NOTICE",
+    "AGENT_INSTALL.md",
+    "CHANGELOG.md",
+    "KNOWN_ISSUES.md",
+    "SECURITY.md",
+    "CONTRIBUTING.md",
+    "docs/public/ARCHITECTURE.md",
+    "docs/public/BENCHMARKS.md",
+    "docs/public/FACTORY.md",
+    "docs/public/FIDELITY_AND_CAPACITY.md",
+    "docs/public/LEDGER_V3_MIGRATION.md",
+    "docs/public/ROADMAP.md",
+    "docs/public/SUPPORT_MATRIX.md",
+    "docs/public/cocoon_mental_model.html",
+    "scripts/install.sh",
+    "scripts/install.ps1",
+    ".github/ISSUE_TEMPLATE/bug_report.md",
+    ".github/workflows/ci.yml",
+    ".github/workflows/release.yml",
+    "crates/cocoon-batch/src/lib.rs",
+    "crates/cocoon-bench/Cargo.toml",
+    "crates/cocoon-engine/Cargo.toml",
+    "crates/cocoon-engine/src/blocks/block_engine/gpu.rs",
+    "crates/cocoon-horizon-calib/Cargo.toml",
+    "crates/cocoon-pack/Cargo.toml",
+    "crates/cocoon-rashomon/Cargo.toml",
+    "crates/cocoon-rashomon/src/main.rs",
+    "crates/cocoon-serve/Cargo.toml",
+    "crates/cocoon-serve/src/main.rs",
+    "crates/cocoon-serve-core/src/doctor.rs",
+    "crates/cocoon-serve-core/src/lib.rs",
+    "crates/cocoon-verify/Cargo.toml",
+    "crates/cocoon-verify/src/main.rs"
+  ]
+}

@@ -149,6 +149,9 @@ type FnCuMemcpyDtoDAsync =
     unsafe extern "C" fn(CuDevicePtr, CuDevicePtr, usize, CuStream) -> CuResult;
 type FnCuMemsetD8Async = unsafe extern "C" fn(CuDevicePtr, u8, usize, CuStream) -> CuResult;
 type FnCuStreamCreate = unsafe extern "C" fn(*mut CuStream, c_uint) -> CuResult;
+type FnCuStreamCreateWithPriority =
+    unsafe extern "C" fn(*mut CuStream, c_uint, c_int) -> CuResult;
+type FnCuCtxGetStreamPriorityRange = unsafe extern "C" fn(*mut c_int, *mut c_int) -> CuResult;
 type FnCuStreamDestroy = unsafe extern "C" fn(CuStream) -> CuResult;
 type FnCuStreamSynchronize = unsafe extern "C" fn(CuStream) -> CuResult;
 type FnCuStreamQuery = unsafe extern "C" fn(CuStream) -> CuResult;
@@ -341,6 +344,8 @@ pub struct CudaDriver {
     cu_memcpy_dtod_async: FnCuMemcpyDtoDAsync,
     cu_memset_d8_async: FnCuMemsetD8Async,
     cu_stream_create: FnCuStreamCreate,
+    cu_stream_create_with_priority: Option<FnCuStreamCreateWithPriority>,
+    cu_ctx_get_stream_priority_range: Option<FnCuCtxGetStreamPriorityRange>,
     cu_stream_destroy: FnCuStreamDestroy,
     cu_stream_synchronize: FnCuStreamSynchronize,
     cu_stream_query: Option<FnCuStreamQuery>,
@@ -736,6 +741,10 @@ impl CudaDriver {
             let cu_memcpy_dtod_async: FnCuMemcpyDtoDAsync = lib.sym("cuMemcpyDtoDAsync_v2")?;
             let cu_memset_d8_async: FnCuMemsetD8Async = lib.sym("cuMemsetD8Async")?;
             let cu_stream_create: FnCuStreamCreate = lib.sym("cuStreamCreate")?;
+            let cu_stream_create_with_priority: Option<FnCuStreamCreateWithPriority> =
+                lib.sym("cuStreamCreateWithPriority").ok();
+            let cu_ctx_get_stream_priority_range: Option<FnCuCtxGetStreamPriorityRange> =
+                lib.sym("cuCtxGetStreamPriorityRange").ok();
             let cu_stream_destroy: FnCuStreamDestroy = lib.sym("cuStreamDestroy_v2")?;
             let cu_stream_synchronize: FnCuStreamSynchronize = lib.sym("cuStreamSynchronize")?;
             let cu_stream_query: Option<FnCuStreamQuery> = lib.sym("cuStreamQuery").ok();
@@ -815,6 +824,8 @@ impl CudaDriver {
                 cu_memcpy_dtod_async,
                 cu_memset_d8_async,
                 cu_stream_create,
+                cu_stream_create_with_priority,
+                cu_ctx_get_stream_priority_range,
                 cu_stream_destroy,
                 cu_stream_synchronize,
                 cu_stream_query,
@@ -1122,7 +1133,13 @@ impl CudaDriver {
 
     pub fn create_context(&self, dev: CuDevice) -> Result<CuContext, BackendError> {
         let mut ctx = CuContext::null();
-        check(unsafe { (self.cu_ctx_create)(&mut ctx, 0, dev) }, "cuCtxCreate_v2")?;
+        // Use CU_CTX_SCHED_SPIN (1) for multi-GPU DP+EP (or explicit COCOON_CUDA_SPIN=1) so
+        // `cuStreamSynchronize` never puts worker threads to sleep under Linux `schedutil`!
+        let use_spin = std::env::var("COCOON_CUDA_SPIN").ok().as_deref() == Some("1")
+            || (std::env::var("COCOON_CUDA_SPIN").ok().as_deref() != Some("0")
+                && std::env::var("COCOON_DPEP_GPUS").ok().map(|s| !s.trim().is_empty()).unwrap_or(false));
+        let flags: c_uint = if use_spin { 1 } else { 0 };
+        check(unsafe { (self.cu_ctx_create)(&mut ctx, flags, dev) }, "cuCtxCreate_v2")?;
         Ok(ctx)
     }
 
@@ -1388,6 +1405,25 @@ impl CudaDriver {
             "cuStreamCreate",
         )?;
         Ok(s)
+    }
+
+    /// Wave-12c: create a non-blocking stream with highest (`high = true`) or lowest/normal (`high = false`)
+    /// hardware scheduling priority, so compute WGMMA streams always preempt concurrent A2A streams on Hopper HWS.
+    pub fn create_stream_with_priority(&self, high: bool) -> Result<CuStream, BackendError> {
+        if let (Some(f_rng), Some(f_new)) = (
+            self.cu_ctx_get_stream_priority_range,
+            self.cu_stream_create_with_priority,
+        ) {
+            let (mut least, mut greatest) = (0 as c_int, 0 as c_int);
+            if unsafe { f_rng(&mut least, &mut greatest) } == CUDA_SUCCESS && greatest < least {
+                let prio = if high { greatest } else { least };
+                let mut s = CuStream::null();
+                if unsafe { f_new(&mut s, CU_STREAM_NON_BLOCKING, prio) } == CUDA_SUCCESS {
+                    return Ok(s);
+                }
+            }
+        }
+        self.create_stream()
     }
 
     pub fn destroy_stream(&self, stream: CuStream) {

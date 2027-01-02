@@ -81,7 +81,14 @@ pub fn parse_url(raw: &str, ensure_chat_completions: bool) -> Result<ParsedUrl, 
     })
 }
 
-pub fn decode_chunked(body: &[u8]) -> Result<Vec<u8>, String> {
+pub const MAX_HTTP_RESPONSE_BYTES: usize = 64 * 1024 * 1024;
+pub const MAX_HTTP_CHUNK_BYTES: usize = 16 * 1024 * 1024;
+
+pub fn decode_chunked_limited(
+    body: &[u8],
+    max_chunk_bytes: usize,
+    max_total_bytes: usize,
+) -> Result<Vec<u8>, String> {
     let mut out = Vec::new();
     let mut i = 0usize;
     while i < body.len() {
@@ -96,20 +103,68 @@ pub fn decode_chunked(body: &[u8]) -> Result<Vec<u8>, String> {
             .trim();
         let sz = usize::from_str_radix(size_str, 16)
             .map_err(|e| format!("bad chunk hex '{size_str}': {e}"))?;
-        i += rel + 2;
+        if sz > max_chunk_bytes {
+            return Err(format!(
+                "chunk size {} exceeds {} byte limit",
+                sz, max_chunk_bytes
+            ));
+        }
+        i = i
+            .checked_add(rel)
+            .and_then(|v| v.checked_add(2))
+            .ok_or_else(|| "chunk header offset overflow".to_string())?;
         if sz == 0 {
             break;
         }
-        if i + sz > body.len() {
+        let next_total = out
+            .len()
+            .checked_add(sz)
+            .ok_or_else(|| "chunked response size overflow".to_string())?;
+        if next_total > max_total_bytes {
+            return Err(format!(
+                "chunked response exceeded {} byte limit",
+                max_total_bytes
+            ));
+        }
+        let end = i
+            .checked_add(sz)
+            .ok_or_else(|| "chunk bounds overflow".to_string())?;
+        if end > body.len() {
             return Err("truncated chunked body".into());
         }
-        out.extend_from_slice(&body[i..i + sz]);
-        i += sz;
+        out.extend_from_slice(&body[i..end]);
+        i = end;
         if i + 2 <= body.len() && &body[i..i + 2] == b"\r\n" {
             i += 2;
         }
     }
     Ok(out)
+}
+
+pub fn decode_chunked(body: &[u8]) -> Result<Vec<u8>, String> {
+    decode_chunked_limited(body, MAX_HTTP_CHUNK_BYTES, MAX_HTTP_RESPONSE_BYTES)
+}
+
+pub fn read_stream_limited<R: Read>(reader: &mut R, max_bytes: usize) -> Result<Vec<u8>, String> {
+    let mut resp = Vec::new();
+    let mut buf = [0u8; 8192];
+    loop {
+        let n = reader
+            .read(&mut buf)
+            .map_err(|e| format!("read response: {e}"))?;
+        if n == 0 {
+            break;
+        }
+        let next_len = resp
+            .len()
+            .checked_add(n)
+            .ok_or_else(|| "HTTP response size overflow".to_string())?;
+        if next_len > max_bytes {
+            return Err(format!("HTTP response exceeded {} byte limit", max_bytes));
+        }
+        resp.extend_from_slice(&buf[..n]);
+    }
+    Ok(resp)
 }
 
 fn format_http_post_request(parsed: &ParsedUrl, api_key: Option<&str>, body: &str) -> Vec<u8> {
@@ -166,11 +221,12 @@ fn parse_http_response(resp: &[u8]) -> Result<(u16, String), String> {
     Ok((status, body_str))
 }
 
-fn http_plain_post_json(
+fn http_plain_post_json_with_limit(
     parsed: &ParsedUrl,
     api_key: Option<&str>,
     body: &str,
     timeout_secs: u64,
+    max_response_bytes: usize,
 ) -> Result<(u16, String), String> {
     let addr = format!("{}:{}", parsed.host, parsed.port);
     let mut stream = TcpStream::connect(&addr).map_err(|e| format!("connect {addr}: {e}"))?;
@@ -184,11 +240,17 @@ fn http_plain_post_json(
         .and_then(|_| stream.flush())
         .map_err(|e| format!("write request: {e}"))?;
 
-    let mut resp = Vec::new();
-    stream
-        .read_to_end(&mut resp)
-        .map_err(|e| format!("read response: {e}"))?;
+    let resp = read_stream_limited(&mut stream, max_response_bytes)?;
     parse_http_response(&resp)
+}
+
+fn http_plain_post_json(
+    parsed: &ParsedUrl,
+    api_key: Option<&str>,
+    body: &str,
+    timeout_secs: u64,
+) -> Result<(u16, String), String> {
+    http_plain_post_json_with_limit(parsed, api_key, body, timeout_secs, MAX_HTTP_RESPONSE_BYTES)
 }
 
 #[cfg(windows)]
@@ -434,15 +496,26 @@ mod os_tls {
             if avail == 0 {
                 break;
             }
+            let to_read = (avail as usize).min(65536);
+            let next_len = out
+                .len()
+                .checked_add(to_read)
+                .ok_or_else(|| "HTTPS response size overflow".to_string())?;
+            if next_len > super::MAX_HTTP_RESPONSE_BYTES {
+                return Err(format!(
+                    "HTTPS response exceeded {} byte limit",
+                    super::MAX_HTTP_RESPONSE_BYTES
+                ));
+            }
             let start = out.len();
-            out.resize(start + avail as usize, 0u8);
+            out.resize(start + to_read, 0u8);
             let mut read_n: u32 = 0;
-            // SAFETY: out[start..start+avail] is allocated writable memory.
+            // SAFETY: out[start..start+to_read] is allocated writable memory.
             if unsafe {
                 WinHttpReadData(
                     h_req,
                     out[start..].as_mut_ptr() as *mut c_void,
-                    avail,
+                    to_read as u32,
                     &mut read_n,
                 )
             } == 0
@@ -472,7 +545,7 @@ mod os_tls {
     const SSL_CTRL_SET_TLSEXT_HOSTNAME: c_int = 55;
     const TLSEXT_NAMETYPE_HOST_NAME: c_long = 0;
     const SSL_ERROR_ZERO_RETURN: c_int = 6;
-    const MAX_HTTPS_RESPONSE_BYTES: usize = 64 * 1024 * 1024;
+    const MAX_HTTPS_RESPONSE_BYTES: usize = super::MAX_HTTP_RESPONSE_BYTES;
 
     extern "C" {
         fn dlopen(filename: *const c_char, flags: c_int) -> *mut c_void;
@@ -737,5 +810,51 @@ mod tests {
         th.join().unwrap();
         assert_eq!(st, 200);
         assert_eq!(body.trim(), r#"{"status":"ok"}"#);
+    }
+
+    #[test]
+    fn security_7_decode_chunked_rejects_oversized_chunk_and_overflow() {
+        // Huge hex chunk size that would wrap usize arithmetic on i + sz
+        let overflow_err = decode_chunked(b"ffffffffffffffff\r\nabc\r\n0\r\n\r\n");
+        assert!(overflow_err.is_err(), "overflow chunk size must error");
+
+        // Chunk larger than 16 MiB chunk cap must be rejected explicitly as exceeding limit
+        let huge_chunk = decode_chunked(b"1000001\r\nabc\r\n0\r\n\r\n");
+        let msg = huge_chunk.unwrap_err();
+        assert!(
+            msg.contains("limit") || msg.contains("exceed"),
+            "expected explicit chunk-limit error, got: {msg}"
+        );
+
+        // Multi-chunk total exceeding max_total_bytes must be rejected cleanly
+        let body = b"8\r\n12345678\r\n8\r\n12345678\r\n0\r\n\r\n";
+        let total_err = decode_chunked_limited(body, 16, 12).unwrap_err();
+        assert!(total_err.contains("limit"), "got: {total_err}");
+    }
+
+    #[test]
+    fn security_7_plain_http_rejects_oversized_response() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let th = std::thread::spawn(move || {
+            let (mut sock, _) = listener.accept().unwrap();
+            let mut buf = [0u8; 4096];
+            let _ = sock.read(&mut buf);
+            let hdr = "HTTP/1.1 200 OK\r\nContent-Length: 262144\r\n\r\n";
+            let _ = sock.write_all(hdr.as_bytes());
+            let chunk = [b'x'; 8192];
+            for _ in 0..32 {
+                if sock.write_all(&chunk).is_err() {
+                    break;
+                }
+            }
+        });
+        let u = parse_url(&format!("http://127.0.0.1:{port}"), true).unwrap();
+        let err = http_plain_post_json_with_limit(&u, None, r#"{"a":1}"#, 5, 4096).unwrap_err();
+        th.join().unwrap();
+        assert!(
+            err.contains("exceeded") && err.contains("4096"),
+            "expected bounded response limit error, got: {err}"
+        );
     }
 }

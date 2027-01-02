@@ -8,13 +8,18 @@
 //! - UTF-8-safe incremental `StreamDecoder` for SSE token-by-token streaming.
 //! - Built-in chat template formatter for OLMoE-1B-7B-Instruct (and ChatML fallback).
 
-use cocoon_format::gguf::GgufFile;
+use cocoon_format::gguf::{GgufFile, GgufValue};
 use cocoon_format::json::{escape_json_str, parse_json, JsonValue};
 use cocoon_format::FormatError;
 use std::collections::{HashMap, HashSet};
+
+pub mod muse;
+pub use muse::{parse_muse_glimmer_output, MuseParsedOutput, MuseStreamDelta, MuseStreamParser};
 use std::fs;
 use std::hash::{BuildHasher, Hasher};
 use std::path::Path;
+
+pub mod jinja;
 
 /// Zero-dependency deterministic FxHash for hot BPE merge & per-call piece-cache lookups.
 #[derive(Default)]
@@ -93,6 +98,7 @@ pub struct ChatToolCall {
 pub struct RichChatMessage {
     pub role: String,
     pub content: String,
+    pub reasoning_content: Option<String>,
     pub tool_calls: Vec<ChatToolCall>,
     pub tool_call_id: Option<String>,
     pub name: Option<String>,
@@ -103,6 +109,7 @@ impl From<ChatMessage> for RichChatMessage {
         Self {
             role: m.role,
             content: m.content,
+            reasoning_content: None,
             tool_calls: Vec::new(),
             tool_call_id: None,
             name: None,
@@ -151,20 +158,37 @@ pub struct BpeTokenizer {
     special_ids: HashSet<u32>,
     byte_to_char: [char; 256],
     char_to_byte: HashMap<char, u8>,
-    /// Optional raw-byte tiktoken mode (`tiktoken.model`, e.g. Qwen4 / Kvark-Sparkle-2.0).
+    /// Optional raw-byte tiktoken mode (`tiktoken.model`, e.g. Qwen4 / Kvark-Sparkle-2.0)
+    /// or Mistral `tekken.json` raw-byte BPE.
     tiktoken_ranks: HashMap<Vec<u8>, u32>,
     tiktoken_raw: Vec<Vec<u8>>,
     is_tiktoken: bool,
+    is_tekken: bool,
     /// Qwen4 / Kvark-Sparkle-2.2 GGUF (`general.architecture = "qwen4exp"`) GPT-2 BPE mode.
     is_qwen4_gguf: bool,
     /// SentencePiece-style BPE (`▁` space replacement + `<0xXX>` byte fallback, e.g. Gemma-4).
     is_sp_bpe: bool,
+    /// SentencePiece Unigram model (`tokenizer.json` `"type": "Unigram"`, Viterbi DP encoder).
+    is_unigram: bool,
+    unigram_add_prefix_space: bool,
+    unigram_pieces: HashMap<String, (u32, f64), FxBuildHasher>,
+    unigram_max_piece_len: usize,
+    unk_id: Option<u32>,
     /// Qwen3.8 `chat_template.jinja` detected (default xhigh reasoning system prompt + prior assistant `<think>\n\n</think>\n\n`).
     is_qwen38_template: bool,
+    /// OLMoE / Tulu `<|user|>` / `<|assistant|>` template explicitly detected in config/jinja.
+    is_olmoe_template: bool,
+    /// Optional HF `chat_template.jinja` / `tokenizer_config.json["chat_template"]` evaluated fail-closed.
+    chat_template_jinja: Option<String>,
     pub bos_id: Option<u32>,
     pub eos_id: Option<u32>,
     pub bos_token: String,
     pub eos_token: String,
+}
+
+fn json_token_str(v: &JsonValue) -> Option<&str> {
+    v.as_str()
+        .or_else(|| v.get("content").and_then(|c| c.as_str()))
 }
 
 fn build_gpt2_byte_tables() -> ([char; 256], HashMap<char, u8>) {
@@ -230,9 +254,9 @@ fn find_main_gguf_in_dir(dir: &Path) -> Option<std::path::PathBuf> {
 
 impl BpeTokenizer {
     /// Load a HuggingFace `tokenizer.json`, `tiktoken.model` (Qwen4 / Kvark-Sparkle-2.0),
-    /// or an embedded GGUF tokenizer (`.gguf` file or directory containing a main `.gguf`
-    /// without external tokenizer files), plus optional sibling `tokenizer_config.json` &
-    /// `chat_template.jinja`.
+    /// Mistral `tekken.json`, or an embedded GGUF tokenizer (`.gguf` file or directory
+    /// containing a main `.gguf` without external tokenizer files), plus optional sibling
+    /// `tokenizer_config.json` & `chat_template.jinja`.
     pub fn from_dir(dir: &Path) -> Result<Self, FormatError> {
         if dir.is_file()
             && dir
@@ -243,9 +267,13 @@ impl BpeTokenizer {
             return Self::from_gguf_file(dir);
         }
         let tiktoken_path = dir.join("tiktoken.model");
+        let tekken_path = dir.join("tekken.json");
         let tok_path = dir.join("tokenizer.json");
         if tiktoken_path.exists() && !tok_path.exists() {
             return Self::from_tiktoken_dir(dir);
+        }
+        if tekken_path.exists() && !tok_path.exists() {
+            return Self::from_tekken_dir(dir);
         }
         if !tok_path.exists() {
             if let Some(gguf_path) = find_main_gguf_in_dir(dir) {
@@ -253,38 +281,13 @@ impl BpeTokenizer {
             }
         }
         let mut tok = Self::from_file(&tok_path)?;
-        let cfg_path = dir.join("tokenizer_config.json");
-        if cfg_path.exists() {
-            if let Ok(txt) = fs::read_to_string(&cfg_path) {
-                if txt.contains("Reasoning effort is set to xhigh. Please think carefully") {
-                    tok.is_qwen38_template = true;
-                }
-                if let Ok(j) = parse_json(&txt) {
-                    if let Some(eos) = j.get("eos_token").and_then(|v| v.as_str()) {
-                        tok.eos_token = eos.to_string();
-                        tok.eos_id = tok.token_to_id(eos);
-                    }
-                    if let Some(bos) = j.get("bos_token").and_then(|v| v.as_str()) {
-                        tok.bos_token = bos.to_string();
-                        tok.bos_id = tok.token_to_id(bos);
-                    }
-                }
-            }
-        }
-        let jinja_path = dir.join("chat_template.jinja");
-        if jinja_path.exists() {
-            if let Ok(jtxt) = fs::read_to_string(&jinja_path) {
-                if jtxt.contains("Reasoning effort is set to xhigh. Please think carefully") {
-                    tok.is_qwen38_template = true;
-                }
-            }
-        }
+        tok.load_dir_chat_metadata(dir);
         Ok(tok)
     }
 
     /// Load an embedded zero-external-file tokenizer directly from a `.gguf` file header
-    /// (`tokenizer.ggml.{tokens,merges,token_type,model,pre,bos_token_id,eos_token_id}`).
-    /// Works on 60+ GiB GGUF files via header-only reads!
+    /// (`tokenizer.ggml.{tokens,merges,token_type,scores,model,pre,bos_token_id,eos_token_id}`
+    /// and `tokenizer.chat_template`). Works on 60+ GiB GGUF files via header-only reads!
     pub fn from_gguf_file(path: &Path) -> Result<Self, FormatError> {
         let gf = GgufFile::open_header_only(path, true)?;
         let tokens = gf
@@ -295,18 +298,28 @@ impl BpeTokenizer {
         }
         let arch = gf.get_str("general.architecture").unwrap_or("");
         let ggml_model = gf.get_str("tokenizer.ggml.model").unwrap_or("gpt2");
-        let _ggml_pre = gf.get_str("tokenizer.ggml.pre").unwrap_or("");
+        let ggml_pre = gf.get_str("tokenizer.ggml.pre").unwrap_or("");
         let is_qwen4_gguf = arch.starts_with("qwen4");
 
         let token_types: Vec<u64> = gf.get_u64_array("tokenizer.ggml.token_type").unwrap_or_default();
         let merges_arr: &[String] = gf.get_str_array("tokenizer.ggml.merges").unwrap_or(&[]);
-        let is_sp_bpe = matches!(ggml_model, "llama" | "spm" | "t5");
+        let scores: &[f32] = match gf.metadata.get("tokenizer.ggml.scores") {
+            Some(GgufValue::F32Array(v)) => v.as_slice(),
+            _ => &[],
+        };
+
+        let is_spm_family = matches!(ggml_model, "llama" | "spm" | "t5");
+        let is_unigram = is_spm_family && merges_arr.is_empty() && !scores.is_empty();
+        let is_sp_bpe = is_spm_family && !is_unigram;
 
         let n_vocab = tokens.len();
         let mut vocab: HashMap<String, u32> = HashMap::with_capacity(n_vocab + 64);
         let mut id_to_piece: Vec<String> = Vec::with_capacity(n_vocab);
         let mut added_tokens: Vec<AddedTok> = Vec::new();
         let mut special_ids: HashSet<u32> = HashSet::new();
+        let mut unigram_pieces: HashMap<String, (u32, f64), FxBuildHasher> =
+            HashMap::with_capacity_and_hasher(if is_unigram { n_vocab } else { 0 }, FxBuildHasher);
+        let mut unigram_max_piece_len = 0usize;
 
         for (idx, tok_str) in tokens.iter().enumerate() {
             let id = idx as u32;
@@ -333,6 +346,14 @@ impl BpeTokenizer {
                     id,
                 });
             }
+            if is_unigram
+                && !tok_str.is_empty()
+                && !(tok_str.len() == 6 && tok_str.starts_with("<0x") && tok_str.ends_with('>'))
+            {
+                let sc = scores.get(idx).copied().unwrap_or(0.0) as f64;
+                unigram_max_piece_len = unigram_max_piece_len.max(tok_str.len());
+                unigram_pieces.insert(tok_str.clone(), (id, sc));
+            }
         }
         added_tokens.sort_by_key(|a| std::cmp::Reverse(a.content.len()));
         let mut added_first_byte = [false; 256];
@@ -347,38 +368,42 @@ impl BpeTokenizer {
             added_id_set.insert(at.id);
         }
 
-        let mut merges = HashMap::with_capacity(merges_arr.len());
+        let mut merges = HashMap::new();
         let mut piece_to_sym: HashMap<String, u32, FxBuildHasher> =
-            HashMap::with_capacity_and_hasher(n_vocab + 1024, FxBuildHasher);
-        let mut sym_to_vocab: Vec<u32> = vec![u32::MAX; n_vocab];
+            HashMap::with_capacity_and_hasher(if is_unigram { 0 } else { n_vocab + 1024 }, FxBuildHasher);
+        let mut sym_to_vocab: Vec<u32> = if is_unigram { Vec::new() } else { vec![u32::MAX; n_vocab] };
         let mut merges_id: HashMap<(u32, u32), (u32, u32), FxBuildHasher> =
-            HashMap::with_capacity_and_hasher(merges_arr.len(), FxBuildHasher);
+            HashMap::with_hasher(FxBuildHasher);
 
-        for (piece, &id) in &vocab {
-            piece_to_sym.insert(piece.clone(), id);
-            sym_to_vocab[id as usize] = id;
-        }
-        let intern_sym = |s: &str, p2s: &mut HashMap<String, u32, FxBuildHasher>, s2v: &mut Vec<u32>| -> u32 {
-            if let Some(&id) = p2s.get(s) {
-                id
-            } else {
-                let id = s2v.len() as u32;
-                s2v.push(u32::MAX);
-                p2s.insert(s.to_string(), id);
-                id
+        if !is_unigram {
+            merges.reserve(merges_arr.len());
+            merges_id.reserve(merges_arr.len());
+            for (piece, &id) in &vocab {
+                piece_to_sym.insert(piece.clone(), id);
+                sym_to_vocab[id as usize] = id;
             }
-        };
-        let mut merged_buf = String::with_capacity(64);
-        for (rank, m) in merges_arr.iter().enumerate() {
-            if let Some((a, b)) = m.split_once(' ') {
-                merges.insert((a.to_string(), b.to_string()), rank);
-                let id_a = intern_sym(a, &mut piece_to_sym, &mut sym_to_vocab);
-                let id_b = intern_sym(b, &mut piece_to_sym, &mut sym_to_vocab);
-                merged_buf.clear();
-                merged_buf.push_str(a);
-                merged_buf.push_str(b);
-                let id_ab = intern_sym(&merged_buf, &mut piece_to_sym, &mut sym_to_vocab);
-                merges_id.insert((id_a, id_b), (rank as u32, id_ab));
+            let intern_sym = |s: &str, p2s: &mut HashMap<String, u32, FxBuildHasher>, s2v: &mut Vec<u32>| -> u32 {
+                if let Some(&id) = p2s.get(s) {
+                    id
+                } else {
+                    let id = s2v.len() as u32;
+                    s2v.push(u32::MAX);
+                    p2s.insert(s.to_string(), id);
+                    id
+                }
+            };
+            let mut merged_buf = String::with_capacity(64);
+            for (rank, m) in merges_arr.iter().enumerate() {
+                if let Some((a, b)) = m.split_once(' ') {
+                    merges.insert((a.to_string(), b.to_string()), rank);
+                    let id_a = intern_sym(a, &mut piece_to_sym, &mut sym_to_vocab);
+                    let id_b = intern_sym(b, &mut piece_to_sym, &mut sym_to_vocab);
+                    merged_buf.clear();
+                    merged_buf.push_str(a);
+                    merged_buf.push_str(b);
+                    let id_ab = intern_sym(&merged_buf, &mut piece_to_sym, &mut sym_to_vocab);
+                    merges_id.insert((id_a, id_b), (rank as u32, id_ab));
+                }
             }
         }
 
@@ -416,8 +441,14 @@ impl BpeTokenizer {
         let eos_token = eos_id
             .and_then(|id| id_to_piece.get(id as usize).cloned())
             .unwrap_or_default();
+        let unk_id = gf
+            .get_u64("tokenizer.ggml.unknown_token_id")
+            .and_then(|v| if (v as usize) < n_vocab { Some(v as u32) } else { None });
+        let unigram_add_prefix_space = is_unigram
+            && gf.get_bool("tokenizer.ggml.add_space_prefix").unwrap_or(true);
+        let _ = ggml_pre;
 
-        Ok(Self {
+        let mut tok = Self {
             vocab,
             id_to_piece,
             merges,
@@ -434,16 +465,258 @@ impl BpeTokenizer {
             tiktoken_ranks: HashMap::new(),
             tiktoken_raw: Vec::new(),
             is_tiktoken: false,
+            is_tekken: false,
             is_qwen4_gguf,
             is_sp_bpe,
+            is_unigram,
+            unigram_add_prefix_space,
+            unigram_pieces,
+            unigram_max_piece_len,
+            unk_id,
             is_qwen38_template: false,
+            is_olmoe_template: false,
+            chat_template_jinja: None,
+            bos_id,
+            eos_id,
+            bos_token,
+            eos_token,
+        };
+        if let Some(tpl) = gf.get_str("tokenizer.chat_template") {
+            tok.set_chat_template(tpl.to_string());
+        }
+        Ok(tok)
+    }
+
+    fn load_dir_chat_metadata(&mut self, dir: &Path) {
+        let cfg_path = dir.join("tokenizer_config.json");
+        if cfg_path.exists() {
+            if let Ok(txt) = fs::read_to_string(&cfg_path) {
+                if txt.contains("Reasoning effort is set to xhigh. Please think carefully") {
+                    self.is_qwen38_template = true;
+                }
+                if txt.contains("<|user|>") && txt.contains("<|assistant|>") {
+                    self.is_olmoe_template = true;
+                }
+                if let Ok(j) = parse_json(&txt) {
+                    if let Some(eos) = j.get("eos_token").and_then(json_token_str) {
+                        self.eos_token = eos.to_string();
+                        self.eos_id = self.token_to_id(eos);
+                    }
+                    if let Some(bos) = j.get("bos_token").and_then(json_token_str) {
+                        self.bos_token = bos.to_string();
+                        self.bos_id = self.token_to_id(bos);
+                    }
+                    if let Some(tpl) = j.get("chat_template").and_then(|v| v.as_str()) {
+                        if !tpl.trim().is_empty() {
+                            self.chat_template_jinja = Some(tpl.to_string());
+                        }
+                    }
+                }
+            }
+        }
+        let jinja_path = dir.join("chat_template.jinja");
+        if jinja_path.exists() {
+            if let Ok(jtxt) = fs::read_to_string(&jinja_path) {
+                if jtxt.contains("Reasoning effort is set to xhigh. Please think carefully") {
+                    self.is_qwen38_template = true;
+                }
+                if jtxt.contains("<|user|>") && jtxt.contains("<|assistant|>") {
+                    self.is_olmoe_template = true;
+                }
+                if !jtxt.trim().is_empty() {
+                    self.chat_template_jinja = Some(jtxt);
+                }
+            }
+        }
+    }
+
+    /// Attach or override the Jinja2 chat template evaluated fail-closed when no built-in formatter matches.
+    pub fn set_chat_template(&mut self, tpl: String) {
+        if tpl.contains("Reasoning effort is set to xhigh. Please think carefully") {
+            self.is_qwen38_template = true;
+        }
+        if tpl.contains("<|user|>") && tpl.contains("<|assistant|>") {
+            self.is_olmoe_template = true;
+        }
+        self.chat_template_jinja = if tpl.trim().is_empty() { None } else { Some(tpl) };
+    }
+
+    /// Load a Mistral / Devstral `tekken.json` raw-byte BPE directory.
+    pub fn from_tekken_dir(dir: &Path) -> Result<Self, FormatError> {
+        let txt = fs::read_to_string(dir.join("tekken.json"))?;
+        let mut tok = Self::from_tekken_str(&txt)?;
+        tok.load_dir_chat_metadata(dir);
+        Ok(tok)
+    }
+
+    /// Parse a Mistral / Devstral `tekken.json` raw-byte BPE tokenizer from JSON text.
+    pub fn from_tekken_str(json_str: &str) -> Result<Self, FormatError> {
+        let root = parse_json(json_str)?;
+        let cfg = root.get("config");
+        let default_vocab_size = cfg
+            .and_then(|c| c.get("default_vocab_size"))
+            .and_then(|v| v.as_u64())
+            .map(|n| n as usize);
+        let spec_arr = root.get("special_tokens").and_then(|v| v.as_arr());
+        let num_special = cfg
+            .and_then(|c| c.get("default_num_special_tokens"))
+            .and_then(|v| v.as_u64())
+            .map(|n| n as u32)
+            .unwrap_or_else(|| {
+                if let Some(arr) = spec_arr {
+                    arr.iter()
+                        .filter_map(|s| s.get("rank").and_then(|v| v.as_u64()))
+                        .max()
+                        .map(|m| (m + 1) as u32)
+                        .unwrap_or(0)
+                } else {
+                    0
+                }
+            });
+
+        let vocab_arr = root
+            .get("vocab")
+            .and_then(|v| v.as_arr())
+            .ok_or(FormatError::InvalidHeader)?;
+        let vocab_limit = default_vocab_size
+            .and_then(|dv| dv.checked_sub(num_special as usize))
+            .unwrap_or(usize::MAX);
+
+        let mut tiktoken_ranks: HashMap<Vec<u8>, u32> =
+            HashMap::with_capacity(vocab_arr.len().min(vocab_limit));
+        let mut max_id = num_special.saturating_sub(1) as usize;
+        for (idx, item) in vocab_arr.iter().enumerate() {
+            let rank = item
+                .get("rank")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(idx as u64) as usize;
+            if rank >= vocab_limit {
+                continue;
+            }
+            let b64 = item
+                .get("token_bytes")
+                .and_then(|v| v.as_str())
+                .ok_or(FormatError::InvalidHeader)?;
+            let bytes = decode_base64(b64.as_bytes()).ok_or(FormatError::InvalidHeader)?;
+            let id = num_special.saturating_add(rank as u32);
+            max_id = max_id.max(id as usize);
+            tiktoken_ranks.entry(bytes).or_insert(id);
+        }
+
+        let mut added_tokens: Vec<AddedTok> = Vec::new();
+        let mut special_ids: HashSet<u32> = HashSet::new();
+        let mut vocab: HashMap<String, u32> = HashMap::new();
+        if let Some(arr) = spec_arr {
+            for (idx, item) in arr.iter().enumerate() {
+                let id = item
+                    .get("rank")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(idx as u64) as u32;
+                let Some(content) = item.get("token_str").and_then(|v| v.as_str()) else {
+                    continue;
+                };
+                if content.is_empty() {
+                    continue;
+                }
+                let is_ctrl = item
+                    .get("is_control")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(true);
+                max_id = max_id.max(id as usize);
+                if is_ctrl {
+                    special_ids.insert(id);
+                }
+                vocab.insert(content.to_string(), id);
+                added_tokens.push(AddedTok {
+                    content: content.to_string(),
+                    id,
+                });
+            }
+        }
+        added_tokens.sort_by_key(|a| std::cmp::Reverse(a.content.len()));
+        let mut added_first_byte = [false; 256];
+        for at in &added_tokens {
+            if let Some(&b0) = at.content.as_bytes().first() {
+                added_first_byte[b0 as usize] = true;
+            }
+        }
+        let mut added_id_set: HashSet<u32, FxBuildHasher> =
+            HashSet::with_capacity_and_hasher(added_tokens.len(), FxBuildHasher);
+        for at in &added_tokens {
+            added_id_set.insert(at.id);
+        }
+
+        let n_vocab = (max_id + 1).max(default_vocab_size.unwrap_or(0));
+        let mut tiktoken_raw: Vec<Vec<u8>> = vec![Vec::new(); n_vocab];
+        let mut id_to_piece = vec![String::new(); n_vocab];
+        for (bytes, &id) in &tiktoken_ranks {
+            if (id as usize) < n_vocab {
+                tiktoken_raw[id as usize] = bytes.clone();
+                id_to_piece[id as usize] = String::from_utf8_lossy(bytes).into_owned();
+            }
+        }
+        for at in &added_tokens {
+            if (at.id as usize) < n_vocab {
+                tiktoken_raw[at.id as usize] = at.content.as_bytes().to_vec();
+                id_to_piece[at.id as usize] = at.content.clone();
+            }
+        }
+        let (byte_to_char, char_to_byte) = build_gpt2_byte_tables();
+        let bos_token = if vocab.contains_key("<s>") {
+            "<s>".to_string()
+        } else {
+            String::new()
+        };
+        let bos_id = if bos_token.is_empty() {
+            None
+        } else {
+            vocab.get(&bos_token).copied()
+        };
+        let eos_token = if vocab.contains_key("</s>") {
+            "</s>".to_string()
+        } else {
+            String::new()
+        };
+        let eos_id = if eos_token.is_empty() {
+            None
+        } else {
+            vocab.get(&eos_token).copied()
+        };
+
+        Ok(Self {
+            vocab,
+            id_to_piece,
+            merges: HashMap::new(),
+            merges_id: HashMap::with_hasher(FxBuildHasher),
+            sym_to_vocab: Vec::new(),
+            byte_to_sym: [u32::MAX; 256],
+            char_to_sym: HashMap::with_hasher(FxBuildHasher),
+            added_tokens,
+            added_id_set,
+            added_first_byte,
+            special_ids,
+            byte_to_char,
+            char_to_byte,
+            tiktoken_ranks,
+            tiktoken_raw,
+            is_tiktoken: true,
+            is_tekken: true,
+            is_qwen4_gguf: false,
+            is_sp_bpe: false,
+            is_unigram: false,
+            unigram_add_prefix_space: false,
+            unigram_pieces: HashMap::with_hasher(FxBuildHasher),
+            unigram_max_piece_len: 0,
+            unk_id: None,
+            is_qwen38_template: false,
+            is_olmoe_template: false,
+            chat_template_jinja: None,
             bos_id,
             eos_id,
             bos_token,
             eos_token,
         })
     }
-
 
     /// Load a Qwen4 / tiktoken byte-BPE directory (`tiktoken.model` + optional `tokenizer_config.json`).
     pub fn from_tiktoken_dir(dir: &Path) -> Result<Self, FormatError> {
@@ -523,7 +796,7 @@ impl BpeTokenizer {
                 });
             }
         }
-        added_tokens.sort_by(|a, b| b.content.len().cmp(&a.content.len()));
+        added_tokens.sort_by_key(|a| std::cmp::Reverse(a.content.len()));
         let mut added_first_byte = [false; 256];
         for at in &added_tokens {
             if let Some(&b0) = at.content.as_bytes().first() {
@@ -559,7 +832,7 @@ impl BpeTokenizer {
             added_id_set.insert(at.id);
         }
 
-        Ok(Self {
+        let mut tok = Self {
             vocab,
             id_to_piece,
             merges: HashMap::new(),
@@ -576,14 +849,24 @@ impl BpeTokenizer {
             tiktoken_ranks,
             tiktoken_raw,
             is_tiktoken: true,
+            is_tekken: false,
             is_qwen4_gguf: false,
             is_sp_bpe: false,
+            is_unigram: false,
+            unigram_add_prefix_space: false,
+            unigram_pieces: HashMap::with_hasher(FxBuildHasher),
+            unigram_max_piece_len: 0,
+            unk_id: None,
             is_qwen38_template: false,
+            is_olmoe_template: false,
+            chat_template_jinja: None,
             bos_id,
             eos_id,
             bos_token,
             eos_token,
-        })
+        };
+        tok.load_dir_chat_metadata(dir);
+        Ok(tok)
     }
 
     pub fn from_file(path: &Path) -> Result<Self, FormatError> {
@@ -594,17 +877,54 @@ impl BpeTokenizer {
     pub fn from_json_str(json_str: &str) -> Result<Self, FormatError> {
         let root = parse_json(json_str)?;
         let model = root.get("model").ok_or(FormatError::InvalidHeader)?;
-        let vocab_obj = model
-            .get("vocab")
-            .and_then(|v| v.as_obj())
-            .ok_or(FormatError::InvalidHeader)?;
+        let model_type = model.get("type").and_then(|v| v.as_str()).unwrap_or("");
+        let is_unigram = model_type.eq_ignore_ascii_case("Unigram")
+            || model.get("vocab").and_then(|v| v.as_arr()).is_some();
 
-        let mut vocab = HashMap::with_capacity(vocab_obj.len() + 64);
+        let mut vocab: HashMap<String, u32>;
+        let mut unigram_pieces: HashMap<String, (u32, f64), FxBuildHasher> =
+            HashMap::with_hasher(FxBuildHasher);
+        let mut unigram_max_piece_len = 0usize;
+        let mut unk_id: Option<u32> = None;
         let mut max_id = 0usize;
-        for (piece, id_val) in vocab_obj {
-            let id = id_val.as_u64().ok_or(FormatError::InvalidHeader)? as u32;
-            vocab.insert(piece.clone(), id);
-            max_id = max_id.max(id as usize);
+
+        if is_unigram {
+            let vocab_arr = model
+                .get("vocab")
+                .and_then(|v| v.as_arr())
+                .ok_or(FormatError::InvalidHeader)?;
+            vocab = HashMap::with_capacity(vocab_arr.len() + 64);
+            unigram_pieces.reserve(vocab_arr.len());
+            unk_id = model
+                .get("unk_id")
+                .and_then(|v| v.as_u64())
+                .map(|u| u as u32);
+            for (idx, entry) in vocab_arr.iter().enumerate() {
+                let pair = entry.as_arr().ok_or(FormatError::InvalidHeader)?;
+                if pair.len() < 2 {
+                    return Err(FormatError::InvalidHeader);
+                }
+                let piece = pair[0].as_str().ok_or(FormatError::InvalidHeader)?;
+                let score = pair[1].as_f64().ok_or(FormatError::InvalidHeader)?;
+                let id = idx as u32;
+                vocab.insert(piece.to_string(), id);
+                if !piece.is_empty() && !(piece.len() == 6 && piece.starts_with("<0x") && piece.ends_with('>')) {
+                    unigram_max_piece_len = unigram_max_piece_len.max(piece.len());
+                    unigram_pieces.insert(piece.to_string(), (id, score));
+                }
+                max_id = max_id.max(idx);
+            }
+        } else {
+            let vocab_obj = model
+                .get("vocab")
+                .and_then(|v| v.as_obj())
+                .ok_or(FormatError::InvalidHeader)?;
+            vocab = HashMap::with_capacity(vocab_obj.len() + 64);
+            for (piece, id_val) in vocab_obj {
+                let id = id_val.as_u64().ok_or(FormatError::InvalidHeader)? as u32;
+                vocab.insert(piece.clone(), id);
+                max_id = max_id.max(id as usize);
+            }
         }
 
         let mut added_tokens = Vec::new();
@@ -630,7 +950,7 @@ impl BpeTokenizer {
             }
         }
         // Sort longest-first so e.g. 24-space or full special tags match greedily!
-        added_tokens.sort_by(|a, b| b.content.len().cmp(&a.content.len()));
+        added_tokens.sort_by_key(|a| std::cmp::Reverse(a.content.len()));
         let mut added_first_byte = [false; 256];
         for at in &added_tokens {
             if let Some(&b0) = at.content.as_bytes().first() {
@@ -653,68 +973,89 @@ impl BpeTokenizer {
             added_id_set.insert(at.id);
         }
 
-        let merges_arr = model
-            .get("merges")
-            .and_then(|v| v.as_arr())
-            .ok_or(FormatError::InvalidHeader)?;
-        let mut merges = HashMap::with_capacity(merges_arr.len());
-        // Build integer-ID BPE tables guaranteeing 100% bit-exact parity with string `bpe()`.
+        let mut merges = HashMap::new();
         let mut piece_to_sym: HashMap<String, u32, FxBuildHasher> =
-            HashMap::with_capacity_and_hasher(vocab.len() + 1024, FxBuildHasher);
-        let mut sym_to_vocab: Vec<u32> = vec![u32::MAX; max_id + 1];
-        for (piece, &id) in &vocab {
-            piece_to_sym.insert(piece.clone(), id);
-            sym_to_vocab[id as usize] = id;
-        }
-        let intern_sym = |s: &str, p2s: &mut HashMap<String, u32, FxBuildHasher>, s2v: &mut Vec<u32>| -> u32 {
-            if let Some(&id) = p2s.get(s) {
-                id
-            } else {
-                let id = s2v.len() as u32;
-                s2v.push(u32::MAX);
-                p2s.insert(s.to_string(), id);
-                id
-            }
-        };
+            HashMap::with_capacity_and_hasher(if is_unigram { 0 } else { vocab.len() + 1024 }, FxBuildHasher);
+        let mut sym_to_vocab: Vec<u32> = if is_unigram { Vec::new() } else { vec![u32::MAX; max_id + 1] };
         let mut merges_id: HashMap<(u32, u32), (u32, u32), FxBuildHasher> =
-            HashMap::with_capacity_and_hasher(merges_arr.len(), FxBuildHasher);
-        let mut merged_buf = String::with_capacity(64);
-        for (rank, m) in merges_arr.iter().enumerate() {
-            let pair_strs: Option<(&str, &str)> = if let Some(pair) = m.as_arr() {
-                if pair.len() == 2 {
-                    match (pair[0].as_str(), pair[1].as_str()) {
-                        (Some(a), Some(b)) => Some((a, b)),
-                        _ => None,
+            HashMap::with_hasher(FxBuildHasher);
+
+        if !is_unigram {
+            let merges_arr = model
+                .get("merges")
+                .and_then(|v| v.as_arr())
+                .ok_or(FormatError::InvalidHeader)?;
+            merges.reserve(merges_arr.len());
+            merges_id.reserve(merges_arr.len());
+            // Build integer-ID BPE tables guaranteeing 100% bit-exact parity with string `bpe()`.
+            for (piece, &id) in &vocab {
+                piece_to_sym.insert(piece.clone(), id);
+                sym_to_vocab[id as usize] = id;
+            }
+            let intern_sym = |s: &str, p2s: &mut HashMap<String, u32, FxBuildHasher>, s2v: &mut Vec<u32>| -> u32 {
+                if let Some(&id) = p2s.get(s) {
+                    id
+                } else {
+                    let id = s2v.len() as u32;
+                    s2v.push(u32::MAX);
+                    p2s.insert(s.to_string(), id);
+                    id
+                }
+            };
+            let mut merged_buf = String::with_capacity(64);
+            for (rank, m) in merges_arr.iter().enumerate() {
+                let pair_strs: Option<(&str, &str)> = if let Some(pair) = m.as_arr() {
+                    if pair.len() == 2 {
+                        match (pair[0].as_str(), pair[1].as_str()) {
+                            (Some(a), Some(b)) => Some((a, b)),
+                            _ => None,
+                        }
+                    } else {
+                        None
                     }
+                } else if let Some(s) = m.as_str() {
+                    s.split_once(' ')
                 } else {
                     None
+                };
+                if let Some((a, b)) = pair_strs {
+                    merges.insert((a.to_string(), b.to_string()), rank);
+                    let id_a = intern_sym(a, &mut piece_to_sym, &mut sym_to_vocab);
+                    let id_b = intern_sym(b, &mut piece_to_sym, &mut sym_to_vocab);
+                    merged_buf.clear();
+                    merged_buf.push_str(a);
+                    merged_buf.push_str(b);
+                    let id_ab = intern_sym(&merged_buf, &mut piece_to_sym, &mut sym_to_vocab);
+                    merges_id.insert((id_a, id_b), (rank as u32, id_ab));
                 }
-            } else if let Some(s) = m.as_str() {
-                s.split_once(' ')
-            } else {
-                None
-            };
-            if let Some((a, b)) = pair_strs {
-                merges.insert((a.to_string(), b.to_string()), rank);
-                let id_a = intern_sym(a, &mut piece_to_sym, &mut sym_to_vocab);
-                let id_b = intern_sym(b, &mut piece_to_sym, &mut sym_to_vocab);
-                merged_buf.clear();
-                merged_buf.push_str(a);
-                merged_buf.push_str(b);
-                let id_ab = intern_sym(&merged_buf, &mut piece_to_sym, &mut sym_to_vocab);
-                merges_id.insert((id_a, id_b), (rank as u32, id_ab));
             }
         }
 
-        let is_sp_bpe = model
-            .get("byte_fallback")
-            .and_then(|v| v.as_bool())
-            .unwrap_or(false)
-            || root
-                .get("normalizer")
-                .and_then(|n| n.get("content"))
-                .and_then(|c| c.as_str())
-                == Some("\u{2581}");
+        let unigram_add_prefix_space = if is_unigram {
+            let pt = root.get("pre_tokenizer");
+            let explicit_false = pt
+                .and_then(|p| p.get("add_prefix_space"))
+                .and_then(|v| v.as_bool())
+                == Some(false)
+                || pt
+                    .and_then(|p| p.get("prepend_scheme"))
+                    .and_then(|v| v.as_str())
+                    == Some("never");
+            !explicit_false
+        } else {
+            false
+        };
+
+        let is_sp_bpe = !is_unigram
+            && (model
+                .get("byte_fallback")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false)
+                || root
+                    .get("normalizer")
+                    .and_then(|n| n.get("content"))
+                    .and_then(|c| c.as_str())
+                    == Some("\u{2581}"));
 
         let (byte_to_char, char_to_byte) = build_gpt2_byte_tables();
         let mut byte_to_sym = [u32::MAX; 256];
@@ -789,9 +1130,17 @@ impl BpeTokenizer {
             tiktoken_ranks: HashMap::new(),
             tiktoken_raw: Vec::new(),
             is_tiktoken: false,
+            is_tekken: false,
             is_qwen4_gguf: false,
             is_sp_bpe,
+            is_unigram,
+            unigram_add_prefix_space,
+            unigram_pieces,
+            unigram_max_piece_len,
+            unk_id,
             is_qwen38_template: false,
+            is_olmoe_template: false,
+            chat_template_jinja: None,
             bos_id,
             eos_id,
             bos_token,
@@ -801,6 +1150,10 @@ impl BpeTokenizer {
 
     pub fn vocab_size(&self) -> usize {
         self.id_to_piece.len()
+    }
+
+    pub fn id_to_piece(&self, id: u32) -> Option<&str> {
+        self.id_to_piece.get(id as usize).map(|s| s.as_str())
     }
 
     pub fn token_to_id(&self, tok: &str) -> Option<u32> {
@@ -836,9 +1189,60 @@ impl BpeTokenizer {
         self.vocab.contains_key("<|turn>") && self.vocab.contains_key("<turn|>")
     }
 
+    pub fn is_muse_glimmer(&self) -> bool {
+        self.vocab.contains_key("<|begin_of_text|>")
+            && self.vocab.contains_key("<|start|>")
+            && self.vocab.contains_key("<|message|>")
+            && self.vocab.contains_key("<|eom|>")
+            && self.vocab.contains_key("<|eot|>")
+    }
+
     pub fn is_inkling2(&self) -> bool {
         self.vocab.contains_key("<|message_user|>")
             && self.vocab.contains_key("<|content_model_end_sampling|>")
+    }
+
+    pub fn is_kimi(&self) -> bool {
+        self.vocab.contains_key("<|im_system|>")
+            && self.vocab.contains_key("<|im_user|>")
+            && self.vocab.contains_key("<|im_assistant|>")
+            && self.vocab.contains_key("<|im_middle|>")
+            && self.vocab.contains_key("<|im_end|>")
+    }
+
+    /// True iff this tokenizer explicitly identifies as OLMoE / Tulu (`|||IP_ADDRESS|||` or
+    /// `<|user|>` + `<|assistant|>` tokens/template). Never used as a silent fallback.
+    pub fn is_olmoe(&self) -> bool {
+        self.is_olmoe_template
+            || self.vocab.contains_key("|||IP_ADDRESS|||")
+            || (self.vocab.contains_key("<|user|>") && self.vocab.contains_key("<|assistant|>"))
+    }
+
+    /// Return the recognized chat-template family name, or `None` if unrecognized (fail-closed).
+    pub fn detected_chat_template(&self) -> Option<&'static str> {
+        if self.is_qwen4() {
+            Some("qwen4")
+        } else if self.is_gemma4() {
+            Some("gemma4")
+        } else if self.is_muse_glimmer() {
+            Some("muse_glimmer")
+        } else if self.is_inkling2() {
+            Some("inkling2")
+        } else if self.is_qwen38_chatml() {
+            Some("qwen38_chatml")
+        } else if self.is_qwen35_chatml() {
+            Some("qwen35_chatml")
+        } else if self.is_deepseek_v41() {
+            Some("deepseek_v41")
+        } else if self.is_kimi() {
+            Some("kimi")
+        } else if self.is_olmoe() {
+            Some("olmoe")
+        } else if self.chat_template_jinja.is_some() {
+            Some("jinja")
+        } else {
+            None
+        }
     }
 
     /// Build a compressed Engram token-equivalence map (`id -> normalized_id`) in pure Rust.
@@ -862,60 +1266,73 @@ impl BpeTokenizer {
         let n = self.id_to_piece.len();
         let mut key_to_new: HashMap<String, i32> = HashMap::with_capacity(n);
         let mut lookup = vec![0i32; n];
-        for tid in 0..n {
+        for (tid, slot) in lookup.iter_mut().enumerate() {
             let text = self.decode(&[tid as u32], false);
             let key = if text.contains('\u{FFFD}') {
                 self.id_to_piece[tid].clone()
             } else {
-                let mut norm = String::with_capacity(text.len());
-                let mut prev_sp = false;
-                for ch in text.chars() {
-                    if matches!(ch, ' ' | '\t' | '\r' | '\n') {
-                        if !prev_sp {
-                            norm.push(' ');
-                            prev_sp = true;
-                        }
-                    } else {
-                        prev_sp = false;
-                        for lc in ch.to_lowercase() {
-                            norm.push(lc);
-                        }
-                    }
-                }
-                let trimmed = if norm == " " {
-                    " ".to_string()
-                } else {
-                    norm.trim().to_string()
-                };
-                if trimmed.is_empty() { text } else { trimmed }
+                cocoon_format::exl3::engram_normalize_token(&text)
             };
             let next_id = key_to_new.len() as i32;
             let cid = *key_to_new.entry(key).or_insert(next_id);
-            lookup[tid] = cid;
+            *slot = cid;
         }
         lookup
     }
 
-    /// Format OpenAI-style chat messages using Qwen4 (`<|im_start|>` / `<think>`),
-    /// DeepSeek-V4.1 (`<｜User｜>` / `<｜Assistant｜></think>`), or OLMoE fallback.
-    pub fn format_chat_prompt(&self, messages: &[ChatMessage], add_generation_prompt: bool) -> String {
+    /// Format OpenAI-style chat messages using a recognized model chat template
+    /// (Qwen4, Gemma-4, Inkling-2, Qwen3.8/3.5 ChatML, DeepSeek-V4.1, or explicitly detected OLMoE).
+    ///
+    /// **Fail-closed:** returns `Err(...)` for any unrecognized tokenizer/chat template rather
+    /// than silently formatting prompts with an unrelated OLMoE `<|user|>` fallback.
+    pub fn format_chat_prompt(
+        &self,
+        messages: &[ChatMessage],
+        add_generation_prompt: bool,
+    ) -> Result<String, String> {
         if self.is_qwen4() {
-            return self.format_qwen4_prompt(messages, add_generation_prompt, "high");
+            return Ok(self.format_qwen4_prompt(messages, add_generation_prompt, "high"));
         }
         if self.is_gemma4() {
-            return self.format_gemma4_prompt(messages, add_generation_prompt, false);
+            return Ok(self.format_gemma4_prompt(messages, add_generation_prompt, false));
+        }
+        if self.is_muse_glimmer() {
+            return Ok(muse::format_muse_glimmer_prompt(messages, add_generation_prompt, None));
         }
         if self.is_inkling2() {
-            return self.format_inkling2_prompt(messages, add_generation_prompt, None);
+            return Ok(self.format_inkling2_prompt(messages, add_generation_prompt, None));
         }
         if self.is_qwen38_chatml() {
-            return self.format_qwen38_prompt(messages, add_generation_prompt, None);
+            return Ok(self.format_qwen38_prompt(messages, add_generation_prompt, None));
         }
         if self.is_qwen35_chatml() {
-            return self.format_qwen35_prompt(messages, add_generation_prompt);
+            return Ok(self.format_qwen35_prompt(messages, add_generation_prompt));
         }
         if self.is_deepseek_v41() {
-            return self.format_dsv41_prompt(messages, add_generation_prompt, true, 75);
+            return Ok(self.format_dsv41_prompt(messages, add_generation_prompt, true, 75));
+        }
+        if self.is_kimi() {
+            return Ok(self.format_kimi_prompt(messages, add_generation_prompt));
+        }
+        if !self.is_olmoe() {
+            if let Some(ref tpl) = self.chat_template_jinja {
+                let rich: Vec<RichChatMessage> =
+                    messages.iter().cloned().map(RichChatMessage::from).collect();
+                return jinja::render_chat_template(
+                    tpl,
+                    &rich,
+                    &[],
+                    &self.bos_token,
+                    &self.eos_token,
+                    add_generation_prompt,
+                );
+            }
+            return Err(
+                "unsupported or unrecognized chat template for loaded tokenizer \
+                 (supported: qwen4, gemma4, inkling2, qwen38_chatml, qwen35_chatml, deepseek_v41, olmoe, or explicit chat_template.jinja); \
+                 refusing silent fallback to OLMoE <|user|> format"
+                    .to_string(),
+            );
         }
         let mut out = String::new();
         if !self.bos_token.is_empty() {
@@ -952,12 +1369,14 @@ impl BpeTokenizer {
         if add_generation_prompt {
             out.push_str("<|assistant|>\n");
         }
-        out
+        Ok(out)
     }
 
     /// Format rich OpenAI chat messages with optional `tools`, `tool_choice`, multi-turn
     /// `tool_calls` / `role: "tool"` messages, and optional `reasoning_effort` (`"xhigh"|"high"|"low"|"off"`).
     /// Matches `encoding_qwen4.py` byte-for-byte on Qwen4/Sparkle-2.0 and Qwen3/Hermes ChatML on Sparkle-1.x.
+    ///
+    /// **Fail-closed:** returns `Err(...)` for any unrecognized tokenizer/chat template.
     pub fn format_chat_prompt_with_tools(
         &self,
         messages: &[RichChatMessage],
@@ -965,7 +1384,7 @@ impl BpeTokenizer {
         tool_choice: &ToolChoice,
         reasoning_effort: Option<&str>,
         add_generation_prompt: bool,
-    ) -> String {
+    ) -> Result<String, String> {
         let include_tools = !tools.is_empty() && *tool_choice != ToolChoice::None;
         let qwen4_tools_block = || -> String {
             let mut tb = String::from(
@@ -1024,16 +1443,40 @@ impl BpeTokenizer {
                 "none" => "off",
                 _ => "high",
             };
+            // Merge any leading system/developer messages into the single initial system turn
+            // alongside reasoning effort and tool declarations (matches Qwen4 / vLLM chat_template).
+            let mut msg_start = 0usize;
+            let mut leading_sys = String::new();
+            while msg_start < messages.len()
+                && matches!(messages[msg_start].role.as_str(), "system" | "developer")
+            {
+                let c = messages[msg_start].content.trim();
+                if !c.is_empty() {
+                    if !leading_sys.is_empty() {
+                        leading_sys.push_str("\n\n");
+                    }
+                    leading_sys.push_str(c);
+                }
+                msg_start += 1;
+            }
             out.push_str("<|im_start|>system\nReasoning effort is set to ");
             out.push_str(effort);
             out.push('.');
+            if !leading_sys.is_empty() {
+                out.push_str("\n\n");
+                out.push_str(&leading_sys);
+            }
             if include_tools {
                 out.push_str("\n\n");
                 out.push_str(&qwen4_tools_block());
             }
             out.push_str("<|im_end|>\n");
 
-            for m in messages {
+            // Preserve interleaved reasoning_content on assistant turns occurring AFTER the last
+            // user message (multi-turn tool-call loops), while keeping older historical turns compact.
+            let last_user_idx = messages.iter().rposition(|m| m.role == "user");
+
+            for (idx, m) in messages.iter().enumerate().skip(msg_start) {
                 match m.role.as_str() {
                     "system" | "developer" => {
                         out.push_str("<|im_start|>system\n");
@@ -1041,10 +1484,36 @@ impl BpeTokenizer {
                         out.push_str("<|im_end|>\n");
                     }
                     "assistant" => {
-                        out.push_str("<|im_start|>assistant\n<think></think>");
+                        let preserve_thinking = last_user_idx.map(|u| idx > u).unwrap_or(false);
                         let trimmed = m.content.trim();
-                        if !trimmed.is_empty() {
-                            out.push_str(trimmed);
+                        let explicit_rc = m
+                            .reasoning_content
+                            .as_deref()
+                            .map(str::trim)
+                            .filter(|s| !s.is_empty());
+                        if preserve_thinking {
+                            if let Some(rc) = explicit_rc {
+                                out.push_str("<|im_start|>assistant\n<think>\n");
+                                out.push_str(rc);
+                                out.push_str("\n</think>");
+                                if !trimmed.is_empty() {
+                                    out.push('\n');
+                                    out.push_str(trimmed);
+                                }
+                            } else if trimmed.starts_with("<think>") && trimmed.contains("</think>") {
+                                out.push_str("<|im_start|>assistant\n");
+                                out.push_str(trimmed);
+                            } else {
+                                out.push_str("<|im_start|>assistant\n<think></think>");
+                                if !trimmed.is_empty() {
+                                    out.push_str(trimmed);
+                                }
+                            }
+                        } else {
+                            out.push_str("<|im_start|>assistant\n<think></think>");
+                            if !trimmed.is_empty() {
+                                out.push_str(trimmed);
+                            }
                         }
                         for (ti, tc) in m.tool_calls.iter().enumerate() {
                             if !trimmed.is_empty() || ti > 0 {
@@ -1072,9 +1541,18 @@ impl BpeTokenizer {
                     out.push_str("</think>");
                 }
             }
-            return out;
+            return Ok(out);
         }
 
+        if self.is_muse_glimmer() {
+            return Ok(muse::format_muse_glimmer_prompt_with_tools(
+                messages,
+                tools,
+                tool_choice,
+                reasoning_effort,
+                add_generation_prompt,
+            ));
+        }
         if self.is_inkling2() {
             let mut out = String::new();
             let effort_val = inkling2_effort_str(reasoning_effort);
@@ -1179,7 +1657,7 @@ impl BpeTokenizer {
                 out.push_str("<|end_message|>");
             }
             let _ = add_generation_prompt;
-            return out;
+            return Ok(out);
         }
 
         if self.is_qwen38_chatml() {
@@ -1275,7 +1753,7 @@ impl BpeTokenizer {
                     out.push_str("<think>\n\n</think>\n\n");
                 }
             }
-            return out;
+            return Ok(out);
         }
 
         if self.is_qwen35_chatml() {
@@ -1338,10 +1816,139 @@ impl BpeTokenizer {
                     out.push_str("<|im_start|>assistant\n");
                 }
             }
-            return out;
+            return Ok(out);
         }
 
-        // Generic fallback (DeepSeek-V4.1 / OLMoE): inject Hermes tools into leading system msg
+        if self.is_deepseek_v41() {
+            let thinking = !matches!(reasoning_effort, Some("off") | Some("none"));
+            let effort_val: u32 = match reasoning_effort {
+                Some("low") | Some("minimal") => 50,
+                Some("medium") => 75,
+                Some("high") | Some("xhigh") => 75,
+                Some("max") => 100,
+                _ => 75,
+            };
+            let dsv41_tools_block = || -> String {
+                let mut s = String::from(
+                    "## Tools\n\nYou have access to a set of tools to help answer the user's question. You can invoke tools by writing a \"<｜DSML｜ calls>\" block like the following:\n\n<｜DSML｜ calls>\n<｜DSML｜ invoke name=\"$TOOL_NAME\">\n<｜DSML｜ parameter name=\"$PARAMETER_NAME\" string=\"true|false\">$PARAMETER_VALUE</｜DSML｜ parameter>\n...\n</｜DSML｜ invoke>\n<｜DSML｜ invoke name=\"$TOOL_NAME2\">\n...\n</｜DSML｜ invoke>\n</｜DSML｜ calls>\n\nString parameters should be specified as is and set `string=\"true\"`. For all other types (numbers, booleans, arrays, objects), pass the value in JSON format and set `string=\"false\"`.\n\nIf thinking_mode is enabled (triggered by <think>), you MUST output your complete reasoning inside <think>...</think> BEFORE any tool calls or final response.\n\nOtherwise, output directly after </think> with tool calls or final response.\n\n### Available Tool Schemas\n\n",
+                );
+                for (ti, td) in tools.iter().enumerate() {
+                    if ti > 0 {
+                        s.push('\n');
+                    }
+                    if let Ok(jv) = parse_json(&td.raw_json) {
+                        if let Some(func) = jv.get("function") {
+                            s.push_str(&func.to_json_string());
+                        } else {
+                            s.push_str(&jv.to_json_string());
+                        }
+                    } else {
+                        s.push_str(&td.raw_json);
+                    }
+                }
+                s.push_str("\n\nYou MUST strictly follow the above defined tool name and parameter schemas to invoke tool calls.\n");
+                match tool_choice {
+                    ToolChoice::Required => {
+                        s.push_str("\nYou MUST invoke at least one tool in your next response.");
+                    }
+                    ToolChoice::Named(name) => {
+                        s.push_str(&format!("\nYou MUST call the `{name}` tool in your next response."));
+                    }
+                    _ => {}
+                }
+                s
+            };
+            let mut flat: Vec<ChatMessage> = Vec::with_capacity(messages.len() + 1);
+            let has_sys = messages
+                .first()
+                .map(|m| matches!(m.role.as_str(), "system" | "developer"))
+                .unwrap_or(false);
+            let mut tools_injected = false;
+            if include_tools && !has_sys {
+                flat.push(ChatMessage {
+                    role: "system".into(),
+                    content: dsv41_tools_block(),
+                });
+                tools_injected = true;
+            }
+            for m in messages {
+                let mut content = m.content.clone();
+                if matches!(m.role.as_str(), "system" | "developer") && include_tools && !tools_injected {
+                    if !content.is_empty() {
+                        content.push_str("\n\n");
+                    }
+                    content.push_str(&dsv41_tools_block());
+                    tools_injected = true;
+                } else if m.role == "assistant" && !m.tool_calls.is_empty() {
+                    let mut dsml = String::from("\n\n<｜DSML｜ calls>\n");
+                    for tc in &m.tool_calls {
+                        dsml.push_str(&format!("<｜DSML｜ invoke name=\"{}\">\n", tc.name));
+                        if let Ok(JsonValue::Object(map)) = parse_json(&tc.arguments) {
+                            for (k, v) in map {
+                                let (is_str, rendered) = match v {
+                                    JsonValue::String(sv) => ("true", sv),
+                                    other => ("false", other.to_json_string()),
+                                };
+                                dsml.push_str(&format!(
+                                    "<｜DSML｜ parameter name=\"{k}\" string=\"{is_str}\">{rendered}</｜DSML｜ parameter>\n"
+                                ));
+                            }
+                        }
+                        dsml.push_str("</｜DSML｜ invoke>\n");
+                    }
+                    dsml.push_str("</｜DSML｜ calls>");
+                    content.push_str(&dsml);
+                } else if m.role == "tool" {
+                    content = format!("<tool_result>{content}</tool_result>");
+                    if let Some(prev) = flat.last_mut() {
+                        if prev.role == "user" {
+                            if !prev.content.is_empty() {
+                                prev.content.push_str("\n\n");
+                            }
+                            prev.content.push_str(&content);
+                            continue;
+                        }
+                    }
+                }
+                flat.push(ChatMessage {
+                    role: if m.role == "tool" { "user".into() } else { m.role.clone() },
+                    content,
+                });
+            }
+            return Ok(self.format_dsv41_prompt(&flat, add_generation_prompt, thinking, effort_val));
+        }
+
+        // Only explicitly recognized remaining templates (Gemma-4, Kimi, OLMoE, or explicit Jinja2 chat_template)
+        // are allowed; unrecognized tokenizers fail closed.
+        if self.is_kimi() {
+            let mut flat: Vec<ChatMessage> = Vec::with_capacity(messages.len());
+            for m in messages {
+                flat.push(ChatMessage {
+                    role: m.role.clone(),
+                    content: m.content.clone(),
+                });
+            }
+            return Ok(self.format_kimi_prompt(&flat, add_generation_prompt));
+        }
+        if !self.is_gemma4() && !self.is_olmoe() {
+            if let Some(ref tpl) = self.chat_template_jinja {
+                let pass_tools = if include_tools { tools } else { &[] };
+                return jinja::render_chat_template(
+                    tpl,
+                    messages,
+                    pass_tools,
+                    &self.bos_token,
+                    &self.eos_token,
+                    add_generation_prompt,
+                );
+            }
+            return Err(
+                "unsupported or unrecognized chat template for loaded tokenizer \
+                 (supported: qwen4, gemma4, inkling2, qwen38_chatml, qwen35_chatml, deepseek_v41, olmoe, or explicit chat_template.jinja); \
+                 refusing silent fallback to OLMoE <|user|> format"
+                    .to_string(),
+            );
+        }
         let mut flat: Vec<ChatMessage> = Vec::with_capacity(messages.len() + 1);
         let has_sys = messages
             .first()
@@ -1387,7 +1994,7 @@ impl BpeTokenizer {
                 Some("max") => 100,
                 _ => 75,
             };
-            return self.format_dsv41_prompt(&flat, add_generation_prompt, thinking, effort_val);
+            return Ok(self.format_dsv41_prompt(&flat, add_generation_prompt, thinking, effort_val));
         }
         self.format_chat_prompt(&flat, add_generation_prompt)
     }
@@ -1487,6 +2094,45 @@ impl BpeTokenizer {
         out
     }
 
+    /// Moonshot Kimi (`Kimi-Linear-48B-A3B-Instruct`, `Kimi-K2`/`K3`) canonical chat template.
+    pub fn format_kimi_prompt(
+        &self,
+        messages: &[ChatMessage],
+        add_generation_prompt: bool,
+    ) -> String {
+        let mut out = String::new();
+        for m in messages {
+            match m.role.as_str() {
+                "user" => {
+                    out.push_str("<|im_user|>user<|im_middle|>");
+                    out.push_str(&m.content);
+                    out.push_str("<|im_end|>");
+                }
+                "assistant" => {
+                    out.push_str("<|im_assistant|>assistant<|im_middle|>");
+                    out.push_str(&m.content);
+                    out.push_str("<|im_end|>");
+                }
+                "system" | "developer" => {
+                    out.push_str("<|im_system|>system<|im_middle|>");
+                    out.push_str(&m.content);
+                    out.push_str("<|im_end|>");
+                }
+                other => {
+                    out.push_str("<|im_system|>");
+                    out.push_str(other);
+                    out.push_str("<|im_middle|>");
+                    out.push_str(&m.content);
+                    out.push_str("<|im_end|>");
+                }
+            }
+        }
+        if add_generation_prompt {
+            out.push_str("<|im_assistant|>assistant<|im_middle|>");
+        }
+        out
+    }
+
     /// Exact Thinking Machines Inkling-2-Mini canonical chat template (`chat_template.jinja`).
     pub fn format_inkling2_prompt(
         &self,
@@ -1540,14 +2186,79 @@ impl BpeTokenizer {
         add_generation_prompt: bool,
         reasoning_effort: Option<&str>,
     ) -> String {
-        let rich: Vec<RichChatMessage> = messages.iter().cloned().map(RichChatMessage::from).collect();
-        self.format_chat_prompt_with_tools(
-            &rich,
-            &[],
-            &ToolChoice::None,
-            reasoning_effort,
-            add_generation_prompt,
-        )
+        let mut out = String::new();
+        let enable_thinking = !matches!(reasoning_effort, Some("off") | Some("none"));
+        let resolved_effort = match reasoning_effort {
+            Some("low") => "low",
+            Some("medium") => "medium",
+            _ => "xhigh",
+        };
+        let reasoning_instructions = if enable_thinking {
+            match resolved_effort {
+                "xhigh" => "Reasoning effort is set to xhigh. Please think carefully through the task, validate key assumptions, consider plausible alternatives, and prioritize correctness, consistency, and clarity in the final answer.",
+                "low" => "Reasoning effort is set to low. Keep your thinking brief and focused, moving directly to the conclusion without unnecessary elaboration.",
+                _ => "",
+            }
+        } else {
+            ""
+        };
+        let first_sys = messages
+            .first()
+            .filter(|m| matches!(m.role.as_str(), "system" | "developer"))
+            .map(|m| m.content.trim());
+        if let Some(sc) = first_sys {
+            if !sc.is_empty() {
+                out.push_str("<|im_start|>system\n");
+                if !reasoning_instructions.is_empty() {
+                    out.push_str(reasoning_instructions);
+                    out.push_str("\n\n");
+                }
+                out.push_str(sc);
+                out.push_str("<|im_end|>\n");
+            } else if !reasoning_instructions.is_empty() {
+                out.push_str("<|im_start|>system\n");
+                out.push_str(reasoning_instructions);
+                out.push_str("<|im_end|>\n");
+            }
+        } else if !reasoning_instructions.is_empty() {
+            out.push_str("<|im_start|>system\n");
+            out.push_str(reasoning_instructions);
+            out.push_str("<|im_end|>\n");
+        }
+        for (idx, m) in messages.iter().enumerate() {
+            let content = m.content.trim();
+            match m.role.as_str() {
+                "system" | "developer" => {
+                    if idx == 0 {
+                        continue;
+                    }
+                }
+                "assistant" => {
+                    out.push_str("<|im_start|>assistant\n<think>\n\n</think>\n\n");
+                    out.push_str(content);
+                    out.push_str("<|im_end|>\n");
+                }
+                "tool" => {
+                    out.push_str("<|im_start|>user\n<tool_response>\n");
+                    out.push_str(content);
+                    out.push_str("\n</tool_response><|im_end|>\n");
+                }
+                _ => {
+                    out.push_str("<|im_start|>user\n");
+                    out.push_str(content);
+                    out.push_str("<|im_end|>\n");
+                }
+            }
+        }
+        if add_generation_prompt {
+            out.push_str("<|im_start|>assistant\n");
+            if enable_thinking {
+                out.push_str("<think>\n");
+            } else {
+                out.push_str("<think>\n\n</think>\n\n");
+            }
+        }
+        out
     }
 
     /// Standard Qwen3.5 / Kvark-Sparkle-1.x ChatML formatter (`tokenizer.json`).
@@ -1662,8 +2373,16 @@ impl BpeTokenizer {
     }
 
     fn encode_plain(&self, text: &str, out: &mut Vec<u32>) {
+        if self.is_unigram {
+            self.encode_unigram_plain(text, out);
+            return;
+        }
         if self.is_tiktoken {
-            let pieces = qwen4_pretokenize(text);
+            let pieces = if self.is_tekken {
+                tekken_pretokenize(text)
+            } else {
+                qwen4_pretokenize(text)
+            };
             if pieces.len() >= 16 {
                 let mut cache: HashMap<&str, (u32, u16), FxBuildHasher> =
                     HashMap::with_capacity_and_hasher(pieces.len().min(4096), FxBuildHasher);
@@ -1730,7 +2449,7 @@ impl BpeTokenizer {
         }
         let pieces = if self.is_deepseek_v41() {
             deepseek_pretokenize(text)
-        } else if self.is_inkling2() {
+        } else if self.is_inkling2() || self.is_muse_glimmer() {
             o200k_pretokenize(text)
         } else if self.is_qwen35_chatml() || self.is_qwen4_gguf {
             qwen4_pretokenize(text)
@@ -1862,6 +2581,94 @@ impl BpeTokenizer {
         true
     }
 
+    fn encode_unigram_plain(&self, text: &str, out: &mut Vec<u32>) {
+        if text.is_empty() {
+            return;
+        }
+        let mut norm = String::with_capacity(text.len() + 8);
+        if self.unigram_add_prefix_space && !text.starts_with('\u{2581}') {
+            norm.push('\u{2581}');
+        }
+        for ch in text.chars() {
+            if ch == ' ' {
+                norm.push('\u{2581}');
+            } else {
+                norm.push(ch);
+            }
+        }
+        let n = norm.len();
+        let mut best_score = vec![f64::NEG_INFINITY; n + 1];
+        let mut best_prev: Vec<(usize, u32)> = vec![(0, u32::MAX); n + 1];
+        best_score[0] = 0.0;
+
+        let max_len = self.unigram_max_piece_len.max(4);
+        for (i, ch) in norm.char_indices() {
+            let base = best_score[i];
+            if !base.is_finite() {
+                continue;
+            }
+            let lim = (i + max_len).min(n);
+            let mut j = i + ch.len_utf8();
+            while j <= lim {
+                if norm.is_char_boundary(j) {
+                    if let Some(&(id, sc)) = self.unigram_pieces.get(&norm[i..j]) {
+                        let cand = base + sc;
+                        if cand > best_score[j] {
+                            best_score[j] = cand;
+                            best_prev[j] = (i, id);
+                        }
+                    }
+                }
+                if j == lim {
+                    break;
+                }
+                let next_c = norm[j..].chars().next().unwrap();
+                j += next_c.len_utf8();
+            }
+            // Guaranteed forward progress via single-char byte-fallback / unk
+            let j_ch = i + ch.len_utf8();
+            let fb_sc = base - 1e9;
+            if fb_sc > best_score[j_ch] {
+                best_score[j_ch] = fb_sc;
+                best_prev[j_ch] = (i, u32::MAX);
+            }
+        }
+
+        let mut segs: Vec<(usize, usize, u32)> = Vec::new();
+        let mut cur = n;
+        while cur > 0 {
+            let (prev, tid) = best_prev[cur];
+            segs.push((prev, cur, tid));
+            if prev == cur {
+                break;
+            }
+            cur = prev;
+        }
+        segs.reverse();
+        for (s, e, tid) in segs {
+            if tid != u32::MAX {
+                out.push(tid);
+            } else {
+                let mut all_bytes = true;
+                let mut byte_ids = Vec::new();
+                for b in &norm.as_bytes()[s..e] {
+                    let hex = format!("<0x{b:02X}>");
+                    if let Some(&bid) = self.vocab.get(&hex) {
+                        byte_ids.push(bid);
+                    } else {
+                        all_bytes = false;
+                        break;
+                    }
+                }
+                if all_bytes && !byte_ids.is_empty() {
+                    out.extend(byte_ids);
+                } else if let Some(u) = self.unk_id {
+                    out.push(u);
+                }
+            }
+        }
+    }
+
     fn encode_piece_slow_fallback(&self, piece: &str, out: &mut Vec<u32>) {
         let mapped: String = piece
             .as_bytes()
@@ -1908,9 +2715,9 @@ impl BpeTokenizer {
         while parts.len() > 2 {
             let mut min_rank = u32::MAX;
             let mut min_idx = usize::MAX;
-            for i in 0..parts.len() - 2 {
-                if parts[i].1 < min_rank {
-                    min_rank = parts[i].1;
+            for (i, part) in parts.iter().enumerate().take(parts.len() - 2) {
+                if part.1 < min_rank {
+                    min_rank = part.1;
                     min_idx = i;
                 }
             }
@@ -2008,7 +2815,7 @@ impl BpeTokenizer {
         if self.is_tiktoken {
             return self.tiktoken_raw.get(idx).cloned().unwrap_or_default();
         }
-        if self.is_sp_bpe {
+        if self.is_sp_bpe || self.is_unigram {
             let piece = &self.id_to_piece[idx];
             // `<0xXX>` SentencePiece byte-fallback token
             if piece.len() == 6 && piece.starts_with("<0x") && piece.ends_with('>') {
@@ -2040,7 +2847,13 @@ impl BpeTokenizer {
         for &id in ids {
             bytes.extend_from_slice(&self.token_bytes(id, skip_special));
         }
-        String::from_utf8_lossy(&bytes).into_owned()
+        let s = String::from_utf8_lossy(&bytes).into_owned();
+        if self.is_unigram && self.unigram_add_prefix_space {
+            if let Some(rest) = s.strip_prefix(' ') {
+                return rest.to_string();
+            }
+        }
+        s
     }
 }
 
@@ -2078,6 +2891,10 @@ impl StreamDecoder {
                     | Some("<|content_invoke_tool_json|>")
                     | Some("<|end_message|>")
                     | Some("<|message_model|>")
+                    | Some("<|start|>")
+                    | Some("<|message|>")
+                    | Some("<|eom|>")
+                    | Some("<|eot|>")
             );
         self.pending
             .extend_from_slice(&tok.token_bytes(id, skip_special && !keep_this));
@@ -2257,13 +3074,11 @@ fn deepseek_pretokenize(text: &str) -> Vec<&str> {
                 s1.push((&text[plain_start..i], false));
             }
             let mut end = i;
-            let mut cnt = 0usize;
-            for (off, c) in rest.char_indices() {
+            for (cnt, (off, c)) in rest.char_indices().enumerate() {
                 if !c.is_numeric() || cnt == 3 {
                     break;
                 }
                 end = i + off + c.len_utf8();
-                cnt += 1;
             }
             s1.push((&text[i..end], true));
             i = end;
@@ -2374,7 +3189,7 @@ fn deepseek_pretokenize(text: &str) -> Vec<&str> {
             if c0.is_whitespace() {
                 let ws_len = scan_while(rest, char::is_whitespace);
                 let ws_slice = &rest[..ws_len];
-                if let Some(last_nl) = ws_slice.rfind(|c| c == '\r' || c == '\n') {
+                if let Some(last_nl) = ws_slice.rfind(['\r', '\n']) {
                     let ch = ws_slice[last_nl..].chars().next().unwrap();
                     let end = k + last_nl + ch.len_utf8();
                     out.push(&chunk[k..end]);
@@ -2522,7 +3337,7 @@ fn qwen4_pretokenize(text: &str) -> Vec<&str> {
         if c0.is_whitespace() {
             let ws_len = scan_while(rest, char::is_whitespace);
             let ws_slice = &rest[..ws_len];
-            if let Some(last_nl) = ws_slice.rfind(|c| c == '\r' || c == '\n') {
+            if let Some(last_nl) = ws_slice.rfind(['\r', '\n']) {
                 let ch = ws_slice[last_nl..].chars().next().unwrap();
                 let end = i + last_nl + ch.len_utf8();
                 out.push(&text[i..end]);
@@ -2667,6 +3482,100 @@ fn match_o200k_alt2(s: &str) -> Option<usize> {
     Some(end + cont)
 }
 
+/// Mistral Tekken v7 pre-tokenizer (`o200k`-style letter runs + single-digit `\p{N}`).
+fn tekken_pretokenize(text: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut i = 0usize;
+    while i < text.len() {
+        let rest = &text[i..];
+        let c0 = rest.chars().next().unwrap();
+        let c0_len = c0.len_utf8();
+        if is_o200k_prefix(c0) {
+            if let Some(len) = match_o200k_alt1(&rest[c0_len..]) {
+                let end = i + c0_len + len;
+                out.push(&text[i..end]);
+                i = end;
+                continue;
+            }
+        }
+        if let Some(len) = match_o200k_alt1(rest) {
+            let end = i + len;
+            out.push(&text[i..end]);
+            i = end;
+            continue;
+        }
+        if is_o200k_prefix(c0) {
+            if let Some(len) = match_o200k_alt2(&rest[c0_len..]) {
+                let end = i + c0_len + len;
+                out.push(&text[i..end]);
+                i = end;
+                continue;
+            }
+        }
+        if let Some(len) = match_o200k_alt2(rest) {
+            let end = i + len;
+            out.push(&text[i..end]);
+            i = end;
+            continue;
+        }
+        if c0.is_numeric() {
+            let end = i + c0_len;
+            out.push(&text[i..end]);
+            i = end;
+            continue;
+        }
+        let is_sym = |c: char| !c.is_whitespace() && !c.is_alphabetic() && !c.is_numeric();
+        let is_nl_slash = |c: char| c == '\r' || c == '\n' || c == '/';
+        if c0 == ' ' {
+            if let Some((n_off, c1)) = rest.char_indices().nth(1) {
+                if is_sym(c1) {
+                    let p_len = scan_while(&rest[n_off..], is_sym);
+                    let tail_off = n_off + p_len;
+                    let tail_len = scan_while(&rest[tail_off..], is_nl_slash);
+                    let end = i + tail_off + tail_len;
+                    out.push(&text[i..end]);
+                    i = end;
+                    continue;
+                }
+            }
+        }
+        if is_sym(c0) {
+            let p_len = scan_while(rest, is_sym);
+            let tail_len = scan_while(&rest[p_len..], is_nl_slash);
+            let end = i + p_len + tail_len;
+            out.push(&text[i..end]);
+            i = end;
+            continue;
+        }
+        if c0.is_whitespace() {
+            let ws_len = scan_while(rest, char::is_whitespace);
+            let ws_slice = &rest[..ws_len];
+            if let Some(last_nl) = ws_slice.rfind(['\r', '\n']) {
+                let ch = ws_slice[last_nl..].chars().next().unwrap();
+                let end = i + last_nl + ch.len_utf8();
+                out.push(&text[i..end]);
+                i = end;
+                continue;
+            }
+            let next_pos = i + ws_len;
+            if next_pos < text.len() && ws_slice.chars().count() > 1 {
+                let last_ch = ws_slice.chars().next_back().unwrap();
+                let split = ws_len - last_ch.len_utf8();
+                out.push(&text[i..i + split]);
+                i += split;
+            } else {
+                out.push(&text[i..next_pos]);
+                i = next_pos;
+            }
+            continue;
+        }
+        let end = i + c0_len;
+        out.push(&text[i..end]);
+        i = end;
+    }
+    out
+}
+
 /// Exact hand-written OpenAI `o200k_base` / Thinking Machines Inkling-2 pre-tokenizer:
 /// `[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}]*[\p{Ll}\p{Lm}\p{Lo}\p{M}]+(?i:'s|'t|'re|'ve|'m|'ll|'d)?|[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}]+[\p{Ll}\p{Lm}\p{Lo}\p{M}]*(?i:'s|'t|'re|'ve|'m|'ll|'d)?|\p{N}{1,3}| ?[^\s\p{L}\p{N}]+[\r\n/]*|\s*[\r\n]+|\s+(?!\S)|\s+`
 fn o200k_pretokenize(text: &str) -> Vec<&str> {
@@ -2712,13 +3621,11 @@ fn o200k_pretokenize(text: &str) -> Vec<&str> {
         // Alt 3: `\p{N}{1,3}`
         if c0.is_numeric() {
             let mut end = i;
-            let mut cnt = 0usize;
-            for (off, ch) in rest.char_indices() {
+            for (cnt, (off, ch)) in rest.char_indices().enumerate() {
                 if !ch.is_numeric() || cnt == 3 {
                     break;
                 }
                 end = i + off + ch.len_utf8();
-                cnt += 1;
             }
             out.push(&text[i..end]);
             i = end;
@@ -2754,7 +3661,7 @@ fn o200k_pretokenize(text: &str) -> Vec<&str> {
         if c0.is_whitespace() {
             let ws_len = scan_while(rest, char::is_whitespace);
             let ws_slice = &rest[..ws_len];
-            if let Some(last_nl) = ws_slice.rfind(|c| c == '\r' || c == '\n') {
+            if let Some(last_nl) = ws_slice.rfind(['\r', '\n']) {
                 let ch = ws_slice[last_nl..].chars().next().unwrap();
                 let end = i + last_nl + ch.len_utf8();
                 out.push(&text[i..end]);
@@ -2836,8 +3743,9 @@ pub struct ToolNameNormalization {
 /// Normalize `Namespace.name` -> `name` ONLY when:
 /// 1. `raw_name` is NOT itself a declared tool in `tools`, AND
 /// 2. the suffix after the last `.` (`name`) IS an exact declared tool in `tools`.
+///
 /// Never rewrites arguments.
-fn maybe_normalize_tool_name(raw_name: &str, tools: &[ToolDef]) -> Option<String> {
+pub(crate) fn maybe_normalize_tool_name(raw_name: &str, tools: &[ToolDef]) -> Option<String> {
     if tools.is_empty() || tools.iter().any(|t| t.name == raw_name) {
         return None;
     }
@@ -2979,7 +3887,185 @@ fn parse_tool_calls_with_tools_inner(text: &str, tools: &[ToolDef]) -> (String, 
             return (vis3.trim().to_string(), calls);
         }
     }
+    // Format D: Native DeepSeek-V4.1 DSML (`<｜DSML｜ calls>` / `<｜DSML｜function_calls>` + `<｜DSML｜ invoke name="...">`)
+    if calls.is_empty() && text.contains("｜DSML｜") {
+        let mut vis4 = String::with_capacity(text.len());
+        let mut p4 = 0usize;
+        let open_tags = ["<｜DSML｜ calls>", "<｜DSML｜function_calls>"];
+        let close_tags = ["</｜DSML｜ calls>", "</｜DSML｜function_calls>"];
+        let mut found_outer = false;
+        while p4 < text.len() {
+            let mut next_open: Option<(usize, usize)> = None;
+            for (ti, &ot) in open_tags.iter().enumerate() {
+                if let Some(rel) = text[p4..].find(ot) {
+                    let abs = p4 + rel;
+                    if next_open.map(|(best, _)| abs < best).unwrap_or(true) {
+                        next_open = Some((abs, ti));
+                    }
+                }
+            }
+            let Some((start, ti)) = next_open else {
+                break;
+            };
+            found_outer = true;
+            vis4.push_str(&text[p4..start]);
+            let body_start = start + open_tags[ti].len();
+            let (body, next_pos) = if let Some(re) = text[body_start..].find(close_tags[ti]) {
+                (&text[body_start..body_start + re], body_start + re + close_tags[ti].len())
+            } else {
+                (&text[body_start..], text.len())
+            };
+            let parsed = parse_dsml_invokes(body, calls.len(), tools);
+            if !parsed.is_empty() {
+                calls.extend(parsed);
+            } else {
+                vis4.push_str(&text[start..next_pos]);
+            }
+            p4 = next_pos;
+        }
+        if found_outer {
+            vis4.push_str(&text[p4..]);
+            if !calls.is_empty() {
+                return (vis4.trim().to_string(), calls);
+            }
+        } else {
+            // Bare `<｜DSML｜ invoke name="...">` without outer wrapper
+            let parsed = parse_dsml_invokes(text, 0, tools);
+            if !parsed.is_empty() {
+                let first_inv = text
+                    .find("<｜DSML｜ invoke")
+                    .or_else(|| text.find("<｜DSML｜invoke"))
+                    .unwrap_or(0);
+                return (text[..first_inv].trim().to_string(), parsed);
+            }
+        }
+    }
     (visible.trim().to_string(), calls)
+}
+
+fn extract_xml_attr<'a>(header: &'a str, key: &str) -> Option<&'a str> {
+    let pat = format!("{key}=\"");
+    let pos = header.find(&pat)?;
+    let rest = &header[pos + pat.len()..];
+    let end = rest.find('"')?;
+    Some(&rest[..end])
+}
+
+fn parse_dsml_invokes(body: &str, base_idx: usize, tools: &[ToolDef]) -> Vec<ChatToolCall> {
+    let mut out = Vec::new();
+    let mut pos = 0usize;
+    let inv_opens = ["<｜DSML｜ invoke", "<｜DSML｜invoke"];
+    let inv_closes = ["</｜DSML｜ invoke>", "</｜DSML｜invoke>"];
+    let par_opens = ["<｜DSML｜ parameter", "<｜DSML｜parameter"];
+    let par_closes = ["</｜DSML｜ parameter>", "</｜DSML｜parameter>"];
+
+    while pos < body.len() {
+        let mut next_inv: Option<(usize, usize)> = None;
+        for (ii, &tag) in inv_opens.iter().enumerate() {
+            if let Some(rel) = body[pos..].find(tag) {
+                let abs = pos + rel;
+                if next_inv.map(|(b, _)| abs < b).unwrap_or(true) {
+                    next_inv = Some((abs, ii));
+                }
+            }
+        }
+        let Some((inv_start, ii)) = next_inv else {
+            break;
+        };
+        let hdr_start = inv_start + inv_opens[ii].len();
+        let Some(hdr_end_rel) = body[hdr_start..].find('>') else {
+            break;
+        };
+        let hdr = &body[hdr_start..hdr_start + hdr_end_rel];
+        let inner_start = hdr_start + hdr_end_rel + 1;
+        let (inner, next_pos) = {
+            let mut best_end: Option<(usize, usize)> = None;
+            for &ct in &inv_closes {
+                if let Some(re) = body[inner_start..].find(ct) {
+                    let abs = inner_start + re;
+                    if best_end.map(|(b, _)| abs < b).unwrap_or(true) {
+                        best_end = Some((abs, abs + ct.len()));
+                    }
+                }
+            }
+            match best_end {
+                Some((e, np)) => (&body[inner_start..e], np),
+                None => (&body[inner_start..], body.len()),
+            }
+        };
+        if let Some(fn_name) = extract_xml_attr(hdr, "name") {
+            let mut kv_pairs: Vec<(String, String)> = Vec::new();
+            let mut pp = 0usize;
+            while pp < inner.len() {
+                let mut next_par: Option<(usize, usize)> = None;
+                for (pi, &pt) in par_opens.iter().enumerate() {
+                    if let Some(rel) = inner[pp..].find(pt) {
+                        let abs = pp + rel;
+                        if next_par.map(|(b, _)| abs < b).unwrap_or(true) {
+                            next_par = Some((abs, pi));
+                        }
+                    }
+                }
+                let Some((p_start, pi)) = next_par else {
+                    break;
+                };
+                let ph_start = p_start + par_opens[pi].len();
+                let Some(ph_end_rel) = inner[ph_start..].find('>') else {
+                    break;
+                };
+                let phdr = &inner[ph_start..ph_start + ph_end_rel];
+                let val_start = ph_start + ph_end_rel + 1;
+                let (val_raw, p_next) = {
+                    let mut best_pe: Option<(usize, usize)> = None;
+                    for &ct in &par_closes {
+                        if let Some(re) = inner[val_start..].find(ct) {
+                            let abs = val_start + re;
+                            if best_pe.map(|(b, _)| abs < b).unwrap_or(true) {
+                                best_pe = Some((abs, abs + ct.len()));
+                            }
+                        }
+                    }
+                    match best_pe {
+                        Some((e, np)) => (&inner[val_start..e], np),
+                        None => (&inner[val_start..], inner.len()),
+                    }
+                };
+                if let Some(pkey) = extract_xml_attr(phdr, "name") {
+                    let str_attr = extract_xml_attr(phdr, "string");
+                    let schema_ty = lookup_param_schema_type(tools, fn_name, pkey);
+                    let json_val = if str_attr == Some("true") || schema_ty == Some("string") {
+                        escape_json_str(val_raw)
+                    } else {
+                        let trimmed = val_raw.trim();
+                        if let Ok(jv) = parse_json(trimmed) {
+                            jv.to_json_string()
+                        } else {
+                            escape_json_str(val_raw)
+                        }
+                    };
+                    kv_pairs.push((pkey.to_string(), json_val));
+                }
+                pp = p_next;
+            }
+            let mut args = String::from("{");
+            for (k_i, (k, v)) in kv_pairs.iter().enumerate() {
+                if k_i > 0 {
+                    args.push(',');
+                }
+                args.push_str(&escape_json_str(k));
+                args.push(':');
+                args.push_str(v);
+            }
+            args.push('}');
+            out.push(ChatToolCall {
+                id: format!("call_cocoon_{}", base_idx + out.len()),
+                name: fn_name.to_string(),
+                arguments: args,
+            });
+        }
+        pos = next_pos;
+    }
+    out
 }
 
 fn parse_tool_call_body_multi(body: &str, base_idx: usize, tools: &[ToolDef]) -> Vec<ChatToolCall> {
@@ -3058,7 +4144,7 @@ fn infer_schema_type(schema: &JsonValue) -> Option<&'static str> {
     None
 }
 
-fn lookup_param_schema_type(tools: &[ToolDef], fn_name: &str, param_key: &str) -> Option<&'static str> {
+pub(crate) fn lookup_param_schema_type(tools: &[ToolDef], fn_name: &str, param_key: &str) -> Option<&'static str> {
     if tools.is_empty() {
         return None;
     }
@@ -3210,7 +4296,7 @@ fn parse_single_tool_call_body(body: &str, idx: usize, tools: &[ToolDef]) -> Opt
     None
 }
 
-fn encode_param_value_as_json(val: &str, schema_type: Option<&str>) -> String {
+pub(crate) fn encode_param_value_as_json(val: &str, schema_type: Option<&str>) -> String {
     if schema_type == Some("string") {
         return escape_json_str(val);
     }
@@ -3488,7 +4574,7 @@ mod tests {
                 content: "Explain Rust in one sentence.".into(),
             }],
             true,
-        );
+        ).unwrap();
         let ids = tok.encode(&prompt);
         assert_eq!(ids[0], 50279); // BOS = |||IP_ADDRESS|||
         let decoded = tok.decode(&ids, false);
@@ -3516,7 +4602,7 @@ mod tests {
                 content: "Explain Rust in one sentence.".into(),
             }],
             true,
-        );
+        ).unwrap();
         let ids = tok.encode(&prompt);
         assert_eq!(ids[0], 0); // <｜begin▁of▁sentence｜>
         let decoded = tok.decode(&ids, false);
@@ -3566,7 +4652,7 @@ mod tests {
         let single = tok.format_chat_prompt(
             &[ChatMessage { role: "user".into(), content: "Hi".into() }],
             true,
-        );
+        ).unwrap();
         assert_eq!(
             single,
             "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 75 (range 1-100, the higher the value, the more thorough the reasoning)\n\n<｜User｜>Hi<｜Assistant｜><think>"
@@ -3577,7 +4663,7 @@ mod tests {
                 ChatMessage { role: "user".into(), content: "Hi".into() },
             ],
             true,
-        );
+        ).unwrap();
         assert_eq!(
             sys_user,
             "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 75 (range 1-100, the higher the value, the more thorough the reasoning)\n\nBe concise.<｜User｜>Hi<｜Assistant｜><think>"
@@ -3589,7 +4675,7 @@ mod tests {
                 ChatMessage { role: "user".into(), content: "C".into() },
             ],
             true,
-        );
+        ).unwrap();
         assert_eq!(
             mt,
             "<｜begin▁of▁sentence｜><｜System｜>Reasoning Effort: 75 (range 1-100, the higher the value, the more thorough the reasoning)\n\n<｜User｜>A<｜Assistant｜></think>B<｜end▁of▁sentence｜><｜User｜>C<｜Assistant｜><think>"
@@ -3681,6 +4767,255 @@ mod tests {
     }
 
     #[test]
+    fn dsml_parallel_tool_calls_parse_correctly() {
+        let out = "Checking both cities.\n\n<｜DSML｜ calls>\n<｜DSML｜ invoke name=\"get_weather\">\n<｜DSML｜ parameter name=\"city\" string=\"true\">Belgrade</｜DSML｜ parameter>\n<｜DSML｜ parameter name=\"days\" string=\"false\">3</｜DSML｜ parameter>\n</｜DSML｜ invoke>\n<｜DSML｜ invoke name=\"get_weather\">\n<｜DSML｜ parameter name=\"city\" string=\"true\">Tokyo</｜DSML｜ parameter>\n<｜DSML｜ parameter name=\"include_hourly\" string=\"false\">true</｜DSML｜ parameter>\n</｜DSML｜ invoke>\n</｜DSML｜ calls>";
+        let (vis, calls) = parse_tool_calls(out);
+        assert_eq!(vis, "Checking both cities.");
+        assert_eq!(calls.len(), 2);
+        assert_eq!(calls[0].name, "get_weather");
+        assert_eq!(calls[0].arguments, r#"{"city":"Belgrade","days":3}"#);
+        assert_eq!(calls[1].name, "get_weather");
+        assert_eq!(calls[1].arguments, r#"{"city":"Tokyo","include_hourly":true}"#);
+    }
+
+    #[test]
+    fn openevals_bug5_qwen4_interleaved_thinking_and_xhigh_golden_prompt() {
+        // Synthetic Qwen4 tokenizer identified by special tokens `<|im_start|>`, `<|im_end|>`, `<think>`, `</think>`, `<tool_call>`.
+        let tok_json = r#"{
+            "model": {"type": "BPE", "vocab": {
+                "a": 0, "<|im_start|>": 248045, "<|im_end|>": 248046,
+                "<think>": 248068, "</think>": 248069,
+                "<tool_call>": 248058, "</tool_call>": 248059
+            }, "merges": []},
+            "added_tokens": [
+                {"id": 248045, "content": "<|im_start|>", "special": true},
+                {"id": 248046, "content": "<|im_end|>", "special": true},
+                {"id": 248068, "content": "<think>", "special": true},
+                {"id": 248069, "content": "</think>", "special": true},
+                {"id": 248058, "content": "<tool_call>", "special": true},
+                {"id": 248059, "content": "</tool_call>", "special": true}
+            ]
+        }"#;
+        let mut tok = BpeTokenizer::from_json_str(tok_json).unwrap();
+        tok.is_tiktoken = true;
+        assert!(tok.is_qwen4(), "fixture must be detected as Qwen4");
+
+        let tools = vec![ToolDef {
+            name: "bash".into(),
+            raw_json: r#"{"type":"function","function":{"name":"bash","parameters":{"type":"object","properties":{"cmd":{"type":"string"}}}}}"#.into(),
+        }];
+        let msgs = vec![
+            RichChatMessage {
+                role: "system".into(),
+                content: "You are a systems engineer.".into(),
+                reasoning_content: None,
+                tool_calls: Vec::new(),
+                tool_call_id: None,
+                name: None,
+            },
+            RichChatMessage {
+                role: "user".into(),
+                content: "Turn 1".into(),
+                reasoning_content: None,
+                tool_calls: Vec::new(),
+                tool_call_id: None,
+                name: None,
+            },
+            RichChatMessage {
+                role: "assistant".into(),
+                content: "Done turn 1.".into(),
+                reasoning_content: Some("old turn reasoning should be compacted".into()),
+                tool_calls: Vec::new(),
+                tool_call_id: None,
+                name: None,
+            },
+            RichChatMessage {
+                role: "user".into(),
+                content: "Run tests and fix bug".into(),
+                reasoning_content: None,
+                tool_calls: Vec::new(),
+                tool_call_id: None,
+                name: None,
+            },
+            RichChatMessage {
+                role: "assistant".into(),
+                content: String::new(),
+                reasoning_content: Some("Step 1: inspect test output first.".into()),
+                tool_calls: vec![ChatToolCall {
+                    id: "call_cocoon_1_0".into(),
+                    name: "bash".into(),
+                    arguments: r#"{"cmd":"cargo test"}"#.into(),
+                }],
+                tool_call_id: None,
+                name: None,
+            },
+            RichChatMessage {
+                role: "tool".into(),
+                content: "1 test failed".into(),
+                reasoning_content: None,
+                tool_calls: Vec::new(),
+                tool_call_id: Some("call_cocoon_1_0".into()),
+                name: None,
+            },
+        ];
+
+        let rendered = tok.format_chat_prompt_with_tools(
+            &msgs,
+            &tools,
+            &ToolChoice::Auto,
+            Some("xhigh"),
+            true,
+        ).unwrap();
+        // 1. Single merged system block with xhigh reasoning effort + system text + tools
+        assert_eq!(rendered.matches("<|im_start|>system\n").count(), 1, "system block must be merged once: {rendered}");
+        assert!(rendered.starts_with("<|im_start|>system\nReasoning effort is set to xhigh.\n\nYou are a systems engineer.\n\n# Tools"), "{rendered}");
+        // 2. Historical turn before last user compacts thinking
+        assert!(!rendered.contains("old turn reasoning should be compacted"), "pre-last-user reasoning should compact");
+        assert!(rendered.contains("<|im_start|>assistant\n<think></think>Done turn 1.<|im_end|>\n"), "{rendered}");
+        // 3. Interleaved assistant tool-call turn AFTER last user preserves reasoning_content
+        assert!(
+            rendered.contains("<|im_start|>assistant\n<think>\nStep 1: inspect test output first.\n</think><tool_call>\n<function=bash>"),
+            "interleaved tool-call reasoning must be preserved: {rendered}"
+        );
+        // 4. Generation prompt ends with open `<think>`
+        assert!(rendered.ends_with("<|im_start|>assistant\n<think>"), "{rendered}");
+    }
+
+    #[test]
+    fn phase_a_unknown_chat_template_fails_closed_no_silent_olmoe_fallback() {
+        // Unrecognized Llama-3-style or bare tokenizer MUST NOT silently emit OLMoE `<|user|>` tags
+        for tok_json in [
+            r#"{"model":{"type":"BPE","vocab":{"hello":0," ":1},"merges":[]},"added_tokens":[]}"#,
+            r#"{"model":{"type":"BPE","vocab":{"<|begin_of_text|>":0,"<|start_header_id|>":1,"<|eot_id|>":2,"hi":3},"merges":[]},"added_tokens":[{"id":0,"content":"<|begin_of_text|>","special":true}]}"#,
+            r#"{"model":{"type":"BPE","vocab":{"[INST]":0,"[/INST]":1,"hi":2},"merges":[]},"added_tokens":[]}"#,
+        ] {
+            let tok = BpeTokenizer::from_json_str(tok_json).unwrap();
+            assert_eq!(tok.detected_chat_template(), None);
+            assert!(!tok.is_olmoe());
+            let err = tok
+                .format_chat_prompt(&[ChatMessage { role: "user".into(), content: "hi".into() }], true)
+                .expect_err("unrecognized tokenizer must fail closed instead of falling back to OLMoE");
+            assert!(err.contains("unsupported or unrecognized chat template"), "err={err}");
+
+            let rich = vec![RichChatMessage::from(ChatMessage { role: "user".into(), content: "hi".into() })];
+            let err_t = tok
+                .format_chat_prompt_with_tools(&rich, &[], &ToolChoice::None, None, true)
+                .expect_err("format_chat_prompt_with_tools must also fail closed");
+            assert!(err_t.contains("unsupported or unrecognized chat template"), "err_t={err_t}");
+        }
+
+        // Genuine OLMoE tokenizer (`|||IP_ADDRESS|||` or `<|user|>` + `<|assistant|>`) still formats cleanly
+        let olmoe_json = r#"{"model":{"type":"BPE","vocab":{"|||IP_ADDRESS|||":50279,"hi":0},"merges":[]},"added_tokens":[{"id":50279,"content":"|||IP_ADDRESS|||","special":true}]}"#;
+        let olmoe = BpeTokenizer::from_json_str(olmoe_json).unwrap();
+        assert!(olmoe.is_olmoe());
+        assert_eq!(olmoe.detected_chat_template(), Some("olmoe"));
+        let out = olmoe
+            .format_chat_prompt(&[ChatMessage { role: "user".into(), content: "hi".into() }], true)
+            .expect("explicit OLMoE tokenizer must succeed");
+        assert!(out.contains("<|user|>\nhi\n<|assistant|>\n"), "out={out}");
+    }
+
+    #[test]
+    fn sprint2_jinja_chat_template_from_dir_tekken_and_unigram_viterbi() {
+        // 1. Llama-3 style directory with chat_template.jinja loaded via from_dir()
+        let dir = std::env::temp_dir().join(format!("cocoon_tok_sprint2_jinja_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("tokenizer.json"),
+            r#"{"model":{"type":"BPE","vocab":{"<|begin_of_text|>":0,"<|eot_id|>":1,"hi":2},"merges":[]},"added_tokens":[{"id":0,"content":"<|begin_of_text|>","special":true},{"id":1,"content":"<|eot_id|>","special":true}]}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("tokenizer_config.json"),
+            r#"{"bos_token":"<|begin_of_text|>","eos_token":"<|eot_id|>","chat_template":"{{ bos_token }}{% for m in messages %}<|start_header_id|>{{ m.role }}<|end_header_id|>\n\n{{ m.content | trim }}<|eot_id|>{% endfor %}{% if add_generation_prompt %}<|start_header_id|>assistant<|end_header_id|>\n\n{% endif %}"}"#,
+        )
+        .unwrap();
+        let tok_j = BpeTokenizer::from_dir(&dir).unwrap();
+        assert_eq!(tok_j.detected_chat_template(), Some("jinja"));
+        let rendered = tok_j
+            .format_chat_prompt(
+                &[ChatMessage { role: "user".into(), content: " hello ".into() }],
+                true,
+            )
+            .unwrap();
+        assert_eq!(
+            rendered,
+            "<|begin_of_text|><|start_header_id|>user<|end_header_id|>\n\nhello<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+
+        // 2. Mistral tekken.json round-trip (special tokens 0..10 + shifted raw-byte BPE ranks)
+        let tekken_dir = std::env::temp_dir().join(format!("cocoon_tok_sprint2_tekken_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tekken_dir);
+        std::fs::create_dir_all(&tekken_dir).unwrap();
+        let tekken_json = r#"{
+            "config": {"default_vocab_size": 32, "default_num_special_tokens": 10},
+            "special_tokens": [
+                {"rank": 0, "token_str": "<unk>", "is_control": true},
+                {"rank": 1, "token_str": "<s>", "is_control": true},
+                {"rank": 2, "token_str": "</s>", "is_control": true},
+                {"rank": 3, "token_str": "[INST]", "is_control": true},
+                {"rank": 4, "token_str": "[/INST]", "is_control": true}
+            ],
+            "vocab": [
+                {"rank": 0, "token_bytes": "SA=="},
+                {"rank": 1, "token_bytes": "ZQ=="},
+                {"rank": 2, "token_bytes": "bA=="},
+                {"rank": 3, "token_bytes": "bw=="},
+                {"rank": 4, "token_bytes": "IA=="},
+                {"rank": 5, "token_bytes": "SGU="},
+                {"rank": 6, "token_bytes": "bGw="},
+                {"rank": 7, "token_bytes": "SGVsbA=="},
+                {"rank": 8, "token_bytes": "SGVsbG8="},
+                {"rank": 9, "token_bytes": "IQ=="}
+            ]
+        }"#;
+        std::fs::write(tekken_dir.join("tekken.json"), tekken_json).unwrap();
+        std::fs::write(
+            tekken_dir.join("chat_template.jinja"),
+            "{{ bos_token }}{% for m in messages %}{% if m.role == 'user' %}[INST] {{ m.content }} [/INST]{% endif %}{% endfor %}",
+        )
+        .unwrap();
+        let tk = BpeTokenizer::from_dir(&tekken_dir).unwrap();
+        assert_eq!(tk.bos_id, Some(1));
+        assert_eq!(tk.eos_id, Some(2));
+        assert_eq!(tk.detected_chat_template(), Some("jinja"));
+        let prompt = tk
+            .format_chat_prompt(&[ChatMessage { role: "user".into(), content: "Hello!".into() }], true)
+            .unwrap();
+        assert_eq!(prompt, "<s>[INST] Hello! [/INST]");
+        let tids = tk.encode(&prompt);
+        assert_eq!(tids, vec![1, 3, 14, 18, 19, 14, 4]); // <s> [INST] ' ' Hello ! ' ' [/INST]
+        assert_eq!(tk.decode(&tids, false), prompt);
+        assert_eq!(tk.decode(&tids, true), " Hello! ");
+        let _ = std::fs::remove_dir_all(&tekken_dir);
+
+        // 3. SentencePiece Unigram Viterbi DP + <0xXX> byte fallback round-trip
+        let unigram_json = r#"{
+            "model": {
+                "type": "Unigram",
+                "unk_id": 0,
+                "vocab": [
+                    ["<unk>", 0.0],
+                    ["▁", -5.0],
+                    ["▁hello", -1.0],
+                    ["▁he", -3.0],
+                    ["llo", -3.0],
+                    ["▁world", -1.2],
+                    ["<0x21>", -6.0]
+                ]
+            },
+            "added_tokens": []
+        }"#;
+        let ug = BpeTokenizer::from_json_str(unigram_json).unwrap();
+        // Viterbi must choose ▁hello (-1.0) over ▁he + llo (-6.0), ▁world (-1.2), and <0x21> for '!'
+        let uids = ug.encode("hello world!");
+        assert_eq!(uids, vec![2, 5, 6]);
+        assert_eq!(ug.decode(&uids, false), "hello world!");
+    }
+
+    #[test]
     fn gguf_embedded_qwen4exp_tokenizer_roundtrip_and_chat_template() {
         let mut buf: Vec<u8> = Vec::new();
         let push_str = |b: &mut Vec<u8>, s: &str| {
@@ -3745,6 +5080,7 @@ mod tests {
         let tok = BpeTokenizer::from_dir(&tmp).unwrap();
         assert!(tok.is_qwen4(), "qwen4exp GGUF must be detected as Qwen4");
         assert!(!tok.is_qwen35_chatml(), "qwen4exp GGUF must not fall into qwen35_chatml");
+        assert_eq!(tok.detected_chat_template(), Some("qwen4"));
         assert_eq!(tok.eos_id, Some(6));
         let ids = tok.encode("<|im_start|>Hi!<think></think><|im_end|>");
         assert_eq!(ids, vec![5, 4, 2, 7, 8, 6]);
@@ -3752,10 +5088,52 @@ mod tests {
         assert_eq!(tok.decode(&ids, true), "Hi!<think></think>");
 
         let prompt = tok
-            .format_chat_prompt(&[ChatMessage { role: "user".into(), content: "Hi!".into() }], true);
+            .format_chat_prompt(&[ChatMessage { role: "user".into(), content: "Hi!".into() }], true)
+            .unwrap();
         assert!(prompt.contains("Reasoning effort is set to high."));
         assert!(prompt.ends_with("<|im_start|>assistant\n<think>"));
 
         let _ = std::fs::remove_file(&tmp);
+    }
+
+    #[test]
+    fn kimi_chat_template_format_and_detect() {
+        let json = r#"{
+            "model": {
+                "type": "BPE",
+                "vocab": {
+                    "H": 0, "i": 1, "!": 2,
+                    "<|im_system|>": 3,
+                    "<|im_user|>": 4,
+                    "<|im_assistant|>": 5,
+                    "<|im_middle|>": 6,
+                    "<|im_end|>": 7
+                },
+                "merges": []
+            },
+            "added_tokens": [
+                {"id": 3, "content": "<|im_system|>", "special": true},
+                {"id": 4, "content": "<|im_user|>", "special": true},
+                {"id": 5, "content": "<|im_assistant|>", "special": true},
+                {"id": 6, "content": "<|im_middle|>", "special": true},
+                {"id": 7, "content": "<|im_end|>", "special": true}
+            ]
+        }"#;
+        let tok = BpeTokenizer::from_json_str(json).unwrap();
+        assert!(tok.is_kimi());
+        assert_eq!(tok.detected_chat_template(), Some("kimi"));
+        let p = tok
+            .format_chat_prompt(
+                &[
+                    ChatMessage { role: "system".into(), content: "Sys".into() },
+                    ChatMessage { role: "user".into(), content: "Hi!".into() },
+                ],
+                true,
+            )
+            .unwrap();
+        assert_eq!(
+            p,
+            "<|im_system|>system<|im_middle|>Sys<|im_end|><|im_user|>user<|im_middle|>Hi!<|im_end|><|im_assistant|>assistant<|im_middle|>"
+        );
     }
 }

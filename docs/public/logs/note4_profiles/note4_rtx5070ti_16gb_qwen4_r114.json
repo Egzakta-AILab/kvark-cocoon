@@ -1,0 +1,1550 @@
+{
+  "nsys_version": "NVIDIA Nsight Systems version 2026.5.2.448-265239295993v0",
+  "ncu_version": "NVIDIA (R) Nsight Compute Command Line Profiler\nCopyright (c) 2018-2025 NVIDIA Corporation\nVersion 2025.3.1.0 (build 36398880) (public-release)",
+  "ncu_probe": "==WARNING== No kernels were profiled.",
+  "profiles": {
+    "cocoon_off_ttft2k": {
+      "tables": [
+        "ANALYSIS_DETAILS",
+        "ANALYSIS_FILE",
+        "CUDA_GRAPH_NODE_EVENTS",
+        "CUPTI_ACTIVITY_KIND_CUDA_EVENT",
+        "CUPTI_ACTIVITY_KIND_KERNEL",
+        "CUPTI_ACTIVITY_KIND_MEMCPY",
+        "CUPTI_ACTIVITY_KIND_MEMSET",
+        "CUPTI_ACTIVITY_KIND_RUNTIME",
+        "CUPTI_ACTIVITY_KIND_SYNCHRONIZATION",
+        "DIAGNOSTIC_EVENT",
+        "ENUM_CUDA_DEV_MEM_EVENT_OPER",
+        "ENUM_CUDA_FUNC_CACHE_CONFIG",
+        "ENUM_CUDA_KERNEL_LAUNCH_TYPE",
+        "ENUM_CUDA_MEMCPY_OPER",
+        "ENUM_CUDA_MEMPOOL_OPER",
+        "ENUM_CUDA_MEMPOOL_TYPE",
+        "ENUM_CUDA_MEM_KIND",
+        "ENUM_CUDA_SHARED_MEM_LIMIT_CONFIG",
+        "ENUM_CUDA_UNIF_MEM_ACCESS_TYPE",
+        "ENUM_CUDA_UNIF_MEM_MIGRATION",
+        "ENUM_CUPTI_JIT_ENTRY_TYPE",
+        "ENUM_CUPTI_JIT_OPERATION_TYPE",
+        "ENUM_CUPTI_OVERHEAD_TYPE",
+        "ENUM_CUPTI_STREAM_TYPE",
+        "ENUM_CUPTI_SYNC_TYPE",
+        "ENUM_DIAGNOSTIC_SEVERITY_LEVEL",
+        "ENUM_DIAGNOSTIC_SOURCE_TYPE",
+        "ENUM_DIAGNOSTIC_TIMESTAMP_SOURCE",
+        "ENUM_NSYS_EVENT_CLASS",
+        "ENUM_NSYS_EVENT_TYPE",
+        "ENUM_NSYS_GENERIC_EVENT_FIELD_ETW_FLAGS",
+        "ENUM_NSYS_GENERIC_EVENT_FIELD_ETW_PROPERTY",
+        "ENUM_NSYS_GENERIC_EVENT_FIELD_ETW_TYPE",
+        "ENUM_NSYS_GENERIC_EVENT_FIELD_TYPE",
+        "ENUM_NSYS_GENERIC_EVENT_GROUP",
+        "ENUM_NSYS_GENERIC_EVENT_SOURCE",
+        "META_DATA_CAPTURE",
+        "META_DATA_EXPORT",
+        "PROCESSES",
+        "PROFILER_OVERHEAD",
+        "ProcessStreams",
+        "StringIds",
+        "TARGET_INFO_CUDA_CONTEXT_INFO",
+        "TARGET_INFO_CUDA_DEVICE",
+        "TARGET_INFO_CUDA_STREAM",
+        "TARGET_INFO_GPU",
+        "TARGET_INFO_SESSION_START_TIME",
+        "TARGET_INFO_SYSTEM_ENV",
+        "ThreadNames"
+      ],
+      "kernel_launches": 5147,
+      "span_ms": 240.002,
+      "gpu_busy_ms": 185.169,
+      "gpu_gap_ms": 54.833,
+      "gpu_busy_pct": 77.15,
+      "top_kernels": [
+        {
+          "name": "sm86_s8_row_gemm_128m128n_k64__3...",
+          "calls": 371,
+          "total_ms": 27.242,
+          "avg_us": 73.43,
+          "gridX": "17..17",
+          "gridY": "2..33",
+          "blockX": "256..256"
+        },
+        {
+          "name": "sm120_hc_combine_norm_s8row_in_1...",
+          "calls": 81,
+          "total_ms": 26.348,
+          "avg_us": 325.28,
+          "gridX": "2146..2146",
+          "gridY": "1..1",
+          "blockX": "128..128"
+        },
+        {
+          "name": "sm120_nvfp4_moe_ptrtbl_mxf4_gu_10...",
+          "calls": 118,
+          "total_ms": 20.486,
+          "avg_us": 173.61,
+          "gridX": "8..8",
+          "gridY": "5..373",
+          "blockX": "256..256"
+        },
+        {
+          "name": "sm120_nvfp4_moe_ptrtbl_mxf4_do_11...",
+          "calls": 118,
+          "total_ms": 13.969,
+          "avg_us": 118.38,
+          "gridX": "16..16",
+          "gridY": "5..373",
+          "blockX": "256..256"
+        },
+        {
+          "name": "q4_gdn_chunk64_wy_prep_f32",
+          "calls": 30,
+          "total_ms": 10.931,
+          "avg_us": 364.36,
+          "gridX": "32..32",
+          "gridY": "34..34",
+          "blockX": "128..128"
+        },
+        {
+          "name": "sm86_s8_row_hc_up_gate_mix_128_4...",
+          "calls": 81,
+          "total_ms": 9.09,
+          "avg_us": 112.22,
+          "gridX": "17..17",
+          "gridY": "64..64",
+          "blockX": "256..256"
+        },
+        {
+          "name": "q4_moe_reduce8_v4_f32",
+          "calls": 40,
+          "total_ms": 8.607,
+          "avg_us": 215.18,
+          "gridX": "4..4",
+          "gridY": "2146..2146",
+          "blockX": "128..128"
+        },
+        {
+          "name": "sm120_q38_gqa_flash_prefill_64_15...",
+          "calls": 10,
+          "total_ms": 7.799,
+          "avg_us": 779.89,
+          "gridX": "16..16",
+          "gridY": "32..32",
+          "blockX": "256..256"
+        },
+        {
+          "name": "sm120_gdn_chunk64_wy_scan_v64__6...",
+          "calls": 30,
+          "total_ms": 6.082,
+          "avg_us": 202.74,
+          "gridX": "32..32",
+          "gridY": "2..2",
+          "blockX": "256..256"
+        },
+        {
+          "name": "q4_conv1d_silu_par_v4_f32",
+          "calls": 30,
+          "total_ms": 5.672,
+          "avg_us": 189.06,
+          "gridX": "16..16",
+          "gridY": "68..68",
+          "blockX": "128..128"
+        },
+        {
+          "name": "sm120_quant_f32_to_nvfp4_g16_b_9...",
+          "calls": 518,
+          "total_ms": 5.194,
+          "avg_us": 10.03,
+          "gridX": "1..17168",
+          "gridY": "1..1",
+          "blockX": "128..128"
+        },
+        {
+          "name": "sm120_nvfp4_moe_ptrtbl_zstc_gu_25...",
+          "calls": 120,
+          "total_ms": 4.949,
+          "avg_us": 41.24,
+          "gridX": "64..64",
+          "gridY": "8..8",
+          "blockX": "128..128"
+        },
+        {
+          "name": "sm120_fp8_decode_fast_bm64_bn1_7...",
+          "calls": 43,
+          "total_ms": 4.173,
+          "avg_us": 97.06,
+          "gridX": "16..15520",
+          "gridY": "1..34",
+          "blockX": "128..128"
+        },
+        {
+          "name": "q4_hmma_qsa_gqa_prefill_bq1_bk_16...",
+          "calls": 10,
+          "total_ms": 3.564,
+          "avg_us": 356.45,
+          "gridX": "98..98",
+          "gridY": "2..2",
+          "blockX": "32..32"
+        },
+        {
+          "name": "q4_rmsnorm_gated_sigmoid_f32",
+          "calls": 120,
+          "total_ms": 3.385,
+          "avg_us": 28.21,
+          "gridX": "32..68672",
+          "gridY": "1..1",
+          "blockX": "128..128"
+        }
+      ],
+      "memcpy": [
+        {
+          "kind": "H2D",
+          "calls": 1369,
+          "total_ms": 103.455,
+          "total_mb": 5073.41
+        },
+        {
+          "kind": "D2D",
+          "calls": 1942,
+          "total_ms": 7.061,
+          "total_mb": 3277.12
+        },
+        {
+          "kind": "D2H",
+          "calls": 48,
+          "total_ms": 0.031,
+          "total_mb": 0.24
+        }
+      ],
+      "top_cuda_api": [
+        {
+          "name": "cuStreamSynchronize",
+          "calls": 44,
+          "total_ms": 224.294
+        },
+        {
+          "name": "cuMemcpyDtoDAsync_v2",
+          "calls": 1942,
+          "total_ms": 4.864
+        },
+        {
+          "name": "cuLaunchKernel",
+          "calls": 2133,
+          "total_ms": 4.157
+        },
+        {
+          "name": "cuMemcpyHtoDAsync_v2",
+          "calls": 1369,
+          "total_ms": 3.91
+        },
+        {
+          "name": "cuLaunchKernelEx",
+          "calls": 251,
+          "total_ms": 0.492
+        },
+        {
+          "name": "cuMemsetD8Async",
+          "calls": 71,
+          "total_ms": 0.255
+        },
+        {
+          "name": "cuGraphLaunch",
+          "calls": 3,
+          "total_ms": 0.204
+        },
+        {
+          "name": "cuMemcpyDtoHAsync_v2",
+          "calls": 48,
+          "total_ms": 0.102
+        }
+      ]
+    },
+    "basalt_off_ttft2k": {
+      "tables": [
+        "ANALYSIS_DETAILS",
+        "ANALYSIS_FILE",
+        "CUDA_GRAPH_NODE_EVENTS",
+        "CUPTI_ACTIVITY_KIND_CUDA_EVENT",
+        "CUPTI_ACTIVITY_KIND_KERNEL",
+        "CUPTI_ACTIVITY_KIND_MEMCPY",
+        "CUPTI_ACTIVITY_KIND_MEMSET",
+        "CUPTI_ACTIVITY_KIND_OVERHEAD",
+        "CUPTI_ACTIVITY_KIND_RUNTIME",
+        "CUPTI_ACTIVITY_KIND_SYNCHRONIZATION",
+        "DIAGNOSTIC_EVENT",
+        "ENUM_CUDA_DEV_MEM_EVENT_OPER",
+        "ENUM_CUDA_FUNC_CACHE_CONFIG",
+        "ENUM_CUDA_KERNEL_LAUNCH_TYPE",
+        "ENUM_CUDA_MEMCPY_OPER",
+        "ENUM_CUDA_MEMPOOL_OPER",
+        "ENUM_CUDA_MEMPOOL_TYPE",
+        "ENUM_CUDA_MEM_KIND",
+        "ENUM_CUDA_SHARED_MEM_LIMIT_CONFIG",
+        "ENUM_CUDA_UNIF_MEM_ACCESS_TYPE",
+        "ENUM_CUDA_UNIF_MEM_MIGRATION",
+        "ENUM_CUPTI_JIT_ENTRY_TYPE",
+        "ENUM_CUPTI_JIT_OPERATION_TYPE",
+        "ENUM_CUPTI_OVERHEAD_TYPE",
+        "ENUM_CUPTI_STREAM_TYPE",
+        "ENUM_CUPTI_SYNC_TYPE",
+        "ENUM_DIAGNOSTIC_SEVERITY_LEVEL",
+        "ENUM_DIAGNOSTIC_SOURCE_TYPE",
+        "ENUM_DIAGNOSTIC_TIMESTAMP_SOURCE",
+        "ENUM_NSYS_EVENT_CLASS",
+        "ENUM_NSYS_EVENT_TYPE",
+        "ENUM_NSYS_GENERIC_EVENT_FIELD_ETW_FLAGS",
+        "ENUM_NSYS_GENERIC_EVENT_FIELD_ETW_PROPERTY",
+        "ENUM_NSYS_GENERIC_EVENT_FIELD_ETW_TYPE",
+        "ENUM_NSYS_GENERIC_EVENT_FIELD_TYPE",
+        "ENUM_NSYS_GENERIC_EVENT_GROUP",
+        "ENUM_NSYS_GENERIC_EVENT_SOURCE",
+        "META_DATA_CAPTURE",
+        "META_DATA_EXPORT",
+        "PROCESSES",
+        "PROFILER_OVERHEAD",
+        "ProcessStreams",
+        "StringIds",
+        "TARGET_INFO_CUDA_CONTEXT_INFO",
+        "TARGET_INFO_CUDA_DEVICE",
+        "TARGET_INFO_CUDA_STREAM",
+        "TARGET_INFO_GPU",
+        "TARGET_INFO_SESSION_START_TIME",
+        "TARGET_INFO_SYSTEM_ENV",
+        "ThreadNames"
+      ],
+      "kernel_launches": 7240,
+      "span_ms": 189.178,
+      "gpu_busy_ms": 144.528,
+      "gpu_gap_ms": 44.65,
+      "gpu_busy_pct": 76.4,
+      "top_kernels": [
+        {
+          "name": "kernel",
+          "calls": 160,
+          "total_ms": 26.0,
+          "avg_us": 162.5,
+          "gridX": "70..70",
+          "gridY": "1..1",
+          "blockX": "288..416"
+        },
+        {
+          "name": "gemm_kernel",
+          "calls": 170,
+          "total_ms": 22.067,
+          "avg_us": 129.81,
+          "gridX": "51..70",
+          "gridY": "1..1",
+          "blockX": "288..288"
+        },
+        {
+          "name": "hc_read_kernel",
+          "calls": 80,
+          "total_ms": 13.448,
+          "avg_us": 168.1,
+          "gridX": "2141..2141",
+          "gridY": "1..1",
+          "blockX": "1024..1024"
+        },
+        {
+          "name": "combine_stream_down",
+          "calls": 486,
+          "total_ms": 13.187,
+          "avg_us": 27.13,
+          "gridX": "32..32",
+          "gridY": "1..1",
+          "blockX": "1024..1024"
+        },
+        {
+          "name": "grouped_up_kernel",
+          "calls": 486,
+          "total_ms": 11.102,
+          "avg_us": 22.84,
+          "gridX": "256..256",
+          "gridY": "1..1",
+          "blockX": "128..128"
+        },
+        {
+          "name": "dm_combine4_kernel",
+          "calls": 240,
+          "total_ms": 10.801,
+          "avg_us": 45.0,
+          "gridX": "4..4",
+          "gridY": "1..2",
+          "blockX": "128..128"
+        },
+        {
+          "name": "union_attn_kernel",
+          "calls": 10,
+          "total_ms": 9.139,
+          "avg_us": 913.87,
+          "gridX": "268..268",
+          "gridY": "2..2",
+          "blockX": "256..256"
+        },
+        {
+          "name": "k_mid",
+          "calls": 180,
+          "total_ms": 9.118,
+          "avg_us": 50.66,
+          "gridX": "70..70",
+          "gridY": "1..1",
+          "blockX": "512..512"
+        },
+        {
+          "name": "gr_up_mix_q_kernel",
+          "calls": 80,
+          "total_ms": 8.378,
+          "avg_us": 104.72,
+          "gridX": "64..64",
+          "gridY": "17..17",
+          "blockX": "256..256"
+        },
+        {
+          "name": "dm_route_kernel",
+          "calls": 480,
+          "total_ms": 4.555,
+          "avg_us": 9.49,
+          "gridX": "1..17",
+          "gridY": "1..1",
+          "blockX": "256..256"
+        },
+        {
+          "name": "gdn_chunk_kernel",
+          "calls": 30,
+          "total_ms": 4.264,
+          "avg_us": 142.14,
+          "gridX": "128..128",
+          "gridY": "1..1",
+          "blockX": "160..160"
+        },
+        {
+          "name": "gate_up_tma",
+          "calls": 240,
+          "total_ms": 4.215,
+          "avg_us": 17.56,
+          "gridX": "70..70",
+          "gridY": "1..1",
+          "blockX": "256..256"
+        },
+        {
+          "name": "native_quantize_q8_1_kernel",
+          "calls": 486,
+          "total_ms": 3.689,
+          "avg_us": 7.59,
+          "gridX": "8..16",
+          "gridY": "1..1",
+          "blockX": "256..256"
+        },
+        {
+          "name": "fp8_a8_tma_mma_kernel",
+          "calls": 80,
+          "total_ms": 3.471,
+          "avg_us": 43.39,
+          "gridX": "68..68",
+          "gridY": "1..1",
+          "blockX": "160..160"
+        },
+        {
+          "name": "dense_sk_kernel",
+          "calls": 240,
+          "total_ms": 3.307,
+          "avg_us": 13.78,
+          "gridX": "64..1024",
+          "gridY": "1..1",
+          "blockX": "256..256"
+        }
+      ],
+      "memcpy": [
+        {
+          "kind": "H2D",
+          "calls": 4268,
+          "total_ms": 154.9,
+          "total_mb": 7187.45
+        },
+        {
+          "kind": "D2H",
+          "calls": 104,
+          "total_ms": 4.392,
+          "total_mb": 126.89
+        },
+        {
+          "kind": "D2D",
+          "calls": 60,
+          "total_ms": 0.051,
+          "total_mb": 1.25
+        }
+      ],
+      "top_cuda_api": [
+        {
+          "name": "cudaMemcpyAsync_v3020",
+          "calls": 4333,
+          "total_ms": 76.169
+        },
+        {
+          "name": "cudaStreamSynchronize_v3020",
+          "calls": 24,
+          "total_ms": 40.272
+        },
+        {
+          "name": "cudaEventSynchronize_v3020",
+          "calls": 17,
+          "total_ms": 26.616
+        },
+        {
+          "name": "cudaLaunchKernel_v7000",
+          "calls": 1580,
+          "total_ms": 19.981
+        },
+        {
+          "name": "cudaEventRecord_v3020",
+          "calls": 3771,
+          "total_ms": 17.444
+        },
+        {
+          "name": "cudaDeviceSynchronize_v3020",
+          "calls": 4,
+          "total_ms": 3.738
+        },
+        {
+          "name": "cudaGraphLaunch_v10000",
+          "calls": 12,
+          "total_ms": 1.908
+        },
+        {
+          "name": "cuTensorMapEncodeTiled",
+          "calls": 21080,
+          "total_ms": 1.752
+        }
+      ]
+    },
+    "cocoon_best_prose": {
+      "tables": [
+        "ANALYSIS_DETAILS",
+        "ANALYSIS_FILE",
+        "CUDA_GRAPH_NODE_EVENTS",
+        "CUPTI_ACTIVITY_KIND_CUDA_EVENT",
+        "CUPTI_ACTIVITY_KIND_KERNEL",
+        "CUPTI_ACTIVITY_KIND_MEMCPY",
+        "CUPTI_ACTIVITY_KIND_MEMSET",
+        "CUPTI_ACTIVITY_KIND_RUNTIME",
+        "CUPTI_ACTIVITY_KIND_SYNCHRONIZATION",
+        "DIAGNOSTIC_EVENT",
+        "ENUM_CUDA_DEV_MEM_EVENT_OPER",
+        "ENUM_CUDA_FUNC_CACHE_CONFIG",
+        "ENUM_CUDA_KERNEL_LAUNCH_TYPE",
+        "ENUM_CUDA_MEMCPY_OPER",
+        "ENUM_CUDA_MEMPOOL_OPER",
+        "ENUM_CUDA_MEMPOOL_TYPE",
+        "ENUM_CUDA_MEM_KIND",
+        "ENUM_CUDA_SHARED_MEM_LIMIT_CONFIG",
+        "ENUM_CUDA_UNIF_MEM_ACCESS_TYPE",
+        "ENUM_CUDA_UNIF_MEM_MIGRATION",
+        "ENUM_CUPTI_JIT_ENTRY_TYPE",
+        "ENUM_CUPTI_JIT_OPERATION_TYPE",
+        "ENUM_CUPTI_OVERHEAD_TYPE",
+        "ENUM_CUPTI_STREAM_TYPE",
+        "ENUM_CUPTI_SYNC_TYPE",
+        "ENUM_DIAGNOSTIC_SEVERITY_LEVEL",
+        "ENUM_DIAGNOSTIC_SOURCE_TYPE",
+        "ENUM_DIAGNOSTIC_TIMESTAMP_SOURCE",
+        "ENUM_NSYS_EVENT_CLASS",
+        "ENUM_NSYS_EVENT_TYPE",
+        "ENUM_NSYS_GENERIC_EVENT_FIELD_ETW_FLAGS",
+        "ENUM_NSYS_GENERIC_EVENT_FIELD_ETW_PROPERTY",
+        "ENUM_NSYS_GENERIC_EVENT_FIELD_ETW_TYPE",
+        "ENUM_NSYS_GENERIC_EVENT_FIELD_TYPE",
+        "ENUM_NSYS_GENERIC_EVENT_GROUP",
+        "ENUM_NSYS_GENERIC_EVENT_SOURCE",
+        "META_DATA_CAPTURE",
+        "META_DATA_EXPORT",
+        "PROCESSES",
+        "PROFILER_OVERHEAD",
+        "ProcessStreams",
+        "StringIds",
+        "TARGET_INFO_CUDA_CONTEXT_INFO",
+        "TARGET_INFO_CUDA_DEVICE",
+        "TARGET_INFO_CUDA_STREAM",
+        "TARGET_INFO_GPU",
+        "TARGET_INFO_SESSION_START_TIME",
+        "TARGET_INFO_SYSTEM_ENV",
+        "ThreadNames"
+      ],
+      "kernel_launches": 47181,
+      "span_ms": 473.876,
+      "gpu_busy_ms": 424.359,
+      "gpu_gap_ms": 49.517,
+      "gpu_busy_pct": 89.55,
+      "top_kernels": [
+        {
+          "name": "sm120_nvfp4_moe_ptrtbl_zstc_gu_28...",
+          "calls": 920,
+          "total_ms": 69.183,
+          "avg_us": 75.2,
+          "gridX": "64..64",
+          "gridY": "16..24",
+          "blockX": "128..128"
+        },
+        {
+          "name": "sm120_nvfp4_moe_ptrtbl_zstc_gu_34...",
+          "calls": 600,
+          "total_ms": 58.066,
+          "avg_us": 96.78,
+          "gridX": "32..32",
+          "gridY": "32..64",
+          "blockX": "128..128"
+        },
+        {
+          "name": "sm120_nvfp4_moe_ptrtbl_zstc_do_29...",
+          "calls": 920,
+          "total_ms": 35.791,
+          "avg_us": 38.9,
+          "gridX": "256..256",
+          "gridY": "16..24",
+          "blockX": "128..128"
+        },
+        {
+          "name": "sm120_fp8_decode_fast_bm64_bn1_7...",
+          "calls": 156,
+          "total_ms": 33.098,
+          "avg_us": 212.16,
+          "gridX": "16..15520",
+          "gridY": "1..1",
+          "blockX": "128..128"
+        },
+        {
+          "name": "sm120_nvfp4_moe_ptrtbl_zstc_do_35...",
+          "calls": 600,
+          "total_ms": 28.712,
+          "avg_us": 47.85,
+          "gridX": "128..128",
+          "gridY": "32..64",
+          "blockX": "128..128"
+        },
+        {
+          "name": "sm120_mxf4_sk8_multi3_bm8_bn16_19...",
+          "calls": 1710,
+          "total_ms": 28.293,
+          "avg_us": 16.55,
+          "gridX": "160..768",
+          "gridY": "1..1",
+          "blockX": "256..256"
+        },
+        {
+          "name": "sm86_s8_row_gemm_128m128n_k64__3...",
+          "calls": 768,
+          "total_ms": 21.477,
+          "avg_us": 27.97,
+          "gridX": "1..1",
+          "gridY": "2..33",
+          "blockX": "256..256"
+        },
+        {
+          "name": "sm120_mxf4_sk8_dec_bm8_bn16_f3_18...",
+          "calls": 2736,
+          "total_ms": 16.703,
+          "avg_us": 6.11,
+          "gridX": "16..128",
+          "gridY": "1..1",
+          "blockX": "256..256"
+        },
+        {
+          "name": "sm120_nvfp4_moe_ptrtbl_mxf4_gu_10...",
+          "calls": 154,
+          "total_ms": 16.191,
+          "avg_us": 105.14,
+          "gridX": "8..8",
+          "gridY": "1..151",
+          "blockX": "256..256"
+        },
+        {
+          "name": "sm120_nvfp4_hc_up_gate_mix_fro_23...",
+          "calls": 3078,
+          "total_ms": 15.105,
+          "avg_us": 4.91,
+          "gridX": "256..256",
+          "gridY": "1..1",
+          "blockX": "128..128"
+        },
+        {
+          "name": "sm120_nvfp4_hc_down_inj_zstc_b_22...",
+          "calls": 3078,
+          "total_ms": 11.738,
+          "avg_us": 3.81,
+          "gridX": "16..17",
+          "gridY": "1..1",
+          "blockX": "128..128"
+        },
+        {
+          "name": "sm120_fp8_rtr_nvfp4_shgu_shs_b_25...",
+          "calls": 1520,
+          "total_ms": 10.708,
+          "avg_us": 7.04,
+          "gridX": "97..97",
+          "gridY": "1..1",
+          "blockX": "128..128"
+        },
+        {
+          "name": "dflash2_gdn_verify_k_bf16s",
+          "calls": 1140,
+          "total_ms": 7.428,
+          "avg_us": 6.52,
+          "gridX": "32..32",
+          "gridY": "2..2",
+          "blockX": "128..128"
+        },
+        {
+          "name": "sm120_nvfp4_moe_ptrtbl_mxf4_do_11...",
+          "calls": 154,
+          "total_ms": 6.622,
+          "avg_us": 43.0,
+          "gridX": "16..16",
+          "gridY": "1..151",
+          "blockX": "256..256"
+        },
+        {
+          "name": "sm86_nvfp4_unpack_to_s8_row_ve_2...",
+          "calls": 930,
+          "total_ms": 6.168,
+          "avg_us": 6.63,
+          "gridX": "32..1024",
+          "gridY": "1..1",
+          "blockX": "256..256"
+        }
+      ],
+      "memcpy": [
+        {
+          "kind": "H2D",
+          "calls": 1641,
+          "total_ms": 25.308,
+          "total_mb": 1125.54
+        },
+        {
+          "kind": "D2D",
+          "calls": 615,
+          "total_ms": 1.148,
+          "total_mb": 1037.81
+        },
+        {
+          "kind": "D2H",
+          "calls": 275,
+          "total_ms": 0.12,
+          "total_mb": 0.53
+        }
+      ],
+      "top_cuda_api": [
+        {
+          "name": "cuStreamSynchronize",
+          "calls": 164,
+          "total_ms": 432.801
+        },
+        {
+          "name": "cuGraphInstantiateWithFlags",
+          "calls": 5,
+          "total_ms": 12.061
+        },
+        {
+          "name": "cuLaunchKernel",
+          "calls": 6660,
+          "total_ms": 10.772
+        },
+        {
+          "name": "cuGraphLaunch",
+          "calls": 139,
+          "total_ms": 3.218
+        },
+        {
+          "name": "cuMemcpyHtoDAsync_v2",
+          "calls": 1641,
+          "total_ms": 3.209
+        },
+        {
+          "name": "cuMemcpyDtoDAsync_v2",
+          "calls": 615,
+          "total_ms": 1.566
+        },
+        {
+          "name": "cuLaunchKernelEx",
+          "calls": 798,
+          "total_ms": 1.258
+        },
+        {
+          "name": "cuMemcpyDtoHAsync_v2",
+          "calls": 274,
+          "total_ms": 0.533
+        }
+      ]
+    },
+    "basalt_best_prose": {
+      "tables": [
+        "ANALYSIS_DETAILS",
+        "ANALYSIS_FILE",
+        "CUDA_GRAPH_NODE_EVENTS",
+        "CUPTI_ACTIVITY_KIND_CUDA_EVENT",
+        "CUPTI_ACTIVITY_KIND_KERNEL",
+        "CUPTI_ACTIVITY_KIND_MEMCPY",
+        "CUPTI_ACTIVITY_KIND_MEMSET",
+        "CUPTI_ACTIVITY_KIND_RUNTIME",
+        "CUPTI_ACTIVITY_KIND_SYNCHRONIZATION",
+        "DIAGNOSTIC_EVENT",
+        "ENUM_CUDA_DEV_MEM_EVENT_OPER",
+        "ENUM_CUDA_FUNC_CACHE_CONFIG",
+        "ENUM_CUDA_KERNEL_LAUNCH_TYPE",
+        "ENUM_CUDA_MEMCPY_OPER",
+        "ENUM_CUDA_MEMPOOL_OPER",
+        "ENUM_CUDA_MEMPOOL_TYPE",
+        "ENUM_CUDA_MEM_KIND",
+        "ENUM_CUDA_SHARED_MEM_LIMIT_CONFIG",
+        "ENUM_CUDA_UNIF_MEM_ACCESS_TYPE",
+        "ENUM_CUDA_UNIF_MEM_MIGRATION",
+        "ENUM_CUPTI_JIT_ENTRY_TYPE",
+        "ENUM_CUPTI_JIT_OPERATION_TYPE",
+        "ENUM_CUPTI_OVERHEAD_TYPE",
+        "ENUM_CUPTI_STREAM_TYPE",
+        "ENUM_CUPTI_SYNC_TYPE",
+        "ENUM_DIAGNOSTIC_SEVERITY_LEVEL",
+        "ENUM_DIAGNOSTIC_SOURCE_TYPE",
+        "ENUM_DIAGNOSTIC_TIMESTAMP_SOURCE",
+        "ENUM_NSYS_EVENT_CLASS",
+        "ENUM_NSYS_EVENT_TYPE",
+        "ENUM_NSYS_GENERIC_EVENT_FIELD_ETW_FLAGS",
+        "ENUM_NSYS_GENERIC_EVENT_FIELD_ETW_PROPERTY",
+        "ENUM_NSYS_GENERIC_EVENT_FIELD_ETW_TYPE",
+        "ENUM_NSYS_GENERIC_EVENT_FIELD_TYPE",
+        "ENUM_NSYS_GENERIC_EVENT_GROUP",
+        "ENUM_NSYS_GENERIC_EVENT_SOURCE",
+        "META_DATA_CAPTURE",
+        "META_DATA_EXPORT",
+        "PROCESSES",
+        "PROFILER_OVERHEAD",
+        "ProcessStreams",
+        "StringIds",
+        "TARGET_INFO_CUDA_CONTEXT_INFO",
+        "TARGET_INFO_CUDA_DEVICE",
+        "TARGET_INFO_CUDA_STREAM",
+        "TARGET_INFO_GPU",
+        "TARGET_INFO_SESSION_START_TIME",
+        "TARGET_INFO_SYSTEM_ENV",
+        "ThreadNames"
+      ],
+      "kernel_launches": 67982,
+      "span_ms": 479.212,
+      "gpu_busy_ms": 421.654,
+      "gpu_gap_ms": 57.558,
+      "gpu_busy_pct": 87.99,
+      "top_kernels": [
+        {
+          "name": "k_mid",
+          "calls": 1680,
+          "total_ms": 83.858,
+          "avg_us": 49.92,
+          "gridX": "70..70",
+          "gridY": "1..1",
+          "blockX": "512..512"
+        },
+        {
+          "name": "gate_up_tma",
+          "calls": 2240,
+          "total_ms": 76.595,
+          "avg_us": 34.19,
+          "gridX": "70..70",
+          "gridY": "1..1",
+          "blockX": "256..256"
+        },
+        {
+          "name": "dm_combine4_kernel",
+          "calls": 2240,
+          "total_ms": 49.643,
+          "avg_us": 22.16,
+          "gridX": "4..4",
+          "gridY": "1..8",
+          "blockX": "128..128"
+        },
+        {
+          "name": "down_small",
+          "calls": 3240,
+          "total_ms": 48.286,
+          "avg_us": 14.9,
+          "gridX": "256..256",
+          "gridY": "1..1",
+          "blockX": "64..64"
+        },
+        {
+          "name": "combine_stream_encode",
+          "calls": 3240,
+          "total_ms": 47.084,
+          "avg_us": 14.53,
+          "gridX": "12..32",
+          "gridY": "1..1",
+          "blockX": "256..256"
+        },
+        {
+          "name": "down_tma",
+          "calls": 2240,
+          "total_ms": 40.066,
+          "avg_us": 17.89,
+          "gridX": "210..210",
+          "gridY": "1..1",
+          "blockX": "256..256"
+        },
+        {
+          "name": "grouped_up_kernel",
+          "calls": 4536,
+          "total_ms": 30.275,
+          "avg_us": 6.67,
+          "gridX": "256..256",
+          "gridY": "1..1",
+          "blockX": "128..128"
+        },
+        {
+          "name": "gdn_commit_lazy_kernel",
+          "calls": 2188,
+          "total_ms": 30.21,
+          "avg_us": 13.81,
+          "gridX": "35..70",
+          "gridY": "1..1",
+          "blockX": "32..32"
+        },
+        {
+          "name": "native_q8p_chain_kernel",
+          "calls": 4080,
+          "total_ms": 28.522,
+          "avg_us": 6.99,
+          "gridX": "1..1",
+          "gridY": "32..64",
+          "blockX": "64..64"
+        },
+        {
+          "name": "dense_sk_kernel",
+          "calls": 2240,
+          "total_ms": 28.187,
+          "avg_us": 12.58,
+          "gridX": "64..1024",
+          "gridY": "1..1",
+          "blockX": "256..256"
+        },
+        {
+          "name": "i8p_screen_kernel",
+          "calls": 56,
+          "total_ms": 25.807,
+          "avg_us": 460.85,
+          "gridX": "210..210",
+          "gridY": "1..1",
+          "blockX": "256..256"
+        },
+        {
+          "name": "dm_route_kernel",
+          "calls": 4480,
+          "total_ms": 22.293,
+          "avg_us": 4.98,
+          "gridX": "1..65",
+          "gridY": "1..1",
+          "blockX": "256..256"
+        },
+        {
+          "name": "finish_small_down",
+          "calls": 3240,
+          "total_ms": 16.964,
+          "avg_us": 5.24,
+          "gridX": "1..1",
+          "gridY": "3..8",
+          "blockX": "256..256"
+        },
+        {
+          "name": "combine_stream_down",
+          "calls": 1296,
+          "total_ms": 16.339,
+          "avg_us": 12.61,
+          "gridX": "32..32",
+          "gridY": "1..1",
+          "blockX": "1024..1024"
+        },
+        {
+          "name": "bf16_f32_mmvf_pair_kernel",
+          "calls": 2240,
+          "total_ms": 16.12,
+          "avg_us": 7.2,
+          "gridX": "65..65",
+          "gridY": "1..1",
+          "blockX": "256..256"
+        }
+      ],
+      "memcpy": [
+        {
+          "kind": "H2D",
+          "calls": 1024,
+          "total_ms": 35.075,
+          "total_mb": 1486.35
+        },
+        {
+          "kind": "D2H",
+          "calls": 706,
+          "total_ms": 24.353,
+          "total_mb": 1102.08
+        },
+        {
+          "kind": "D2D",
+          "calls": 598,
+          "total_ms": 0.417,
+          "total_mb": 39.73
+        }
+      ],
+      "top_cuda_api": [
+        {
+          "name": "cudaStreamSynchronize_v3020",
+          "calls": 132,
+          "total_ms": 52.858
+        },
+        {
+          "name": "cudaGraphLaunch_v10000",
+          "calls": 340,
+          "total_ms": 16.551
+        },
+        {
+          "name": "cudaEventSynchronize_v3020",
+          "calls": 41,
+          "total_ms": 8.787
+        },
+        {
+          "name": "cudaMemcpyAsync_v3020",
+          "calls": 1678,
+          "total_ms": 6.094
+        },
+        {
+          "name": "cudaLaunchKernelExC_v11060",
+          "calls": 894,
+          "total_ms": 2.862
+        },
+        {
+          "name": "cudaGetDevice_v3020",
+          "calls": 26054,
+          "total_ms": 2.857
+        },
+        {
+          "name": "cudaMemcpy_v3020",
+          "calls": 90,
+          "total_ms": 1.84
+        },
+        {
+          "name": "cudaLaunchKernel_v7000",
+          "calls": 311,
+          "total_ms": 1.625
+        }
+      ]
+    },
+    "cocoon_best_code": {
+      "tables": [
+        "ANALYSIS_DETAILS",
+        "ANALYSIS_FILE",
+        "CUDA_GRAPH_NODE_EVENTS",
+        "CUPTI_ACTIVITY_KIND_CUDA_EVENT",
+        "CUPTI_ACTIVITY_KIND_KERNEL",
+        "CUPTI_ACTIVITY_KIND_MEMCPY",
+        "CUPTI_ACTIVITY_KIND_MEMSET",
+        "CUPTI_ACTIVITY_KIND_RUNTIME",
+        "CUPTI_ACTIVITY_KIND_SYNCHRONIZATION",
+        "DIAGNOSTIC_EVENT",
+        "ENUM_CUDA_DEV_MEM_EVENT_OPER",
+        "ENUM_CUDA_FUNC_CACHE_CONFIG",
+        "ENUM_CUDA_KERNEL_LAUNCH_TYPE",
+        "ENUM_CUDA_MEMCPY_OPER",
+        "ENUM_CUDA_MEMPOOL_OPER",
+        "ENUM_CUDA_MEMPOOL_TYPE",
+        "ENUM_CUDA_MEM_KIND",
+        "ENUM_CUDA_SHARED_MEM_LIMIT_CONFIG",
+        "ENUM_CUDA_UNIF_MEM_ACCESS_TYPE",
+        "ENUM_CUDA_UNIF_MEM_MIGRATION",
+        "ENUM_CUPTI_JIT_ENTRY_TYPE",
+        "ENUM_CUPTI_JIT_OPERATION_TYPE",
+        "ENUM_CUPTI_OVERHEAD_TYPE",
+        "ENUM_CUPTI_STREAM_TYPE",
+        "ENUM_CUPTI_SYNC_TYPE",
+        "ENUM_DIAGNOSTIC_SEVERITY_LEVEL",
+        "ENUM_DIAGNOSTIC_SOURCE_TYPE",
+        "ENUM_DIAGNOSTIC_TIMESTAMP_SOURCE",
+        "ENUM_NSYS_EVENT_CLASS",
+        "ENUM_NSYS_EVENT_TYPE",
+        "ENUM_NSYS_GENERIC_EVENT_FIELD_ETW_FLAGS",
+        "ENUM_NSYS_GENERIC_EVENT_FIELD_ETW_PROPERTY",
+        "ENUM_NSYS_GENERIC_EVENT_FIELD_ETW_TYPE",
+        "ENUM_NSYS_GENERIC_EVENT_FIELD_TYPE",
+        "ENUM_NSYS_GENERIC_EVENT_GROUP",
+        "ENUM_NSYS_GENERIC_EVENT_SOURCE",
+        "META_DATA_CAPTURE",
+        "META_DATA_EXPORT",
+        "PROCESSES",
+        "PROFILER_OVERHEAD",
+        "ProcessStreams",
+        "StringIds",
+        "TARGET_INFO_CUDA_CONTEXT_INFO",
+        "TARGET_INFO_CUDA_DEVICE",
+        "TARGET_INFO_CUDA_STREAM",
+        "TARGET_INFO_GPU",
+        "TARGET_INFO_SESSION_START_TIME",
+        "TARGET_INFO_SYSTEM_ENV",
+        "ThreadNames"
+      ],
+      "kernel_launches": 40737,
+      "span_ms": 468.113,
+      "gpu_busy_ms": 411.607,
+      "gpu_gap_ms": 56.505,
+      "gpu_busy_pct": 87.93,
+      "top_kernels": [
+        {
+          "name": "sm120_nvfp4_moe_ptrtbl_zstc_gu_34...",
+          "calls": 800,
+          "total_ms": 97.525,
+          "avg_us": 121.91,
+          "gridX": "32..32",
+          "gridY": "32..64",
+          "blockX": "128..128"
+        },
+        {
+          "name": "sm120_nvfp4_moe_ptrtbl_zstc_do_35...",
+          "calls": 800,
+          "total_ms": 46.676,
+          "avg_us": 58.35,
+          "gridX": "128..128",
+          "gridY": "32..64",
+          "blockX": "128..128"
+        },
+        {
+          "name": "sm120_nvfp4_moe_ptrtbl_zstc_gu_28...",
+          "calls": 480,
+          "total_ms": 36.473,
+          "avg_us": 75.98,
+          "gridX": "64..64",
+          "gridY": "16..24",
+          "blockX": "128..128"
+        },
+        {
+          "name": "sm120_fp8_decode_fast_bm64_bn1_7...",
+          "calls": 144,
+          "total_ms": 28.181,
+          "avg_us": 195.7,
+          "gridX": "16..15520",
+          "gridY": "1..1",
+          "blockX": "128..128"
+        },
+        {
+          "name": "sm120_mxf4_sk8_multi3_bm8_bn16_19...",
+          "calls": 1440,
+          "total_ms": 23.723,
+          "avg_us": 16.47,
+          "gridX": "160..768",
+          "gridY": "1..1",
+          "blockX": "256..256"
+        },
+        {
+          "name": "sm86_s8_row_gemm_128m128n_k64__3...",
+          "calls": 768,
+          "total_ms": 21.535,
+          "avg_us": 28.04,
+          "gridX": "1..1",
+          "gridY": "2..33",
+          "blockX": "256..256"
+        },
+        {
+          "name": "sm120_nvfp4_moe_ptrtbl_zstc_do_29...",
+          "calls": 480,
+          "total_ms": 18.935,
+          "avg_us": 39.45,
+          "gridX": "256..256",
+          "gridY": "16..24",
+          "blockX": "128..128"
+        },
+        {
+          "name": "sm120_nvfp4_moe_ptrtbl_mxf4_gu_10...",
+          "calls": 157,
+          "total_ms": 16.445,
+          "avg_us": 104.75,
+          "gridX": "8..8",
+          "gridY": "1..148",
+          "blockX": "256..256"
+        },
+        {
+          "name": "sm120_nvfp4_hc_up_gate_mix_fro_23...",
+          "calls": 2592,
+          "total_ms": 14.27,
+          "avg_us": 5.51,
+          "gridX": "256..256",
+          "gridY": "1..1",
+          "blockX": "128..128"
+        },
+        {
+          "name": "sm120_mxf4_sk8_dec_bm8_bn16_f3_18...",
+          "calls": 2304,
+          "total_ms": 13.969,
+          "avg_us": 6.06,
+          "gridX": "16..128",
+          "gridY": "1..1",
+          "blockX": "256..256"
+        },
+        {
+          "name": "sm120_nvfp4_hc_down_inj_zstc_b_22...",
+          "calls": 2592,
+          "total_ms": 10.321,
+          "avg_us": 3.98,
+          "gridX": "16..17",
+          "gridY": "1..1",
+          "blockX": "128..128"
+        },
+        {
+          "name": "sm120_fp8_rtr_nvfp4_shgu_shs_b_25...",
+          "calls": 1280,
+          "total_ms": 9.504,
+          "avg_us": 7.43,
+          "gridX": "97..97",
+          "gridY": "1..1",
+          "blockX": "128..128"
+        },
+        {
+          "name": "dflash2_gdn_verify_k_bf16s",
+          "calls": 960,
+          "total_ms": 7.776,
+          "avg_us": 8.1,
+          "gridX": "32..32",
+          "gridY": "2..2",
+          "blockX": "128..128"
+        },
+        {
+          "name": "sm120_nvfp4_moe_ptrtbl_mxf4_do_11...",
+          "calls": 157,
+          "total_ms": 6.694,
+          "avg_us": 42.63,
+          "gridX": "16..16",
+          "gridY": "1..148",
+          "blockX": "256..256"
+        },
+        {
+          "name": "sm86_nvfp4_unpack_to_s8_row_ve_2...",
+          "calls": 930,
+          "total_ms": 6.188,
+          "avg_us": 6.65,
+          "gridX": "32..1024",
+          "gridY": "1..1",
+          "blockX": "256..256"
+        }
+      ],
+      "memcpy": [
+        {
+          "kind": "H2D",
+          "calls": 1739,
+          "total_ms": 31.411,
+          "total_mb": 1402.21
+        },
+        {
+          "kind": "D2D",
+          "calls": 779,
+          "total_ms": 1.58,
+          "total_mb": 1314.56
+        },
+        {
+          "kind": "D2H",
+          "calls": 245,
+          "total_ms": 0.11,
+          "total_mb": 0.54
+        }
+      ],
+      "top_cuda_api": [
+        {
+          "name": "cuStreamSynchronize",
+          "calls": 153,
+          "total_ms": 420.477
+        },
+        {
+          "name": "cuGraphInstantiateWithFlags",
+          "calls": 6,
+          "total_ms": 12.916
+        },
+        {
+          "name": "cuLaunchKernel",
+          "calls": 6734,
+          "total_ms": 12.686
+        },
+        {
+          "name": "cuMemcpyHtoDAsync_v2",
+          "calls": 1739,
+          "total_ms": 4.185
+        },
+        {
+          "name": "cuGraphLaunch",
+          "calls": 120,
+          "total_ms": 3.023
+        },
+        {
+          "name": "cuMemcpyDtoDAsync_v2",
+          "calls": 779,
+          "total_ms": 2.657
+        },
+        {
+          "name": "cuLaunchKernelEx",
+          "calls": 798,
+          "total_ms": 1.422
+        },
+        {
+          "name": "cuGraphDestroy",
+          "calls": 6,
+          "total_ms": 0.565
+        }
+      ]
+    },
+    "basalt_best_code": {
+      "tables": [
+        "ANALYSIS_DETAILS",
+        "ANALYSIS_FILE",
+        "CUDA_GRAPH_NODE_EVENTS",
+        "CUPTI_ACTIVITY_KIND_CUDA_EVENT",
+        "CUPTI_ACTIVITY_KIND_KERNEL",
+        "CUPTI_ACTIVITY_KIND_MEMCPY",
+        "CUPTI_ACTIVITY_KIND_MEMSET",
+        "CUPTI_ACTIVITY_KIND_RUNTIME",
+        "CUPTI_ACTIVITY_KIND_SYNCHRONIZATION",
+        "DIAGNOSTIC_EVENT",
+        "ENUM_CUDA_DEV_MEM_EVENT_OPER",
+        "ENUM_CUDA_FUNC_CACHE_CONFIG",
+        "ENUM_CUDA_KERNEL_LAUNCH_TYPE",
+        "ENUM_CUDA_MEMCPY_OPER",
+        "ENUM_CUDA_MEMPOOL_OPER",
+        "ENUM_CUDA_MEMPOOL_TYPE",
+        "ENUM_CUDA_MEM_KIND",
+        "ENUM_CUDA_SHARED_MEM_LIMIT_CONFIG",
+        "ENUM_CUDA_UNIF_MEM_ACCESS_TYPE",
+        "ENUM_CUDA_UNIF_MEM_MIGRATION",
+        "ENUM_CUPTI_JIT_ENTRY_TYPE",
+        "ENUM_CUPTI_JIT_OPERATION_TYPE",
+        "ENUM_CUPTI_OVERHEAD_TYPE",
+        "ENUM_CUPTI_STREAM_TYPE",
+        "ENUM_CUPTI_SYNC_TYPE",
+        "ENUM_DIAGNOSTIC_SEVERITY_LEVEL",
+        "ENUM_DIAGNOSTIC_SOURCE_TYPE",
+        "ENUM_DIAGNOSTIC_TIMESTAMP_SOURCE",
+        "ENUM_NSYS_EVENT_CLASS",
+        "ENUM_NSYS_EVENT_TYPE",
+        "ENUM_NSYS_GENERIC_EVENT_FIELD_ETW_FLAGS",
+        "ENUM_NSYS_GENERIC_EVENT_FIELD_ETW_PROPERTY",
+        "ENUM_NSYS_GENERIC_EVENT_FIELD_ETW_TYPE",
+        "ENUM_NSYS_GENERIC_EVENT_FIELD_TYPE",
+        "ENUM_NSYS_GENERIC_EVENT_GROUP",
+        "ENUM_NSYS_GENERIC_EVENT_SOURCE",
+        "META_DATA_CAPTURE",
+        "META_DATA_EXPORT",
+        "PROCESSES",
+        "PROFILER_OVERHEAD",
+        "ProcessStreams",
+        "StringIds",
+        "TARGET_INFO_CUDA_CONTEXT_INFO",
+        "TARGET_INFO_CUDA_DEVICE",
+        "TARGET_INFO_CUDA_STREAM",
+        "TARGET_INFO_GPU",
+        "TARGET_INFO_SESSION_START_TIME",
+        "TARGET_INFO_SYSTEM_ENV",
+        "ThreadNames"
+      ],
+      "kernel_launches": 65653,
+      "span_ms": 527.968,
+      "gpu_busy_ms": 470.97,
+      "gpu_gap_ms": 56.998,
+      "gpu_busy_pct": 89.2,
+      "top_kernels": [
+        {
+          "name": "dm_combine4_kernel",
+          "calls": 2120,
+          "total_ms": 112.872,
+          "avg_us": 53.24,
+          "gridX": "4..4",
+          "gridY": "1..8",
+          "blockX": "128..128"
+        },
+        {
+          "name": "combine_stream_encode",
+          "calls": 3402,
+          "total_ms": 96.276,
+          "avg_us": 28.3,
+          "gridX": "12..32",
+          "gridY": "1..1",
+          "blockX": "256..256"
+        },
+        {
+          "name": "down_small",
+          "calls": 3402,
+          "total_ms": 95.12,
+          "avg_us": 27.96,
+          "gridX": "256..256",
+          "gridY": "1..1",
+          "blockX": "64..64"
+        },
+        {
+          "name": "k_mid",
+          "calls": 1590,
+          "total_ms": 81.346,
+          "avg_us": 51.16,
+          "gridX": "70..70",
+          "gridY": "1..1",
+          "blockX": "512..512"
+        },
+        {
+          "name": "gate_up_tma",
+          "calls": 2120,
+          "total_ms": 73.443,
+          "avg_us": 34.64,
+          "gridX": "70..70",
+          "gridY": "1..1",
+          "blockX": "256..256"
+        },
+        {
+          "name": "grouped_up_kernel",
+          "calls": 4293,
+          "total_ms": 41.228,
+          "avg_us": 9.6,
+          "gridX": "256..256",
+          "gridY": "1..1",
+          "blockX": "128..128"
+        },
+        {
+          "name": "down_tma",
+          "calls": 2120,
+          "total_ms": 38.296,
+          "avg_us": 18.06,
+          "gridX": "210..210",
+          "gridY": "1..1",
+          "blockX": "256..256"
+        },
+        {
+          "name": "gdn_commit_lazy_kernel",
+          "calls": 2071,
+          "total_ms": 28.864,
+          "avg_us": 13.94,
+          "gridX": "35..70",
+          "gridY": "1..1",
+          "blockX": "32..32"
+        },
+        {
+          "name": "native_q8p_chain_kernel",
+          "calls": 4000,
+          "total_ms": 28.581,
+          "avg_us": 7.15,
+          "gridX": "1..1",
+          "gridY": "32..64",
+          "blockX": "64..64"
+        },
+        {
+          "name": "dense_sk_kernel",
+          "calls": 2120,
+          "total_ms": 27.085,
+          "avg_us": 12.78,
+          "gridX": "64..1024",
+          "gridY": "1..1",
+          "blockX": "256..256"
+        },
+        {
+          "name": "combine_stream_down",
+          "calls": 891,
+          "total_ms": 25.642,
+          "avg_us": 28.78,
+          "gridX": "32..32",
+          "gridY": "1..1",
+          "blockX": "1024..1024"
+        },
+        {
+          "name": "dm_route_kernel",
+          "calls": 4240,
+          "total_ms": 25.017,
+          "avg_us": 5.9,
+          "gridX": "1..65",
+          "gridY": "1..1",
+          "blockX": "256..256"
+        },
+        {
+          "name": "i8p_screen_kernel",
+          "calls": 53,
+          "total_ms": 24.482,
+          "avg_us": 461.93,
+          "gridX": "210..210",
+          "gridY": "1..1",
+          "blockX": "256..256"
+        },
+        {
+          "name": "finish_small_down",
+          "calls": 3402,
+          "total_ms": 18.002,
+          "avg_us": 5.29,
+          "gridX": "1..1",
+          "gridY": "3..8",
+          "blockX": "256..256"
+        },
+        {
+          "name": "bf16_f32_mmvf_pair_kernel",
+          "calls": 2120,
+          "total_ms": 15.182,
+          "avg_us": 7.16,
+          "gridX": "65..65",
+          "gridY": "1..1",
+          "blockX": "256..256"
+        }
+      ],
+      "memcpy": [
+        {
+          "kind": "H2D",
+          "calls": 1475,
+          "total_ms": 58.116,
+          "total_mb": 2260.84
+        },
+        {
+          "kind": "D2H",
+          "calls": 1141,
+          "total_ms": 43.915,
+          "total_mb": 1846.28
+        },
+        {
+          "kind": "D2D",
+          "calls": 565,
+          "total_ms": 0.392,
+          "total_mb": 42.7
+        }
+      ],
+      "top_cuda_api": [
+        {
+          "name": "cudaStreamSynchronize_v3020",
+          "calls": 124,
+          "total_ms": 51.046
+        },
+        {
+          "name": "cudaGraphLaunch_v10000",
+          "calls": 316,
+          "total_ms": 17.285
+        },
+        {
+          "name": "cudaMemcpyAsync_v3020",
+          "calls": 2563,
+          "total_ms": 8.702
+        },
+        {
+          "name": "cudaEventSynchronize_v3020",
+          "calls": 38,
+          "total_ms": 5.852
+        },
+        {
+          "name": "cudaGetDevice_v3020",
+          "calls": 25769,
+          "total_ms": 2.866
+        },
+        {
+          "name": "cudaLaunchKernelExC_v11060",
+          "calls": 840,
+          "total_ms": 2.567
+        },
+        {
+          "name": "cudaMemcpy_v3020",
+          "calls": 88,
+          "total_ms": 1.864
+        },
+        {
+          "name": "cudaLaunchKernel_v7000",
+          "calls": 289,
+          "total_ms": 1.536
+        }
+      ]
+    }
+  }
+}

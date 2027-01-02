@@ -1,0 +1,115 @@
+{
+  "schema": "cocoon-e1-cycle2-2-prediction/1",
+  "utc_timestamp": "2026-12-24T23:05:00Z",
+  "branch": "e1-dsv41-1214",
+  "base_commit_before_edits": "b09ee11",
+  "pro6000_gate_evidence_commit": "bb2632f",
+  "rental_spend_at_registration_usd": 8.87,
+  "active_e1_instances": 0,
+  "invariants_preserved": [
+    "0-ULP determinism: Rashomon K1==K8 = 0 mismatches, run-twice = 0 diffs, 0/559 HTTP invariance",
+    "Host RAM RSS <= 106 GiB on PRO 6000 (1.8x less than Basalt, 2.2x less than ExLlamaV3)",
+    "Zero edits to forbidden files (ptx_sm120*, ptx_sm89*, ptx_sm86*, qwen4.rs, qwen38.rs, blocks/, cocoon-enterprise, generate_scoreboard.py, gates, README, reports/STATUS.md)",
+    "Zero Vast.ai rentals until WP6-WP9 pass 0-ULP unit tests & micro-benchmarks on local RTX 5070 sm_120"
+  ],
+  "pro6000_gate_xray_baseline": {
+    "pack": "DeepSeek-V4.1-Flash-1214, third-party EXL3 2.9 bpw (Mia-AiLab, revision deadcf390b3057d7d4b359ba26dc42fb9a071635)",
+    "off_b1_tok_s": 76.74,
+    "off_ttft_2k_ms": 1343.1,
+    "off_b8_total_tok_s": 207.6,
+    "off_b8_per_user_tok_s": 28.8,
+    "off_b8_sync_step_ms": {
+      "total": 39.31,
+      "attn_d2h": 13.39,
+      "moe_par": 23.62,
+      "cpu": 6.22,
+      "post": 0.57,
+      "avg_experts_per_layer": {"vram": 26.8, "pcie": 0.3, "cpu": 1.4}
+    },
+    "best_b1_tok_s": 143.24,
+    "best_ttft_2k_ms": 1270.3,
+    "best_b8_total_tok_s": 213.3,
+    "best_b8_per_user_tok_s": 30.3,
+    "best_b8_sync_step_ms": {
+      "total": 35.34,
+      "attn_d2h": 12.85,
+      "moe_par": 20.12,
+      "cpu": 11.16,
+      "post": 0.55,
+      "avg_experts_per_layer": {"vram": 30.1, "pcie": 0.9, "cpu": 3.7}
+    },
+    "prefill_free_mb": 989,
+    "prefill_c_sub": 768
+  },
+  "work_packages": [
+    {
+      "id": "WP6",
+      "name": "Register-decode EM2 (M=2) & EM4 (M=3..4) exact grouped EXL3 kernels + compact 1-pass gather/swiglu/scatter + unified fast/off B=2..8 routing",
+      "target_files": [
+        "crates/cocoon-nv/src/ptx_dsv41_exact.rs",
+        "crates/cocoon-nv/src/lib.rs",
+        "crates/cocoon-engine/src/dsv41.rs"
+      ],
+      "root_cause": "PROF-B8 proved 85-94% of B=8 experts hit Tier-0 VRAM (26.8-30.1/L) and take 20.1-23.6 ms/step (only 32-42% of PRO 6000 1,792 GB/s BW). EM1 already hits 10.3 us/exp (1,292 GB/s), whereas ED16 (17.4 KB shmem, 4-pass IMMA) slows M=2..4 to 19.7-24.9 us/exp and FAST TC runs 16.7 us/exp (752 GB/s). Step 1/3/5 also ran twice with grid_y=batch_m=8.",
+      "prediction": {
+        "local_rtx5070_em2_vs_ed16_speedup_x": [1.55, 2.1],
+        "local_rtx5070_em4_vs_ed16_speedup_x": [1.45, 1.9],
+        "pro6000_b8_moe_par_ms_after": [11.5, 14.0],
+        "pro6000_b8_moe_par_ms_delta": [-11.5, -7.5],
+        "ulp_mismatches_vs_em1_and_cpu_vnni": 0
+      }
+    },
+    {
+      "id": "WP7",
+      "name": "Batched CSA2 KV-source projections + single-upload 40-layer slot descriptors + CUDA-graphed B=2..8 dense attention & shared subgraphs",
+      "target_files": [
+        "crates/cocoon-nv/src/ptx_dsv41_batch.rs",
+        "crates/cocoon-nv/src/lib.rs",
+        "crates/cocoon-engine/src/dsv41.rs"
+      ],
+      "root_cause": "PROF-B8 proved attn+d2h takes 12.85-13.39 ms/step at B=8 (vs ~4.0 ms at B=1 for the identical 1.1 GB dense weights!) due to 8x unbatched sequential update_csa2_kv_source calls, 80 per-layer H2D slot_desc uploads, ungraphed shared_expert (despite shared_graphs[l][b] already existing!), and ~1,000 ungraphed dense launches/step.",
+      "prediction": {
+        "pro6000_b8_attn_d2h_ms_after": [4.0, 6.0],
+        "pro6000_b8_attn_d2h_ms_delta": [-9.0, -7.0],
+        "ulp_mismatches_b8_vs_b1": 0
+      }
+    },
+    {
+      "id": "WP8",
+      "name": "Restore >=1,500 MiB free VRAM on >=64 GiB cards for 1-pass 2K dense prefill (w_f16=88 MiB, c_sub=c)",
+      "target_files": [
+        "crates/cocoon-engine/src/dsv41.rs"
+      ],
+      "root_cause": "free_keep on >=64 GiB cards was 1,850 MiB (500 MiB less than 32/48 GB cards!), leaving 961-989 MiB < 1,024 MiB after Native Batch Pool + graphs, collapsing w_f16 from 88->32 MiB and splitting 2K prompts into 3 dense passes (c_sub=768).",
+      "prediction": {
+        "pro6000_free_mb_after": [1500, 1750],
+        "pro6000_off_ttft_2k_ms": [1100, 1185],
+        "pro6000_best_ttft_2k_ms": [1040, 1120]
+      }
+    },
+    {
+      "id": "WP9",
+      "name": "Automatic Linux GPU-local NUMA physical-core affinity for CpuExl3MoEPool and RAM slab first-touch",
+      "target_files": [
+        "crates/cocoon-engine/src/dsv41.rs"
+      ],
+      "root_cause": "Unpinned CpuExl3MoEPool threads hop across dual-socket NUMA domains (node0/node1), adding cross-socket spin-barrier latency on small B=1 jobs (-3.7 tok/s proven on PRO 6000 node0 taskset test) and hurting B=1 on 4090/6000 Ada/5090 dual-socket EPYC hosts.",
+      "prediction": {
+        "pro6000_off_b1_tok_s": [80.5, 85.0],
+        "pro6000_best_b1_tok_s": [148.0, 158.0],
+        "rtx4090_off_b1_tok_s": [38.5, 42.0],
+        "rtx6000ada_off_b1_tok_s": [45.5, 49.5]
+      }
+    }
+  ],
+  "combined_pro6000_600w_targets_vs_basalt": {
+    "off_b1_tok_s": {"target": [80.5, 85.0], "basalt": 79.61, "maya": 77.66},
+    "off_ttft_2k_ms": {"target": [1100, 1185], "exl3": 1203.49, "basalt": 1220.69},
+    "off_b8_total_tok_s": {"target": [265.0, 330.0], "basalt": 219.61, "maya": 187.93},
+    "off_b8_per_user_tok_s": {"target": [40.0, 50.0], "basalt": 35.62, "maya": 28.21},
+    "best_b1_tok_s": {"target": [148.0, 158.0], "basalt": 141.20, "maya": 112.87},
+    "best_ttft_2k_ms": {"target": [1040, 1120], "exl3": 1267.49, "basalt": 1272.22},
+    "best_b8_total_tok_s": {"target": [280.0, 350.0], "basalt": 238.33, "maya": 176.02},
+    "best_b8_per_user_tok_s": {"target": [42.0, 54.0], "basalt": 40.94, "maya": 26.71}
+  }
+}

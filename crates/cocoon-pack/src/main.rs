@@ -52,7 +52,7 @@ fn parse_hf_config(dir: &Path) -> Result<CcnModelConfig, Box<dyn std::error::Err
         .get("head_dim")
         .and_then(|v| v.as_u64())
         .map(|v| v as u32)
-        .unwrap_or_else(|| if num_heads > 0 { hidden_dim / num_heads } else { 0 });
+        .unwrap_or_else(|| hidden_dim.checked_div(num_heads).unwrap_or(0));
     let num_experts = j
         .get("num_experts")
         .or_else(|| j.get("num_local_experts"))
@@ -198,7 +198,7 @@ fn convert_safetensors_shards(
                 dense_count += 1;
             }
             done_in_shard += 1;
-            if done_in_shard % 256 == 0 || done_in_shard == st.tensors.len() {
+            if done_in_shard.is_multiple_of(256) || done_in_shard == st.tensors.len() {
                 println!(
                     "  [shard {}/{}] {}/{} tensors ({:.1}s elapsed | Raw {:.2} GiB -> SA {:.2} GiB, SB {:.2} GiB)",
                     si + 1,

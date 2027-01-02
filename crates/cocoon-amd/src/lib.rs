@@ -1,4 +1,4 @@
-//! Product Line 2: **`cocoon-amd`** — AMD Enterprise & Workstation Backend (CDNA3 MI300X, CDNA4 MI355X, RDNA3/4).
+//! Product Line 2: **`cocoon-amd`** — AMD Datacenter & Workstation Backend (CDNA3 MI300X, CDNA4 MI355X, RDNA3/4).
 //!
 //! Zero-dependency dynamic probe of `amdhip64.dll` / `libamdhip64.so`.
 

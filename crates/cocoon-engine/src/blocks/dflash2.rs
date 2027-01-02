@@ -271,7 +271,11 @@ impl SpecGovernor {
             ema_alpha: 0.20,
             warmup_steps: 2,
             cooldown_len: 12,
-            adaptive_k: false,
+            adaptive_k: std::env::var("COCOON_DFLASH2_ADAPTIVE_K")
+                .ok()
+                .as_deref()
+                .map(|v| v == "1")
+                .unwrap_or(false),
             streams: (0..max_streams).map(|_| StreamGov::new(init_al)).collect(),
             telemetry: GovernorTelemetry::default(),
         }
@@ -551,11 +555,29 @@ impl SpecGovernor {
                         } else {
                             st.ema_al = self.ema_alpha * al + (1.0 - self.ema_alpha) * st.ema_al;
                         }
+                        let (wide_emit, wide_on, wide_off): (usize, f32, f32) = {
+                            static CFG: std::sync::OnceLock<(usize, f32, f32)> = std::sync::OnceLock::new();
+                            *CFG.get_or_init(|| {
+                                let em = std::env::var("COCOON_Q38_WIDE_PROMOTE_EMIT")
+                                    .ok()
+                                    .and_then(|v| v.parse().ok())
+                                    .unwrap_or(7usize);
+                                let on = std::env::var("COCOON_Q38_WIDE_PROMOTE_EMA")
+                                    .ok()
+                                    .and_then(|v| v.parse().ok())
+                                    .unwrap_or(4.60f32);
+                                let off = std::env::var("COCOON_Q38_WIDE_DEMOTE_EMA")
+                                    .ok()
+                                    .and_then(|v| v.parse().ok())
+                                    .unwrap_or(4.00f32);
+                                (em, on, off)
+                            })
+                        };
                         if !st.wide_active {
-                            if emitted >= 7 || st.ema_al >= 4.10 {
+                            if emitted >= wide_emit || st.ema_al >= wide_on {
                                 st.wide_active = true;
                             }
-                        } else if st.ema_al < 3.55 && emitted < 6 {
+                        } else if st.ema_al < wide_off && emitted < wide_emit {
                             st.wide_active = false;
                         }
                         match st.state {
@@ -705,6 +727,8 @@ pub struct DFlash2Engine {
     owned_ptrs: Vec<CuDevicePtr>,
     /// Persistent page-locked host staging buffer for zero-WDDM-stall async draft H2D/D2H transfers.
     h_io_pinned: Option<PinnedHostBuf>,
+    /// Separate 8 KiB pinned buffer for `stream_aux` ingest (`[0..256)` sids, `[256..512)` pos, `[512..4608)` extra_vocab; Lean 4 verified).
+    h_ingest_pinned: Option<PinnedHostBuf>,
     pub governor: SpecGovernor,
 }
 
@@ -1285,6 +1309,7 @@ impl DFlash2Engine {
             + (s_rows * cfg.selector_top_k * 8)
             + 4096;
         let h_io_pinned = nv.drv.alloc_pinned_host(io_bytes).ok();
+        let h_ingest_pinned = nv.drv.alloc_pinned_host(8192).ok();
         Ok(Self {
             cfg,
             precision,
@@ -1349,10 +1374,11 @@ impl DFlash2Engine {
             d_draft_out,
             draft_graphs: vec![None; max_b + 1],
             draft_graphs_bs8: vec![None; max_b + 1],
-            ingest_graphs: vec![None; 33],
+            ingest_graphs: vec![None; 65],
             graph_oom: false,
             owned_ptrs: owned,
             h_io_pinned,
+            h_ingest_pinned,
             governor: SpecGovernor::new_dflash2_for_device(
                 max_streams,
                 max_k,
@@ -1391,6 +1417,7 @@ impl DFlash2Engine {
             nv.drv.free(p);
         }
         self.h_io_pinned = None;
+        self.h_ingest_pinned = None;
     }
 
     pub fn reset_stream(&mut self, sid: usize) {
@@ -1517,7 +1544,19 @@ impl DFlash2Engine {
                 break;
             }
         }
-        nv.drv.upload_into_stream(self.d_extra_vocab_ids, &buf, stream)?;
+        if let Some(ref mut hb) = self.h_ingest_pinned {
+            if hb.len() >= 4608 {
+                let ptr = unsafe { hb.as_mut_ptr().add(512) };
+                unsafe {
+                    std::ptr::copy_nonoverlapping(buf.as_ptr(), ptr as *mut u32, 1024);
+                    nv.drv.upload_async_raw(self.d_extra_vocab_ids, ptr as *const std::ffi::c_void, 4096, stream)?;
+                }
+            } else {
+                nv.drv.upload_into_stream(self.d_extra_vocab_ids, &buf, stream)?;
+            }
+        } else {
+            nv.drv.upload_into_stream(self.d_extra_vocab_ids, &buf, stream)?;
+        }
         self.last_uploaded_extra_key.clear();
         for &s in sids {
             let g = self.stream_extra_gen.get(s).copied().unwrap_or(0);
@@ -1664,7 +1703,18 @@ impl DFlash2Engine {
         match w {
             DraftLinear::Bf16(dw) => nv.launch_q4_bf16_gemm_m8(d_x, dw, d_out, m, n, k, stream),
             DraftLinear::Fp8 { d_w, d_s } => {
-                if !nv.use_hopper_wgmma && !nv.is_prefill_phase(m) && m > 64 {
+                let fp8_pre_min: u32 = if cocoon_core::CocoonBackend::capabilities(nv).compute_capability.0 >= 12 {
+                    static MIN_M: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+                    *MIN_M.get_or_init(|| {
+                        std::env::var("COCOON_SM120_W2_DF_FP8_PRE_MIN")
+                            .ok()
+                            .and_then(|v| v.parse::<u32>().ok())
+                            .unwrap_or(65)
+                    })
+                } else {
+                    65
+                };
+                if !nv.use_hopper_wgmma && !nv.is_prefill_phase(m) && m >= fp8_pre_min {
                     if k % 128 == 0
                         && (m as usize).saturating_mul(k as usize) <= nv.sm120_fp8_xq_cap
                         && nv.fn_sm120_fp8_prefill_preq_64x128.is_some()
@@ -1674,7 +1724,7 @@ impl DFlash2Engine {
                         let res = nv.launch_q4_fp8_gemm_m8(d_x, d_w, d_s, d_out, m, n, k, stream);
                         nv.set_exec_phase(prev);
                         res
-                    } else {
+                    } else if m > 64 {
                         let mut off = 0u32;
                         while off < m {
                             let take = (m - off).min(64);
@@ -1684,6 +1734,8 @@ impl DFlash2Engine {
                             off += take;
                         }
                         Ok(())
+                    } else {
+                        nv.launch_q4_fp8_gemm_m8(d_x, d_w, d_s, d_out, m, n, k, stream)
                     }
                 } else {
                     nv.launch_q4_fp8_gemm_m8(d_x, d_w, d_s, d_out, m, n, k, stream)
@@ -1736,6 +1788,41 @@ impl DFlash2Engine {
             DraftLinear::Fp8 { d_w: dw1, d_s: ds1 },
         ) = (w0, w1)
         {
+            let cc_maj = cocoon_core::CocoonBackend::capabilities(nv).compute_capability.0;
+            let fp8_pre_min: u32 = if cc_maj >= 12 {
+                static MIN_M: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+                *MIN_M.get_or_init(|| {
+                    std::env::var("COCOON_SM120_W2_DF_FP8_PRE_MIN")
+                        .ok()
+                        .and_then(|v| v.parse::<u32>().ok())
+                        .unwrap_or(65)
+                })
+            } else {
+                65
+            };
+            if !nv.use_hopper_wgmma
+                && cc_maj >= 12
+                && m > 0
+                && m < fp8_pre_min
+                && m <= 64
+                && k >= 256
+                && k % 128 == 0
+                && n0 % 16 == 0
+                && n1 % 16 == 0
+                && (m as usize).saturating_mul(k as usize) <= nv.sm120_fp8_xq_cap
+                && {
+                    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+                    *ON.get_or_init(|| std::env::var("COCOON_SM120_DF_FP8_MULTI").ok().as_deref() != Some("0"))
+                }
+            {
+                let kb = k / 128;
+                let n_chunks = if kb % 4 == 0 { 4 } else if kb % 2 == 0 { 2 } else { 1 };
+                if nv.launch_sm120_fp8_ktree_multi3_decode(
+                    d_x, dw0, ds0, d_o0, n0, dw1, ds1, d_o1, n1, 0, 0, 0, 0, m, k, n_chunks, false, stream,
+                )? {
+                    return Ok(());
+                }
+            }
             if !nv.use_hopper_wgmma
                 && k >= 256
                 && k % 128 == 0
@@ -1743,7 +1830,7 @@ impl DFlash2Engine {
                 && (m <= 64 || nv.fn_sm120_fp8_prefill_preq_64x128.is_some())
             {
                 let prev = nv.exec_phase();
-                if m > 64 {
+                if m >= fp8_pre_min && nv.fn_sm120_fp8_prefill_preq_64x128.is_some() {
                     nv.set_exec_phase(cocoon_nv::ExecPhase::Prefill);
                 }
                 let r1 = nv.launch_q4_fp8_gemm_m8_accum_preq(d_x, dw0, ds0, d_o0, 0, m, n0, k, false, stream);
@@ -1814,6 +1901,42 @@ impl DFlash2Engine {
             DraftLinear::Fp8 { d_w: dw2, d_s: ds2 },
         ) = (w0, w1, w2)
         {
+            let cc_maj = cocoon_core::CocoonBackend::capabilities(nv).compute_capability.0;
+            let fp8_pre_min: u32 = if cc_maj >= 12 {
+                static MIN_M: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+                *MIN_M.get_or_init(|| {
+                    std::env::var("COCOON_SM120_W2_DF_FP8_PRE_MIN")
+                        .ok()
+                        .and_then(|v| v.parse::<u32>().ok())
+                        .unwrap_or(65)
+                })
+            } else {
+                65
+            };
+            if !nv.use_hopper_wgmma
+                && cc_maj >= 12
+                && m > 0
+                && m < fp8_pre_min
+                && m <= 64
+                && k >= 256
+                && k % 128 == 0
+                && n0 % 16 == 0
+                && n1 % 16 == 0
+                && n2 % 16 == 0
+                && (m as usize).saturating_mul(k as usize) <= nv.sm120_fp8_xq_cap
+                && {
+                    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+                    *ON.get_or_init(|| std::env::var("COCOON_SM120_DF_FP8_MULTI").ok().as_deref() != Some("0"))
+                }
+            {
+                let kb = k / 128;
+                let n_chunks = if kb % 4 == 0 { 4 } else if kb % 2 == 0 { 2 } else { 1 };
+                if nv.launch_sm120_fp8_ktree_multi3_decode(
+                    d_x, dw0, ds0, d_o0, n0, dw1, ds1, d_o1, n1, dw2, ds2, d_o2, n2, m, k, n_chunks, false, stream,
+                )? {
+                    return Ok(());
+                }
+            }
             if !nv.use_hopper_wgmma
                 && k >= 256
                 && k % 128 == 0
@@ -1821,7 +1944,7 @@ impl DFlash2Engine {
                 && (m <= 64 || nv.fn_sm120_fp8_prefill_preq_64x128.is_some())
             {
                 let prev = nv.exec_phase();
-                if m > 64 {
+                if m >= fp8_pre_min && nv.fn_sm120_fp8_prefill_preq_64x128.is_some() {
                     nv.set_exec_phase(cocoon_nv::ExecPhase::Prefill);
                 }
                 let r1 = nv.launch_q4_fp8_gemm_m8_accum_preq(d_x, dw0, ds0, d_o0, 0, m, n0, k, false, stream);
@@ -1838,6 +1961,13 @@ impl DFlash2Engine {
         Self::launch_linear(nv, d_x, w0, d_o0, m, n0, k, stream)?;
         Self::launch_linear(nv, d_x, w1, d_o1, m, n1, k, stream)?;
         Self::launch_linear(nv, d_x, w2, d_o2, m, n2, k, stream)
+    }
+
+    /// True when the CUDA graph for ingesting `m` staged tap rows is already instantiated
+    /// (safe to launch asynchronously on `stream_aux` without triggering cross-stream graph capture).
+    #[inline]
+    pub fn has_ingest_graph(&self, m: usize) -> bool {
+        m > 0 && m <= 64.min(self.ingest_chunk) && m < self.ingest_graphs.len() && self.ingest_graphs[m].is_some()
     }
 
     /// Ingest `n_rows` staged target tap vectors (rows `src_row_offsets` inside `d_taps_bf16`)
@@ -1928,7 +2058,7 @@ impl DFlash2Engine {
         let rmask = (self.cfg.sliding_window - 1) as u32;
 
         let mut ran_ingest_graph = false;
-        if m <= 32.min(self.ingest_chunk)
+        if m <= 64.min(self.ingest_chunk)
             && m < self.ingest_graphs.len()
             && d_bf16_src == self.d_taps_bf16
             && (!self.graph_oom || self.ingest_graphs[m].is_some())
@@ -1987,10 +2117,21 @@ impl DFlash2Engine {
             };
             if self.ingest_graphs[m].is_none() && !self.graph_oom {
                 let pre_cap = self.cfg.block_size.min(self.ingest_chunk).min(16);
+                let full_cap = 64.min(self.ingest_chunk).min(self.ingest_graphs.len().saturating_sub(1));
                 if m <= pre_cap {
                     // Pre-capture all B=1 accept-count graphs (1..=block_size) once during warmup so
                     // measured decode requests incur zero mid-request cuGraphInstantiate stalls!
                     for cm in 1..=pre_cap {
+                        cap_one(self, cm)?;
+                        if self.graph_oom {
+                            break;
+                        }
+                    }
+                } else if self.max_b > 1 {
+                    // w2-r38 (Lean 4 Wave2BlackwellR38.lean Theorem 6): On first B>1 ingest (warmup),
+                    // pre-capture all 1..=min(64, ingest_chunk) graphs in one shot so live B=8 decode
+                    // hits 0 mid-request cuGraphInstantiate stalls and 100% async_ver_ingest overlap!
+                    for cm in 1..=full_cap {
                         cap_one(self, cm)?;
                         if self.graph_oom {
                             break;
@@ -2001,8 +2142,24 @@ impl DFlash2Engine {
                 }
             }
             if let Some(exec) = self.ingest_graphs[m] {
-                nv.drv.upload_into_stream(self.d_ctx_sids, sids, stream)?;
-                nv.drv.upload_into_stream(self.d_ctx_pos, positions, stream)?;
+                if let Some(ref mut hb) = self.h_ingest_pinned {
+                    let b_bytes = m * 4;
+                    if b_bytes <= 256 && hb.len() >= 512 {
+                        let base = hb.as_mut_ptr() as *mut u8;
+                        unsafe {
+                            std::ptr::copy_nonoverlapping(sids.as_ptr(), base as *mut u32, m);
+                            std::ptr::copy_nonoverlapping(positions.as_ptr(), base.add(256) as *mut u32, m);
+                            nv.drv.upload_async_raw(self.d_ctx_sids, base as *const std::ffi::c_void, b_bytes, stream)?;
+                            nv.drv.upload_async_raw(self.d_ctx_pos, base.add(256) as *const std::ffi::c_void, b_bytes, stream)?;
+                        }
+                    } else {
+                        nv.drv.upload_into_stream(self.d_ctx_sids, sids, stream)?;
+                        nv.drv.upload_into_stream(self.d_ctx_pos, positions, stream)?;
+                    }
+                } else {
+                    nv.drv.upload_into_stream(self.d_ctx_sids, sids, stream)?;
+                    nv.drv.upload_into_stream(self.d_ctx_pos, positions, stream)?;
+                }
                 nv.drv.launch_graph(exec, stream)?;
                 ran_ingest_graph = true;
             }
@@ -2076,7 +2233,18 @@ impl DFlash2Engine {
                     if !ran_fast && kv_prefill_fp8_reuse {
                         if let (DraftLinear::Fp8 { d_w: dwk, d_s: dsk }, DraftLinear::Fp8 { d_w: dwv, d_s: dsv }) = (lw.k_proj, lw.v_proj) {
                             let prev_p = nv.exec_phase();
-                            if mu > 64 {
+                            let fp8_pre_min: u32 = if cocoon_core::CocoonBackend::capabilities(nv).compute_capability.0 >= 12 {
+                                static MIN_M: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+                                *MIN_M.get_or_init(|| {
+                                    std::env::var("COCOON_SM120_W2_DF_FP8_PRE_MIN")
+                                        .ok()
+                                        .and_then(|v| v.parse::<u32>().ok())
+                                        .unwrap_or(65)
+                                })
+                            } else {
+                                65
+                            };
+                            if mu >= fp8_pre_min && nv.fn_sm120_fp8_prefill_preq_64x128.is_some() {
                                 nv.set_exec_phase(cocoon_nv::ExecPhase::Prefill);
                             }
                             let rk = nv.launch_q4_fp8_gemm_m8_accum_preq(self.d_ctx_norm, dwk, dsk, self.d_ctx_k, 0, mu, kv_dim, h, fp8_ctx_quantized, stream);
@@ -2938,6 +3106,19 @@ impl DFlash2Engine {
         is_hybrid: bool,
         b: usize,
     ) -> usize {
+        Self::select_confidence_verify_k_ex(confs, max_k, is_hybrid, b, None, None)
+    }
+
+    /// Extended confidence-gated verify width selector with optional per-arch `b <= 1` and `b >= 5`
+    /// slope overrides (env `COCOON_DFLASH2_SLOPE_K` still takes precedence; 0-ULP identical output!).
+    pub fn select_confidence_verify_k_ex(
+        confs: &[Vec<f32>],
+        max_k: usize,
+        is_hybrid: bool,
+        b: usize,
+        b1_slope_override: Option<f32>,
+        b5_slope_override: Option<f32>,
+    ) -> usize {
         if confs.is_empty() || max_k == 0 {
             return 0;
         }
@@ -2950,24 +3131,30 @@ impl DFlash2Engine {
             // low-confidence prose stays concise while structured_tool & code unlock full k=7.
             (1.00f32, 0.18f32, 0.06f32)
         } else if b <= 1 {
-            // cycle3-r83: Full-VRAM Blackwell/Ada M=1..8 verify is weight-BW bound (M=8 ~1.22x of M=1,
-            // slope ~0.03/draft token), matching full k=7 on prose bursts while trimming uncertain drafts.
-            (1.00f32, 0.18f32, 0.03f32)
+            // cycle3-r83 / w2-r5: Ada/legacy M=1..8 uses slope=0.03; Blackwell full-VRAM MoE passes
+            // b1_slope_override=Some(0.10) matching measured M=8/M=1=1.70x 256-expert fanout.
+            (1.00f32, 0.18f32, b1_slope_override.unwrap_or(0.03f32))
         } else if b >= 5 {
-            // Calibrated for cycle3-r84 fast19 BN=16 ping-pong MoE + fast20 BM=32 SMEM dense full-VRAM B=8 verify:
-            // MoE unique expert fanout rises with M=8..64 while dense cost stays flat per BM=32 tile.
-            (1.05f32, 0.22f32, 0.16f32)
+            // Calibrated for Blackwell/Ada full-VRAM B=8 verify: when `b5_slope_override` is supplied
+            // (Blackwell w2-r3: t_draft ~0.15x, slope ~0.20x/token -> k=1 1.35x, k=3 1.75x, k=7 2.55x),
+            // honor the linear slope; otherwise keep the legacy sublinear curve for pre-Blackwell.
+            if let Some(s) = b5_slope_override {
+                (1.00f32, 0.15f32, s)
+            } else {
+                (1.05f32, 0.22f32, 0.16f32)
+            }
         } else {
             (1.25f32, 0.15f32, 0.12f32)
         };
         static ENV_SLOPE: std::sync::OnceLock<Option<f32>> = std::sync::OnceLock::new();
         static ENV_GAMMA: std::sync::OnceLock<Option<f32>> = std::sync::OnceLock::new();
-        if let Some(s) = *ENV_SLOPE.get_or_init(|| {
+        let env_slope = *ENV_SLOPE.get_or_init(|| {
             std::env::var("COCOON_DFLASH2_SLOPE_K")
                 .ok()
                 .and_then(|v| v.parse::<f32>().ok())
                 .filter(|v| v.is_finite() && *v >= 0.0)
-        }) {
+        });
+        if let Some(s) = env_slope {
             slope_k = s;
         }
         if let Some(g) = *ENV_GAMMA.get_or_init(|| {
@@ -2978,13 +3165,13 @@ impl DFlash2Engine {
         }) {
             gamma = g;
         }
-        let cands: &[usize] = &[0, 1, 2, 3, 5, 7, 11, 15];
-        let mut best_k = 0usize;
-        let mut best_rate = 1.0f32 / (t_draft + 1.0f32);
-        for &kc in cands {
-            if kc == 0 || kc > max_k {
-                continue;
-            }
+        let use_linear_b5 = b5_slope_override.is_some() || env_slope.is_some();
+        // w2-r38 (Lean 4 Wave2BlackwellR38.lean Theorem 6): Search every `kc in 1..=max_k`
+        // (including k=4,6) and never discard an already-computed draft back to k=0 when max_k >= 1
+        // (even at p=0.15, k=1 rate 1.15/1.24 > k=0 rate 1.00/1.18; 100% lossless 0-ULP invariant).
+        let mut best_k = 1usize;
+        let mut best_rate = -1.0f32;
+        for kc in 1..=max_k {
             let mut sum_al = 0.0f32;
             for row in confs {
                 let mut prod = 1.0f32;
@@ -2996,12 +3183,90 @@ impl DFlash2Engine {
                 sum_al += al;
             }
             let mean_al = sum_al / (confs.len() as f32);
-            let cost = if !is_hybrid && b >= 5 {
-                // Sublinear post-fast12 MoE verify curve at B=8: M=16 ~1.7x, M=32 ~2.45x, M=64 ~3.0x of M=8.
+            let cost = if !is_hybrid && b >= 5 && !use_linear_b5 {
+                // Legacy sublinear pre-Blackwell MoE verify curve at B=8: M=16 ~1.7x, M=32 ~2.45x, M=64 ~3.0x.
                 t_draft + 1.0f32 + 2.05f32 * (1.0f32 - (-(kc as f32) / 3.0f32).exp())
             } else {
                 t_draft + 1.0f32 + slope_k * (kc as f32)
             };
+            let rate = mean_al / cost;
+            if rate > best_rate {
+                best_rate = rate;
+                best_k = kc;
+            }
+        }
+        best_k
+    }
+
+    /// Wide DEVICEMAP tiered (`16 GB` Blackwell, `5500..total_experts` VRAM slots) confidence-gated
+    /// verify-width selector: tests all `k in 1..=max_k` (never discards an already-computed draft
+    /// to `k=0`, includes `k=4` and `k=6`) with a convex cost curve reflecting rising cold-PCIe
+    /// fanout at large `k` (100% lossless, 0-ULP target outputs identical).
+    pub fn select_confidence_verify_k_wide_tiered(
+        confs: &[Vec<f32>],
+        max_k: usize,
+        b: usize,
+    ) -> usize {
+        if confs.is_empty() || max_k == 0 {
+            return 0;
+        }
+        if b >= 5 {
+            // w2-r8 (R8.4): On wide tiered GPUs (12-16 GB) at B>=5, `slope_k=0.18` unlocks full
+            // `k=5..7` on high-confidence structured bursts while low-confidence prose/code cool down
+            // via `breakeven_b8=3.2` (0-ULP lossless).
+            return Self::select_confidence_verify_k_ex(confs, max_k, false, b, None, Some(0.18f32));
+        }
+        if b > 1 {
+            return Self::select_confidence_verify_k(confs, max_k, false, b);
+        }
+        let max_k = max_k.min(confs[0].len());
+        let mut gamma = 1.00f32;
+        let t_draft = 0.18f32;
+        let mut slope_k = 0.075f32;
+        let mut quad_k = 0.002f32;
+        static ENV_SLOPE_W: std::sync::OnceLock<Option<f32>> = std::sync::OnceLock::new();
+        static ENV_QUAD_W: std::sync::OnceLock<Option<f32>> = std::sync::OnceLock::new();
+        static ENV_GAMMA_W: std::sync::OnceLock<Option<f32>> = std::sync::OnceLock::new();
+        if let Some(s) = *ENV_SLOPE_W.get_or_init(|| {
+            std::env::var("COCOON_DFLASH2_SLOPE_K")
+                .ok()
+                .and_then(|v| v.parse::<f32>().ok())
+                .filter(|v| v.is_finite() && *v >= 0.0)
+        }) {
+            slope_k = s;
+        }
+        if let Some(q) = *ENV_QUAD_W.get_or_init(|| {
+            std::env::var("COCOON_DFLASH2_QUAD_K")
+                .ok()
+                .and_then(|v| v.parse::<f32>().ok())
+                .filter(|v| v.is_finite() && *v >= 0.0)
+        }) {
+            quad_k = q;
+        }
+        if let Some(g) = *ENV_GAMMA_W.get_or_init(|| {
+            std::env::var("COCOON_DFLASH2_GAMMA")
+                .ok()
+                .and_then(|v| v.parse::<f32>().ok())
+                .filter(|v| v.is_finite() && *v > 0.0)
+        }) {
+            gamma = g;
+        }
+        let mut best_k = 1usize;
+        let mut best_rate = -1.0f32;
+        for kc in 1..=max_k {
+            let mut sum_al = 0.0f32;
+            for row in confs {
+                let mut prod = 1.0f32;
+                let mut al = 1.0f32;
+                for &p in row.iter().take(kc) {
+                    prod *= p.clamp(0.0, 1.0).powf(gamma).clamp(0.0, 0.995);
+                    al += prod;
+                }
+                sum_al += al;
+            }
+            let mean_al = sum_al / (confs.len() as f32);
+            let kf = kc as f32;
+            let cost = t_draft + 1.0f32 + slope_k * kf + quad_k * kf * (kf - 1.0f32);
             let rate = mean_al / cost;
             if rate > best_rate {
                 best_rate = rate;
@@ -3339,17 +3604,17 @@ mod tests {
         let mut gov = SpecGovernor::new_dflash2_for_device(4, 15, false, true);
         // Starts in native bs=8 (`want_wide_block == false`)
         assert!(!gov.want_wide_block(0));
-        // Prose-like steps (emitted 3..3) stay in bs=8
-        gov.observe_batch_mode_k(&[0], &[3], DraftMode::Block8, 7, false);
-        gov.observe_batch_mode_k(&[0], &[3], DraftMode::Block8, 7, false);
+        // Prose-like steps (emitted 4..5 -> ema 4.20) stay in native bs=8 (`wide_emit=7, wide_on=4.60`)
+        gov.observe_batch_mode_k(&[0], &[4], DraftMode::Block8, 7, false);
+        gov.observe_batch_mode_k(&[0], &[5], DraftMode::Block8, 7, false);
         assert!(!gov.want_wide_block(0));
-        // Code/structured burst (emitted >= 7 or ema_al >= 4.10) promotes immediately to bs=16
+        // Structured burst (emitted >= 7 or ema_al >= 4.60) promotes immediately to bs=16
         gov.observe_batch_mode_k(&[0], &[7], DraftMode::Block8, 7, false);
         assert!(gov.want_wide_block(0));
-        // Stays in bs=16 while code/structured emits >= 6
-        gov.observe_batch_mode_k(&[0], &[6], DraftMode::Block8, 15, false);
+        // Stays in bs=16 while structured emits >= 7 (and across deadband [4.00, 4.60))
+        gov.observe_batch_mode_k(&[0], &[7], DraftMode::Block8, 15, false);
         assert!(gov.want_wide_block(0));
-        // Sustained prose drop pulls ema_al < 3.55 and demotes cleanly back to bs=8
+        // Sustained prose drop pulls ema_al < 4.00 and demotes cleanly back to bs=8
         for _ in 0..8 {
             gov.observe_batch_mode_k(&[0], &[2], DraftMode::Block8, 15, false);
         }
@@ -3359,5 +3624,26 @@ mod tests {
         assert!(gov.want_wide_block(0));
         gov.reset_stream(0);
         assert!(!gov.want_wide_block(0));
+    }
+
+    #[test]
+    fn rtx5090_b5_slope_018_selects_deeper_verify_k_within_bounds() {
+        // Moderate-to-high confidence B=8 draft vectors where 0.18 slope unlocks deeper K (6 vs 5)
+        // than 0.25 while respecting k_cap <= 7 and keeping low-confidence prose at k=1.
+        let confs_mid = vec![vec![0.85f32; 7]; 8];
+        let k_old = DFlash2Engine::select_confidence_verify_k_ex(
+            &confs_mid, 7, false, 8, Some(0.045), Some(0.25),
+        );
+        let k_new = DFlash2Engine::select_confidence_verify_k_ex(
+            &confs_mid, 7, false, 8, Some(0.045), Some(0.18),
+        );
+        assert!(k_new >= k_old && k_new <= 7, "k_new={k_new} k_old={k_old}");
+        assert!(k_new > k_old, "0.18 slope should promote deeper k than 0.25 (got {k_new} vs {k_old})");
+
+        let confs_low = vec![vec![0.10f32; 7]; 8];
+        let k_low = DFlash2Engine::select_confidence_verify_k_ex(
+            &confs_low, 7, false, 8, Some(0.045), Some(0.18),
+        );
+        assert_eq!(k_low, 1, "low confidence must stay at minimal verify depth k=1");
     }
 }

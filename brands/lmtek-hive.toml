@@ -1,0 +1,68 @@
+# Canonical public brand manifest for LM Tek Hive (Apache-2.0).
+# Consumed by scripts/stage_public_export.py, scripts/generate_support_matrix.py,
+# and scripts/verify_public_parity.py.
+
+id = "lmtek-hive"
+product_name = "LM Tek Hive"
+organization = "LM Tek"
+public_repo = "marolinik/lmtek-hive"
+lab_repo = "marolinik/lmtek-hive-lab"
+binary_prefix = "hive"
+env_prefix = "HIVE_"
+banner_asset = "docs/public/assets/lmtek_hive_banner.png"
+forbidden_assets = [
+  "docs/public/assets/kvark_cocoon_banner.png",
+  "docs/public/assets/kvark_cocoon_banner_dark.png",
+]
+support_matrix_title = "# LM Tek Hive model and GPU support matrix"
+
+[lint]
+# User-facing files scanned by the fail-closed brand-leak linter during public export staging.
+scan_globs = [
+  "LICENSE",
+  "README.md",
+  "KNOWN_ISSUES.md",
+  "AGENT_INSTALL.md",
+  "CHANGELOG.md",
+  "SECURITY.md",
+  "CONTRIBUTING.md",
+  "docs/public/*.md",
+  "docs/public/*.html",
+  ".github/ISSUE_TEMPLATE/*.md",
+  ".github/workflows/release.yml",
+  "scripts/install.sh",
+  "scripts/install.ps1",
+]
+
+# Cross-brand product and organization strings forbidden in LM Tek Hive public docs/files.
+forbidden_literals = [
+  "Kvark Cocoon",
+  "kvark-cocoon",
+  "Egzakta-AILab",
+]
+
+# Regex patterns forbidden outside allowlisted technical/model/protocol/crate spans.
+forbidden_regexes = [
+  '(?<!Kvark-Sparkle-)(?<![A-Za-z0-9_/-])\bCocoon\b',
+  '\bcocoon-(?:serve|verify|rashomon|horizon-calib|pack|bench|moe-bench)\b',
+]
+
+# Technical spans explicitly exempt from cross-brand lint:
+#   - Upstream Hugging Face checkpoint names (Kvark-Sparkle-*)
+#   - Frozen on-disk protocol/ledger/evidence schema identifiers (cocoon-record/3, cocoon-anchor/3, ...)
+#   - Rust workspace crate & cargo -p package identifiers (crates/cocoon-*, -p cocoon-*)
+#   - Archival unmodified JSON filenames/keys and legacy CLI/env compatibility flags
+#   - The single explicit transparent Ecosystem & 1:1 Edition Note in README.md / NOTICE
+allowlist_regexes = [
+  'Kvark-Sparkle-[A-Za-z0-9._-]+',
+  'Egzakta/Kvark-Sparkle-[A-Za-z0-9._-]+',
+  'cocoon-(?:record|anchor|evidence|evidence-sig|gates|dek-slot|subject-ref)/[0-9]+',
+  'crates/cocoon-[a-z0-9_-]+',
+  '-p\s+cocoon-[a-z0-9_-]+',
+  '`cocoon-(?:format|grammar|tok|engine|nv|spec|core|actor|uni|batch|ep|serve-core|serve|verify|rashomon|horizon-calib|pack|bench)`(?:\s+(?:crate|workspace|library))?',
+  '\bcocoon-(?:format|grammar|tok|engine|nv|spec|core|actor|uni|batch|ep|serve-core)\b',
+  '\bcocoon_(?:ent|enterprise|core|attested|release_p256|sparkle|gemma4|inkling2|mental_model)[A-Za-z0-9_.-]*',
+  '--cocoon-dir',
+  '\bCOCOON_[A-Z0-9_*]+',
+  '<!--\s*edition-note\s*-->.*<!--\s*/edition-note\s*-->',
+]

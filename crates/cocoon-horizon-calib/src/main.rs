@@ -1216,6 +1216,7 @@ struct LiveCallResult {
     horizon_forced: bool,
 }
 
+#[allow(clippy::too_many_arguments)]
 fn post_chat_completion(
     host: &str,
     port: u16,
@@ -1318,6 +1319,7 @@ fn unix_secs() -> u64 {
         .unwrap_or(0)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_live_sweep(
     url: &str,
     api_key: Option<&str>,

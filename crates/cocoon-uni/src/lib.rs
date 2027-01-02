@@ -20,7 +20,7 @@ pub struct CpuVlutPacked {
 
 impl CpuVlutPacked {
     pub fn from_stratum_a(sa: &StratumATensor) -> Result<Self, BackendError> {
-        if sa.rows % 32 != 0 || sa.cols % GROUP_SIZE != 0 {
+        if !sa.rows.is_multiple_of(32) || !sa.cols.is_multiple_of(GROUP_SIZE) {
             return Err(BackendError::Shape(
                 "CpuVlutPacked requires rows % 32 == 0 and cols % 128 == 0".into(),
             ));

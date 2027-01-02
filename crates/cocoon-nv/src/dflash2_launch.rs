@@ -366,6 +366,32 @@ impl CocoonNvBackend {
         ring_mask: u32,
         stream: CuStream,
     ) -> Result<(), BackendError> {
+        // w2-r35 (Lean 4 Wave2Laptop8GbR35.lean): Qwen4 DFlash2 has `n_q=16, n_kv=2, sw=2048,
+        // is_causal=true` (`sw * n_kv * 128 == 1 << 19`, `n_kv * 256 == 512`), bit-exact (0-ULP)
+        // with `sm120_w2_dflash2_gen_sliding_gqa_gqa4_f32` (4x KV ring reuse, -0.43 ms/step on 5090!).
+        if self.caps.compute_capability.0 >= 12
+            && sliding_window == 2048
+            && self.fn_sm120_w2_dflash2_gen_sliding_gqa_gqa4.is_some()
+        {
+            return self.launch_dflash2_gen_sliding_gqa_f32(
+                d_q,
+                d_k_ring,
+                d_v_ring,
+                d_k_qry,
+                d_v_qry,
+                d_sids,
+                d_ctx_lens,
+                d_out,
+                q_rows,
+                block_size,
+                sliding_window,
+                ring_mask,
+                16,
+                2,
+                true,
+                stream,
+            );
+        }
         let mut pq = d_q;
         let mut pkr = d_k_ring;
         let mut pvr = d_v_ring;
@@ -654,16 +680,52 @@ impl CocoonNvBackend {
             &mut pmb as *mut _ as *mut c_void,
             &mut pk as *mut _ as *mut c_void,
         ];
+        let use_w2_w1 = self.caps.compute_capability.0 >= 12
+            && b <= 2
+            && self.fn_sm120_w2_dflash2_gdn_verify_k_bf16s_w1.is_some()
+            && {
+                static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+                *ON.get_or_init(|| std::env::var("COCOON_SM120_W2_GDN_BF16S_W1").ok().as_deref() != Some("0"))
+            };
+        let use_w2_v32 = !use_w2_w1
+            && self.caps.compute_capability.0 >= 12
+            && self.fn_sm120_w2_dflash2_gdn_verify_k_bf16s_v32.is_some()
+            && {
+                static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+                *ON.get_or_init(|| std::env::var("COCOON_SM120_W2_GDN_V32").ok().as_deref() != Some("0"))
+            };
         unsafe {
-            self.drv.launch_3d_on_stream(
-                self.dflash2.fn_gdn_verify_k_bf16s,
-                nv_heads,
-                2,
-                b,
-                128,
-                stream,
-                &mut args,
-            )
+            if use_w2_w1 {
+                self.drv.launch_3d_on_stream(
+                    self.fn_sm120_w2_dflash2_gdn_verify_k_bf16s_w1.unwrap(),
+                    nv_heads,
+                    16,
+                    b,
+                    32,
+                    stream,
+                    &mut args,
+                )
+            } else if use_w2_v32 {
+                self.drv.launch_3d_on_stream(
+                    self.fn_sm120_w2_dflash2_gdn_verify_k_bf16s_v32.unwrap(),
+                    nv_heads,
+                    4,
+                    b,
+                    128,
+                    stream,
+                    &mut args,
+                )
+            } else {
+                self.drv.launch_3d_on_stream(
+                    self.dflash2.fn_gdn_verify_k_bf16s,
+                    nv_heads,
+                    2,
+                    b,
+                    128,
+                    stream,
+                    &mut args,
+                )
+            }
         }
     }
 
@@ -1182,6 +1244,21 @@ impl CocoonNvBackend {
             &mut pnkv as *mut _ as *mut c_void,
             &mut pisc as *mut _ as *mut c_void,
         ];
+        if self.caps.compute_capability.0 >= 12
+            && n_kv > 0
+            && n_q % n_kv == 0
+            && (n_q / n_kv) % 4 == 0
+            && {
+                static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+                *ON.get_or_init(|| std::env::var("COCOON_SM120_W2_DF_GQA4").ok().as_deref() != Some("0"))
+            }
+        {
+            if let Some(f_gqa4) = self.fn_sm120_w2_dflash2_gen_sliding_gqa_gqa4 {
+                return unsafe {
+                    self.drv.launch_2d_on_stream(f_gqa4, q_rows, n_q / 4, 256, stream, &mut args)
+                };
+            }
+        }
         unsafe {
             self.drv.launch_2d_on_stream(
                 self.dflash2.fn_gen_sliding_gqa,

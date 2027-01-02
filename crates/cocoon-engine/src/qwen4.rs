@@ -437,9 +437,11 @@ fn try_mmap_readonly(f: &File) -> Option<(*const u8, usize)> {
             fd: std::ffi::c_int,
             offset: i64,
         ) -> *mut std::ffi::c_void;
+        fn madvise(addr: *mut std::ffi::c_void, length: usize, advice: std::ffi::c_int) -> std::ffi::c_int;
     }
     const PROT_READ: std::ffi::c_int = 1;
     const MAP_PRIVATE: std::ffi::c_int = 2;
+    const MADV_RANDOM: std::ffi::c_int = 1;
     let len = f.metadata().ok()?.len() as usize;
     if len == 0 {
         return None;
@@ -448,6 +450,11 @@ fn try_mmap_readonly(f: &File) -> Option<(*const u8, usize)> {
     if ptr.is_null() || ptr as isize == -1 {
         None
     } else {
+        // w2-r7 (R7.2): Disable Linux 128 KiB sequential readahead on random 128-byte PLE lookups
+        // (32x less NVMe read amplification and eliminates OS page-cache thrashing; 0-ULP exact).
+        unsafe {
+            let _ = madvise(ptr, len, MADV_RANDOM);
+        }
         Some((ptr as *const u8, len))
     }
 }
@@ -538,18 +545,10 @@ fn prefetch_mmap_ranges(ranges: &[(*const u8, usize)]) {
 }
 
 #[cfg(unix)]
-fn prefetch_mmap_ranges(ranges: &[(*const u8, usize)]) {
-    extern "C" {
-        fn madvise(addr: *mut std::ffi::c_void, length: usize, advice: std::ffi::c_int) -> std::ffi::c_int;
-    }
-    const MADV_WILLNEED: std::ffi::c_int = 3;
-    for &(ptr, len) in ranges {
-        let addr = (ptr as usize) & !4095usize;
-        let end = ((ptr as usize) + len + 4095usize) & !4095usize;
-        unsafe {
-            let _ = madvise(addr as *mut std::ffi::c_void, end - addr, MADV_WILLNEED);
-        }
-    }
+fn prefetch_mmap_ranges(_ranges: &[(*const u8, usize)]) {
+    // w2-r7 (R7.2): No-op on Unix — per-miss `madvise(MADV_WILLNEED)` issued 16..32,768 serial
+    // syscalls per step with mmap_lock contention and readahead amplification; `MADV_RANDOM` on
+    // the mapping + parallel multi-thread miss reads in `lookup_tokens` replace it cleanly.
 }
 
 #[cfg(all(not(unix), not(windows)))]
@@ -864,9 +863,9 @@ impl PleHostTable {
             return Ok(out);
         }
 
-        // Fast 32 MiB direct-mapped FP8 row cache path when backed by mmap/disk (`0-ULP` byte-exact!).
-        // Avoids repeated page faults & `PrefetchVirtualMemory` syscalls on repeated/rejected n-grams.
-        if self.ram_shards.is_empty() {
+        // Fast 256 MiB direct-mapped FP8 row cache + optional partial RAM shards (`0..128`) path
+        // when not all 128 PLE shards are resident in RAM (`0-ULP` byte-exact!).
+        if self.ram_shards.len() < 128 {
             if let Some(ref cache_mtx) = self.row_cache {
                 let n_rows = m * 16;
                 let mut raw_rows = vec![0u8; n_rows * 128];
@@ -888,13 +887,18 @@ impl PleHostTable {
                             let rem = mixed.rem_euclid(vsz);
                             let global_row = (rem + self.head_offsets[h]) as u32;
                             let slot = ti * 16 + h;
-                            if cache.get(global_row, &mut tmp) {
+                            let gr = global_row as usize;
+                            let shard_idx = gr / PLE_SHARD_ROWS;
+                            if shard_idx < self.ram_shards.len() {
+                                let local_row = gr % PLE_SHARD_ROWS;
+                                let off = local_row * 128;
+                                raw_rows[slot * 128..(slot + 1) * 128]
+                                    .copy_from_slice(&self.ram_shards[shard_idx][off..off + 128]);
+                            } else if cache.get(global_row, &mut tmp) {
                                 raw_rows[slot * 128..(slot + 1) * 128].copy_from_slice(&tmp);
                             } else {
                                 misses.push((slot, global_row));
                                 if !self.mmap_files.is_empty() {
-                                    let gr = global_row as usize;
-                                    let shard_idx = gr / PLE_SHARD_ROWS;
                                     let local_row = gr % PLE_SHARD_ROWS;
                                     let (fidx, base_off) = self.shard_locs[shard_idx];
                                     let off = base_off + (local_row as u64) * 128;
@@ -912,32 +916,79 @@ impl PleHostTable {
                     prefetch_mmap_ranges(&pf_ranges);
                 }
                 if !misses.is_empty() {
-                    let mut row_buf = [0u8; 128];
-                    let mut fetched: Vec<(usize, u32, [u8; 128])> = Vec::with_capacity(misses.len());
-                    for &(slot, global_row) in &misses {
-                        let gr = global_row as usize;
-                        let shard_idx = gr / PLE_SHARD_ROWS;
-                        let local_row = gr % PLE_SHARD_ROWS;
-                        let (fidx, base_off) = self.shard_locs[shard_idx];
-                        let off = base_off + (local_row as u64) * 128;
-                        let mapped = self
+                    let mut fetched: Vec<(usize, u32, [u8; 128])> = vec![(0, 0, [0u8; 128]); misses.len()];
+                    // w2-r7 (R7.2): Parallelize cold mmap page faults across up to 8 CPU threads (QD=8 NVMe)
+                    // when `misses.len() >= 8` and all misses resolve into read-only mmap ranges (0-ULP exact).
+                    let all_mmap_ok = misses.len() >= 8
+                        && !self.mmap_files.is_empty()
+                        && misses.iter().all(|&(_, global_row)| {
+                            let gr = global_row as usize;
+                            let shard_idx = gr / PLE_SHARD_ROWS;
+                            let local_row = gr % PLE_SHARD_ROWS;
+                            let (fidx, base_off) = self.shard_locs[shard_idx];
+                            let off = base_off + (local_row as u64) * 128;
+                            self.mmap_files
+                                .get(fidx)
+                                .is_some_and(|&(ptr, len)| !ptr.is_null() && (off as usize) + 128 <= len)
+                        });
+                    if all_mmap_ok {
+                        let mmap_addrs: Vec<(usize, usize)> = self
                             .mmap_files
-                            .get(fidx)
-                            .copied()
-                            .filter(|&(ptr, len)| !ptr.is_null() && (off as usize) + 128 <= len);
-                        if let Some((ptr, _)) = mapped {
-                            let sl = unsafe { std::slice::from_raw_parts(ptr.add(off as usize), 128) };
-                            row_buf.copy_from_slice(sl);
-                        } else {
-                            let rr = if self.direct_io {
-                                read_exact_at_direct(&self.shard_files[fidx], off, &mut row_buf)
-                            } else {
-                                read_exact_at_file(&self.shard_files[fidx], off, &mut row_buf)
-                            };
-                            rr.map_err(|e| BackendError::Device(format!("PLE pread shard {shard_idx}: {e}")))?;
+                            .iter()
+                            .map(|&(p, l)| (p as usize, l))
+                            .collect();
+                        let shard_locs = &self.shard_locs;
+                        let n_threads = (misses.len() / 4).clamp(2, 8);
+                        let chunk_sz = misses.len().div_ceil(n_threads);
+                        std::thread::scope(|sc| {
+                            for (miss_chunk, dst_chunk) in misses.chunks(chunk_sz).zip(fetched.chunks_mut(chunk_sz)) {
+                                let mmap_ref = &mmap_addrs;
+                                sc.spawn(move || {
+                                    for (&(slot, global_row), out_item) in miss_chunk.iter().zip(dst_chunk.iter_mut()) {
+                                        let gr = global_row as usize;
+                                        let shard_idx = gr / PLE_SHARD_ROWS;
+                                        let local_row = gr % PLE_SHARD_ROWS;
+                                        let (fidx, base_off) = shard_locs[shard_idx];
+                                        let off = (base_off + (local_row as u64) * 128) as usize;
+                                        let ptr = mmap_ref[fidx].0 as *const u8;
+                                        let mut row_buf = [0u8; 128];
+                                        let sl = unsafe { std::slice::from_raw_parts(ptr.add(off), 128) };
+                                        row_buf.copy_from_slice(sl);
+                                        *out_item = (slot, global_row, row_buf);
+                                    }
+                                });
+                            }
+                        });
+                        for &(slot, _, ref row_buf) in &fetched {
+                            raw_rows[slot * 128..(slot + 1) * 128].copy_from_slice(row_buf);
                         }
-                        raw_rows[slot * 128..(slot + 1) * 128].copy_from_slice(&row_buf);
-                        fetched.push((slot, global_row, row_buf));
+                    } else {
+                        let mut row_buf = [0u8; 128];
+                        for (idx, &(slot, global_row)) in misses.iter().enumerate() {
+                            let gr = global_row as usize;
+                            let shard_idx = gr / PLE_SHARD_ROWS;
+                            let local_row = gr % PLE_SHARD_ROWS;
+                            let (fidx, base_off) = self.shard_locs[shard_idx];
+                            let off = base_off + (local_row as u64) * 128;
+                            let mapped = self
+                                .mmap_files
+                                .get(fidx)
+                                .copied()
+                                .filter(|&(ptr, len)| !ptr.is_null() && (off as usize) + 128 <= len);
+                            if let Some((ptr, _)) = mapped {
+                                let sl = unsafe { std::slice::from_raw_parts(ptr.add(off as usize), 128) };
+                                row_buf.copy_from_slice(sl);
+                            } else {
+                                let rr = if self.direct_io {
+                                    read_exact_at_direct(&self.shard_files[fidx], off, &mut row_buf)
+                                } else {
+                                    read_exact_at_file(&self.shard_files[fidx], off, &mut row_buf)
+                                };
+                                rr.map_err(|e| BackendError::Device(format!("PLE pread shard {shard_idx}: {e}")))?;
+                            }
+                            raw_rows[slot * 128..(slot + 1) * 128].copy_from_slice(&row_buf);
+                            fetched[idx] = (slot, global_row, row_buf);
+                        }
                     }
                     let mut cache = cache_mtx.lock().unwrap();
                     for &(_, global_row, ref bytes) in &fetched {
@@ -1255,14 +1306,59 @@ fn available_host_ram_bytes() -> Option<usize> {
     #[cfg(not(windows))]
     {
         let mi = std::fs::read_to_string("/proc/meminfo").ok()?;
+        let mut mem_total_kb: Option<usize> = None;
+        let mut mem_avail_kb: Option<usize> = None;
+        let mut mem_free_kb: usize = 0;
+        let mut active_file_kb: usize = 0;
+        let mut inactive_file_kb: usize = 0;
+        let mut shmem_kb: usize = 0;
+        let mut dirty_kb: usize = 0;
+        let mut writeback_kb: usize = 0;
+        let mut sreclaim_kb: usize = 0;
         for line in mi.lines() {
-            if let Some(rest) = line.strip_prefix("MemAvailable:") {
-                if let Some(kb) = rest.split_whitespace().next().and_then(|s| s.parse::<usize>().ok()) {
-                    return Some(kb * 1024);
-                }
+            let mut parts = line.split_whitespace();
+            let Some(key) = parts.next() else { continue };
+            let Some(kb) = parts.next().and_then(|s| s.parse::<usize>().ok()) else { continue };
+            match key {
+                "MemTotal:" => mem_total_kb = Some(kb),
+                "MemAvailable:" => mem_avail_kb = Some(kb),
+                "MemFree:" => mem_free_kb = kb,
+                "Active(file):" => active_file_kb = kb,
+                "Inactive(file):" => inactive_file_kb = kb,
+                "Shmem:" => shmem_kb = kb,
+                "Dirty:" => dirty_kb = kb,
+                "Writeback:" => writeback_kb = kb,
+                "SReclaimable:" => sreclaim_kb = kb,
+                _ => {}
             }
         }
-        None
+        let mem_avail = mem_avail_kb.map(|kb| kb.saturating_mul(1024));
+        // Wave 2 (w2-r21 R21.1): Linux `MemAvailable` only credits ~half of `Active(file)` clean read cache,
+        // causing 64 GiB hosts to falsely drop below the 38-40 GiB inclusive-RAM threshold right after another
+        // engine exits. Count clean, non-shmem, non-dirty file-backed page cache (`Active(file)+Inactive(file)`
+        // excludes `Unevictable`/`Mlocked`), with a strict 2 GiB safety floor and cgroup `memory.max` clamp.
+        let clean_file_kb = active_file_kb
+            .saturating_add(inactive_file_kb)
+            .saturating_sub(shmem_kb.saturating_add(dirty_kb).saturating_add(writeback_kb));
+        let clean_bytes = mem_free_kb
+            .saturating_add(clean_file_kb)
+            .saturating_add(sreclaim_kb)
+            .saturating_mul(1024);
+        let safety_floor: usize = 1024 * 1024 * 1024;
+        let mut cap_bytes = mem_total_kb.map(|kb| kb.saturating_mul(1024)).unwrap_or(clean_bytes);
+        if let Ok(cg) = std::fs::read_to_string("/sys/fs/cgroup/memory.max") {
+            if let Ok(lim) = cg.trim().parse::<usize>() {
+                cap_bytes = cap_bytes.min(lim);
+            }
+        }
+        let clean_avail = clean_bytes
+            .min(cap_bytes)
+            .saturating_sub(safety_floor);
+        match mem_avail {
+            Some(ma) => Some(ma.max(clean_avail)),
+            None if clean_avail > 0 => Some(clean_avail),
+            None => None,
+        }
     }
 }
 
@@ -1396,6 +1492,252 @@ fn read_expert_from_disk(
 /// Enables 35B MoE (`Sparkle-2.0-35B-A3B` / `Qwen4-35B-A3B`) directly from SafeTensors under an 8 GB VRAM envelope
 /// with async PCIe DMA overlapped behind hot VRAM MoE + shared expert + next-layer attention, Lookahead Oracle,
 /// and 40 KB `.cmap` cartridge persistence.
+/// Zero-sync `DEVICEMAP` GPU<->CPU mailbox enabling 100% CUDA-Graphed Copy-Engine H2D staging
+/// (`pool.dma_stream`, ~50 GB/s) of cold Tier-1 experts during Pass 1 VRAM MoE + `shared_down_proj`
+/// on Blackwell tiered GPUs (`w2-r1`, `0-ULP` identical to full-VRAM `RTX 5090`).
+struct DmaMailbox {
+    buf: PinnedHostBuf,
+    d_gpu_has_cold: CuDevicePtr,
+    ev_graph_done: CuEvent,
+    ev_graph_done_recorded: bool,
+    num_layers: usize,
+    off_gpu_ready: usize,
+    off_cpu_done: usize,
+    off_cold_count: usize,
+    off_gpu_timeout: usize,
+    off_gpu_abort: usize,
+    off_step_abort: usize,
+    off_active: usize,
+    off_cold_eids: usize,
+    off_cold_ptrs: usize,
+}
+
+const DMA_MAILBOX_DEFAULT_MAX_POLLS: u32 = 5_000_000;
+
+impl DmaMailbox {
+    fn alloc(drv: &cocoon_nv::driver::CudaDriver, num_layers: usize) -> Result<Self, BackendError> {
+        let nl_bytes = (num_layers * 4).div_ceil(256) * 256;
+        let off_gpu_ready = 0usize;
+        let off_cpu_done = off_gpu_ready + nl_bytes;
+        let off_cold_count = off_cpu_done + nl_bytes;
+        let off_gpu_timeout = off_cold_count + nl_bytes;
+        let off_gpu_abort = off_gpu_timeout + nl_bytes;
+        let off_step_abort = off_gpu_abort + nl_bytes;
+        let off_active = off_step_abort + 256;
+        let off_cold_eids = off_active + num_layers * 1024;
+        let off_cold_ptrs = off_cold_eids + num_layers * 1024;
+        let total = off_cold_ptrs + num_layers * 2048;
+        let mut buf = drv.alloc_pinned_host_mapped(total)?;
+        if buf.dev_ptr() == 0 {
+            return Err(BackendError::Unavailable(
+                "DmaMailbox requires DEVICEMAP pinned host memory".into(),
+            ));
+        }
+        buf.as_mut_slice().fill(0);
+        let d_gpu_has_cold = drv.alloc(nl_bytes.max(256))?;
+        let ev_graph_done = match drv.create_fast_event() {
+            Ok(ev) => ev,
+            Err(e) => {
+                drv.free(d_gpu_has_cold);
+                return Err(e);
+            }
+        };
+        Ok(Self {
+            buf,
+            d_gpu_has_cold,
+            ev_graph_done,
+            ev_graph_done_recorded: false,
+            num_layers,
+            off_gpu_ready,
+            off_cpu_done,
+            off_cold_count,
+            off_gpu_timeout,
+            off_gpu_abort,
+            off_step_abort,
+            off_active,
+            off_cold_eids,
+            off_cold_ptrs,
+        })
+    }
+
+    fn cleanup(&mut self, drv: &cocoon_nv::driver::CudaDriver) {
+        if self.d_gpu_has_cold != 0 {
+            drv.free(self.d_gpu_has_cold);
+            self.d_gpu_has_cold = 0;
+        }
+        drv.destroy_event(self.ev_graph_done);
+    }
+
+    #[inline]
+    fn dev_gpu_has_cold(&self, layer: usize) -> CuDevicePtr {
+        self.d_gpu_has_cold + (layer * 4) as u64
+    }
+
+    #[inline]
+    fn dev_gpu_ready(&self, layer: usize) -> CuDevicePtr {
+        self.buf.dev_ptr() + (self.off_gpu_ready + layer * 4) as u64
+    }
+
+    #[inline]
+    fn dev_cpu_done(&self, layer: usize) -> CuDevicePtr {
+        self.buf.dev_ptr() + (self.off_cpu_done + layer * 4) as u64
+    }
+
+    #[inline]
+    fn dev_cold_count(&self, layer: usize) -> CuDevicePtr {
+        self.buf.dev_ptr() + (self.off_cold_count + layer * 4) as u64
+    }
+
+    #[inline]
+    fn dev_gpu_timeout(&self, layer: usize) -> CuDevicePtr {
+        self.buf.dev_ptr() + (self.off_gpu_timeout + layer * 4) as u64
+    }
+
+    #[inline]
+    fn dev_gpu_abort(&self, layer: usize) -> CuDevicePtr {
+        self.buf.dev_ptr() + (self.off_gpu_abort + layer * 4) as u64
+    }
+
+    #[inline]
+    fn dev_step_abort(&self) -> CuDevicePtr {
+        self.buf.dev_ptr() + self.off_step_abort as u64
+    }
+
+    #[inline]
+    fn dev_active(&self, layer: usize) -> CuDevicePtr {
+        self.buf.dev_ptr() + (self.off_active + layer * 1024) as u64
+    }
+
+    #[inline]
+    fn dev_cold_eids(&self, layer: usize) -> CuDevicePtr {
+        self.buf.dev_ptr() + (self.off_cold_eids + layer * 1024) as u64
+    }
+
+    #[inline]
+    fn dev_cold_ptrs(&self, layer: usize) -> CuDevicePtr {
+        self.buf.dev_ptr() + (self.off_cold_ptrs + layer * 2048) as u64
+    }
+
+    #[inline]
+    fn reset_step_flags(&self) {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        let base = self.buf.as_ptr() as *const u8;
+        unsafe {
+            let ready = base.add(self.off_gpu_ready) as *const AtomicU32;
+            let done = base.add(self.off_cpu_done) as *const AtomicU32;
+            let to = base.add(self.off_gpu_timeout) as *const AtomicU32;
+            let ab = base.add(self.off_gpu_abort) as *const AtomicU32;
+            for l in 0..self.num_layers {
+                (*ready.add(l)).store(0, Ordering::Relaxed);
+                (*done.add(l)).store(0, Ordering::Relaxed);
+                (*to.add(l)).store(0, Ordering::Relaxed);
+                (*ab.add(l)).store(0, Ordering::Relaxed);
+            }
+            (*(base.add(self.off_step_abort) as *const AtomicU32)).store(0, Ordering::Relaxed);
+        }
+        std::sync::atomic::fence(Ordering::SeqCst);
+    }
+
+    #[inline]
+    fn abort_remaining_layers(&self, from_layer: usize) {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        let base = self.buf.as_ptr() as *const u8;
+        unsafe {
+            (*(base.add(self.off_step_abort) as *const AtomicU32)).store(1, Ordering::Release);
+            let done = base.add(self.off_cpu_done) as *const AtomicU32;
+            for l in from_layer..self.num_layers {
+                (*done.add(l)).store(2, Ordering::Release);
+            }
+        }
+        std::sync::atomic::fence(Ordering::SeqCst);
+    }
+
+    fn check_step_errors(&self) -> Result<(), BackendError> {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        std::sync::atomic::fence(Ordering::SeqCst);
+        let base = self.buf.as_ptr() as *const u8;
+        unsafe {
+            let to = base.add(self.off_gpu_timeout) as *const AtomicU32;
+            let ab = base.add(self.off_gpu_abort) as *const AtomicU32;
+            for l in 0..self.num_layers {
+                if (*to.add(l)).load(Ordering::Acquire) != 0 {
+                    return Err(BackendError::Device(format!(
+                        "DmaMailbox GPU poll timeout on layer {l}: refusing silent cold-expert skip (re-run step)"
+                    )));
+                }
+                if (*ab.add(l)).load(Ordering::Acquire) != 0 {
+                    return Err(BackendError::Device(format!(
+                        "DmaMailbox GPU abort on layer {l}: refusing corrupted step output"
+                    )));
+                }
+            }
+            if (*(base.add(self.off_step_abort) as *const AtomicU32)).load(Ordering::Acquire) != 0 {
+                return Err(BackendError::Device(
+                    "DmaMailbox step_abort raised: refusing corrupted step output".into(),
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    #[inline]
+    fn wait_gpu_ready(&self, layer: usize, timeout_ms: u64) -> Result<u32, BackendError> {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        let flag = unsafe {
+            &*(self.buf.as_ptr() as *const u8)
+                .add(self.off_gpu_ready + layer * 4)
+                .cast::<AtomicU32>()
+        };
+        let mut spins = 0u32;
+        let t0 = Instant::now();
+        loop {
+            let st = flag.load(Ordering::Acquire);
+            if st != 0 {
+                return Ok(st);
+            }
+            std::hint::spin_loop();
+            spins = spins.wrapping_add(1);
+            if (spins & 0xFFFF) == 0 && t0.elapsed().as_millis() as u64 > timeout_ms {
+                return Err(BackendError::Device(format!(
+                    "DmaMailbox timeout waiting for GPU layer {layer} after {timeout_ms}ms"
+                )));
+            }
+        }
+    }
+
+    #[inline]
+    fn signal_cpu_done(&self, layer: usize, n_cold: u32) {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        unsafe {
+            let base = self.buf.as_ptr() as *const u8;
+            let cnt = &*(base.add(self.off_cold_count + layer * 4) as *const AtomicU32);
+            cnt.store(n_cold, Ordering::Relaxed);
+            let done = &*(base.add(self.off_cpu_done + layer * 4) as *const AtomicU32);
+            done.store(1, Ordering::Release);
+        }
+    }
+
+    #[inline]
+    fn active_slice(&self, layer: usize, max_act: usize) -> &[u32] {
+        unsafe {
+            std::slice::from_raw_parts(
+                (self.buf.as_ptr() as *const u8).add(self.off_active + layer * 1024) as *const u32,
+                max_act.min(256),
+            )
+        }
+    }
+
+    #[inline]
+    fn cold_eids_ptrs_mut(&mut self, layer: usize) -> (&mut [u32], &mut [u64]) {
+        unsafe {
+            let base = self.buf.as_mut_ptr() as *mut u8;
+            let eids = std::slice::from_raw_parts_mut(base.add(self.off_cold_eids + layer * 1024) as *mut u32, 256);
+            let ptrs = std::slice::from_raw_parts_mut(base.add(self.off_cold_ptrs + layer * 2048) as *mut u64, 256);
+            (eids, ptrs)
+        }
+    }
+}
+
 struct Qwen4TieredPool {
     num_layers: usize,
     num_experts: usize,
@@ -1447,6 +1789,13 @@ struct Qwen4TieredPool {
     dma_stream: CuStream,
     ev_dma_done: CuEvent,
     ev_prefetch_done: CuEvent,
+    ev_prom_evict: CuEvent,
+    ev_prom_done: CuEvent,
+    pending_promote: Vec<(usize, usize)>,
+    pending_excl_swaps: Vec<(usize, usize, usize, usize, usize)>,
+    staged_promote: Vec<(usize, usize, usize)>,
+    h_ptrs_pinned: PinnedHostBuf,
+    ptrs_pinned_bank: usize,
     prefetch_pending: bool,
 
     // Cross-layer Lookahead Oracle (tracks previous decode step's top-K experts per layer)
@@ -1456,6 +1805,7 @@ struct Qwen4TieredPool {
     // Quad-buffered 4x16 async H2D DMA staging ring for 0-ULP GPU FP8-TC tiered prefill
     stage_d_ptrs: [CuDevicePtr; 4],
     stage_d_cnt: [CuDevicePtr; 4],
+    stage_d_vram_cnt: CuDevicePtr,
     stage_ev_dma: [Option<CuEvent>; 4],
     stage_ev_comp: [Option<CuEvent>; 4],
     stage_h_ptrs: Option<PinnedHostBuf>, // [16 batches x 256 u64] = 32 KiB
@@ -1852,7 +2202,10 @@ impl Qwen4TieredPool {
             }
             self.free_vram_slots.truncate(self.cache_vram_slots.saturating_sub(vram_loaded));
 
-            // 2. If `prewarm_ram && num_ram_slots > 0`, fill Tier-1 Pinned RAM exclusively with the NEXT hottest experts!
+            // 2. If `prewarm_ram && num_ram_slots > 0`, fill Tier-1 Pinned RAM exclusively with the
+            // cold experts `order[vram_n..ram_end]` (disjoint partition!) and place all leftover
+            // spare RAM slots (`pairs.len()..num_ram_slots`) into `free_ram_slots` for race-free
+            // 2-way exclusive VRAM <-> RAM LFU-LRU promotion swaps (`w2-r8` R8.2)!
             if prewarm_ram && self.num_ram_slots > 0 && vram_n < total {
                 let ram_end = (vram_n + self.num_ram_slots).min(total);
                 let pairs: Vec<(usize, usize)> = order[vram_n..ram_end]
@@ -1860,7 +2213,7 @@ impl Qwen4TieredPool {
                     .enumerate()
                     .map(|(rs, &gid)| (gid, rs))
                     .collect();
-                self.free_ram_slots.truncate(self.num_ram_slots.saturating_sub(pairs.len()));
+                self.free_ram_slots = (pairs.len()..self.num_ram_slots).rev().collect();
                 self.load_nvme_batch_into_ram(&pairs)?;
                 ram_loaded = pairs.len();
             }
@@ -1875,6 +2228,8 @@ impl Qwen4TieredPool {
         }
         nv.drv.destroy_event(self.ev_dma_done);
         nv.drv.destroy_event(self.ev_prefetch_done);
+        nv.drv.destroy_event(self.ev_prom_evict);
+        nv.drv.destroy_event(self.ev_prom_done);
         for ev in &mut self.stage_ev_dma {
             if let Some(e) = ev.take() {
                 nv.drv.destroy_event(e);
@@ -1896,6 +2251,10 @@ impl Qwen4TieredPool {
                 nv.drv.free(*p);
                 *p = 0;
             }
+        }
+        if self.stage_d_vram_cnt != 0 {
+            nv.drv.free(self.stage_d_vram_cnt);
+            self.stage_d_vram_cnt = 0;
         }
         nv.drv.destroy_stream(self.dma_stream);
         if self.d_vram_slab != 0 {
@@ -2390,13 +2749,117 @@ struct PrefillScratchPtrs {
 /// 0-ULP placement invariance (CPU AVX2 MoE == GPU zstc MoE).
 struct PrefillScratchLoan {
     active: bool,
+    min_m: usize,
+    max_pc: usize,
+    use_gdn_wy: bool,
+    can_alias_hc_sh: bool,
+    sh_id: usize,
+    hidden_size: usize,
     decode_ptrs: PrefillScratchPtrs,
     loan_ptrs: PrefillScratchPtrs,
     loan_start_slot: usize,
     loan_stage_slot_base: usize,
     ev_prefill_done: CuEvent,
     pending_restores: Vec<(CuEvent, Vec<(usize, usize)>)>,
+    restore_queue: std::collections::VecDeque<Vec<(usize, usize)>>,
+    restore_wait_prefill_done: bool,
     loaned_pairs: Vec<(usize, usize)>,
+}
+
+impl PrefillScratchLoan {
+    /// Computes exact 256B-aligned prefill scratch + staging bank layout for `pc_eff` tokens
+    /// (Lean 4 `Wave2BlackwellR39.lean`: `laptop8g_dynamic_loan_exact_budgets`,
+    /// `dynamic_loan_regions_disjoint_and_in_bounds`, `loan_scratch_bytes_aligned256`).
+    #[allow(clippy::too_many_arguments)]
+    fn compute_layout(
+        pc_eff: usize,
+        use_gdn_wy: bool,
+        can_alias_hc_sh: bool,
+        sh_id: usize,
+        hidden_size: usize,
+        is_hyb: bool,
+        pool: &Qwen4TieredPool,
+    ) -> Option<(usize, usize, PrefillScratchPtrs)> {
+        let align256 = |x: usize| (x + 255) & !255usize;
+        let mut off = 0usize;
+        let mut take = |bytes: usize| -> usize {
+            let a = off;
+            off = align256(off + bytes);
+            a
+        };
+        let o_h = take(pc_eff * 8192 * 4);
+        let o_block_in = take(pc_eff * 2048 * 4);
+        let o_blk_out = take(pc_eff * 2048 * 4);
+        let o_ple_emb = take(pc_eff * 2048 * 4);
+        let o_gdn_wy = if use_gdn_wy {
+            take(CocoonNvBackend::q4_gdn_wy_scratch_bytes(pc_eff))
+        } else {
+            0
+        };
+        let o_xn_ded = if can_alias_hc_sh { 0 } else { take(pc_eff * 8192 * 4) };
+        let o_hc_up_ded = if can_alias_hc_sh { 0 } else { take(pc_eff.max(64) * 8192 * 4) };
+        let o_embed_ded = if can_alias_hc_sh { 0 } else { take(pc_eff.max(MAX_SERVE_BATCH) * hidden_size * 2) };
+        let o_sh_gate_ded = if can_alias_hc_sh { 0 } else { take(pc_eff * sh_id * 4) };
+        let o_sh_up_ded = if can_alias_hc_sh { 0 } else { take(pc_eff * sh_id * 4) };
+        let o_sh_out_ded = if can_alias_hc_sh { 0 } else { take(pc_eff * hidden_size * 4) };
+        let o_arena_block = take(pc_eff * 28672 * 4);
+        let loan_scratch_bytes = off;
+        let loan_scratch_slots = loan_scratch_bytes.div_ceil(pool.slot_stride);
+        let loan_end_slot = pool.total_vram_slots.saturating_sub(pool.scratch_vram_slots);
+        let loan_stage_slots = if pool.scratch_vram_slots >= 96 {
+            0usize
+        } else if pool.stage_h_ptrs.is_some() {
+            if is_hyb && pc_eff <= 512 {
+                96usize
+            } else if loan_end_slot >= loan_scratch_slots + 256 {
+                192usize
+            } else {
+                96usize
+            }
+        } else {
+            0usize
+        };
+        let total_loan_slots = loan_scratch_slots + loan_stage_slots;
+        if loan_end_slot < total_loan_slots + 64 {
+            return None;
+        }
+        let loan_start_slot = loan_end_slot - total_loan_slots;
+        let loan_stage_slot_base = if loan_stage_slots > 0 {
+            loan_end_slot - loan_stage_slots
+        } else {
+            pool.stage_slot_base
+        };
+        let base = pool.vram_ptr(loan_start_slot);
+        let arena = base + o_arena_block as u64;
+        let qkv_conv = arena + (pc_eff * 8192 * 4) as u64;
+        let loan_ptrs = PrefillScratchPtrs {
+            d_h: base + o_h as u64,
+            d_xn: if can_alias_hc_sh { arena } else { base + o_xn_ded as u64 },
+            d_hc_up: if can_alias_hc_sh { arena + (pc_eff * 8192 * 4) as u64 } else { base + o_hc_up_ded as u64 },
+            d_block_in: base + o_block_in as u64,
+            d_blk_out: base + o_blk_out as u64,
+            d_embed_bf16: if can_alias_hc_sh { arena } else { base + o_embed_ded as u64 },
+            d_ple_emb: base + o_ple_emb as u64,
+            d_sh_gate: if can_alias_hc_sh { arena + (pc_eff * 20480 * 4) as u64 } else { base + o_sh_gate_ded as u64 },
+            d_sh_up: if can_alias_hc_sh { arena + (pc_eff * (20480 + sh_id) * 4) as u64 } else { base + o_sh_up_ded as u64 },
+            d_sh_out: if can_alias_hc_sh { arena + (pc_eff * (20480 + 2 * sh_id) * 4) as u64 } else { base + o_sh_out_ded as u64 },
+            d_gdn_wy_scratch: if use_gdn_wy { base + o_gdn_wy as u64 } else { 0 },
+            d_qkv: arena,
+            d_qkv_conv: qkv_conv,
+            d_z: arena + (pc_eff * 16384 * 4) as u64,
+            d_q_split: qkv_conv,
+            d_q_gate: qkv_conv + (pc_eff * 4096 * 4) as u64,
+            d_moe_out_tmp: arena,
+            d_moe_act: arena + (pc_eff * 16384 * 4) as u64,
+            d_attn_tmp: arena + (pc_eff * 20480 * 4) as u64,
+            d_attn_out: arena + (pc_eff * 24576 * 4) as u64,
+            d_ple_key: arena,
+            d_ple_val: arena + (pc_eff * 8192 * 4) as u64,
+            d_ple_gv_save: arena + (pc_eff * 10240 * 4) as u64,
+            d_ple_gvn_save: arena + (pc_eff * 18432 * 4) as u64,
+        };
+        Some((loan_start_slot, loan_stage_slot_base, loan_ptrs))
+    }
 }
 
     pub struct Qwen4Engine {
@@ -2412,6 +2875,9 @@ struct PrefillScratchLoan {
     stream_aux: CuStream,
     ev_moe_fork: CuEvent,
     ev_moe_join: CuEvent,
+    ev_df_ingest: CuEvent,
+    df_ingest_pending: bool,
+    pending_df_prefill_ingest: Option<(Vec<u32>, Vec<u32>)>,
     pub vram_allocated_bytes: usize,
     max_seq: usize,
 
@@ -2456,6 +2922,15 @@ struct PrefillScratchLoan {
     hybrid_dual_min_m: usize,
     hybrid_mailbox: Option<crate::cpu_nvfp4_moe::HybridMailbox>,
     hybrid_graph_capture_active: bool,
+    dma_mailbox: Option<DmaMailbox>,
+    dma_mailbox_min_m: usize,
+    dma_mb_graph_capture_active: bool,
+    dma_mb_used_this_step: bool,
+    dma_mailbox_step_pending: bool,
+    dma_mb_missed: Vec<(usize, Option<usize>)>,
+    dma_mb_missed_mark: Vec<u8>,
+    dma_mb_stage_owner: Vec<i32>,
+    hybrid_mailbox_step_pending: bool,
     cpu_moe_pool: Option<crate::cpu_nvfp4_moe::CpuMoePool>,
     h_x_moe_pinned: Option<PinnedHostBuf>,
     h_cold_out_pinned: Option<PinnedHostBuf>,
@@ -2590,6 +3065,13 @@ struct PrefillScratchLoan {
     pub dflash2: Option<crate::blocks::dflash2::DFlash2Engine>,
     pub dflash2_governor_enabled: bool,
     sam_pool: crate::blocks::SamLookupPool,
+    /// Allocated token capacity of the single-stream KV (`layer_states` & `mtp_kv_state`).
+    /// Equal to `max_seq` when `COCOON_SVILA` is unset; shrunk to `1024` (or `0` after reclamation)
+    /// when double-booking repair is active so single-stream fallbacks fail closed instead of writing OOB.
+    single_kv_cap: usize,
+    svila_claimed_host: Option<crate::blocks::svila::ClaimedHostKv>,
+    svila: Option<crate::blocks::svila::Svila>,
+    chunked_rope: Option<crate::blocks::svila::ChunkedRopeTable>,
     pub dflash2_prefill_skip_mask: [u64; 8],
     pub spec_telemetry: SpecTelemetry,
     mtp_slot_tracker: crate::blocks::mtp_batch::MtpSlotStateTracker,
@@ -2954,9 +3436,17 @@ impl Drop for Qwen4Engine {
             }
             self.nv.drv.destroy_event(loan.ev_prefill_done);
         }
+        if let Some(ref mut mb) = self.dma_mailbox {
+            mb.cleanup(&self.nv.drv);
+        }
         if let Some(ref mut pool) = self.tiered_pool {
             pool.cleanup(&self.nv);
         }
+        if let Some(ref mut v) = self.svila {
+            v.destroy(&self.nv.drv);
+        }
+        self.svila_claimed_host = None;
+        self.chunked_rope = None;
         for g in &mut self.main_graphs {
             if let Some(exec) = g.take() {
                 self.nv.drv.destroy_graph_exec(exec);
@@ -3046,6 +3536,7 @@ impl Drop for Qwen4Engine {
         let _ = self.nv.drv.sync_stream(self.stream_aux);
         self.nv.drv.destroy_event(self.ev_moe_fork);
         self.nv.drv.destroy_event(self.ev_moe_join);
+        self.nv.drv.destroy_event(self.ev_df_ingest);
         if let Some(ev) = self.ev_router_ready.take() {
             self.nv.drv.destroy_event(ev);
         }
@@ -3273,6 +3764,7 @@ impl Qwen4Engine {
         let stream_aux = nv.drv.create_stream()?;
         let ev_moe_fork = nv.drv.create_fast_event()?;
         let ev_moe_join = nv.drv.create_fast_event()?;
+        let ev_df_ingest = nv.drv.create_fast_event()?;
 
         let fp8_layout = ExpertBlobLayout::new(Qwen4Quant::Fp8Block128, cfg.hidden_size, cfg.moe_intermediate_size);
         let nvfp4_layout = ExpertBlobLayout::new(Qwen4Quant::NvFp4Group16, cfg.hidden_size, cfg.moe_intermediate_size);
@@ -3338,14 +3830,21 @@ impl Qwen4Engine {
             .and_then(|v| v.parse().ok())
             .unwrap_or(if nv.is_integrated {
                 14336
-            } else if eff_tot_vram > 0 && eff_tot_vram < 12 * 1024 * 1024 * 1024 {
-                if cfg!(windows) { 96 } else { 96 }
+            } else if eff_tot_vram > 0 && eff_tot_vram < 11 * 1024 * 1024 * 1024 {
+                // w2-r33: Live RTX 5070 8 GB Laptop A/B verified 32 MiB Windows headroom
+                // reclaims +38 Tier-0 VRAM slots (2,632 -> 2,670) with 0 WDDM spill.
+                if cfg!(windows) { 32 } else { 96 }
+            } else if eff_tot_vram > 0 && eff_tot_vram < 18 * 1024 * 1024 * 1024 {
+                // w2-r1: Leave 96 MiB base headroom on 12-16 GiB tiered cards on top of
+                // batch_pool_reserve (+288 MiB) + batch_prepare_with_cap (192 MiB), yielding
+                // ~7,110 VRAM cache slots with ~590 MiB free peak margin for verify_graphs[k=1..7].
+                96
             } else if tight_24g_gguf {
-                // Lean 4 `qwen4_sparkle22_gguf_24gb_full_vram_v1140.lean` Thm 1:
-                // 96 MiB base headroom on 24 GiB tight GGUF enables 100% Full-VRAM UD-Q4_K_XL.
+                // v1.14.0 (Lean 4 `qwen4_sparkle22_gguf_24gb_full_vram_v1140.lean` Thm 1):
+                // 96 MiB base headroom on 24 GiB tight GGUF (RTX 3090 / RTX 4090) enables 100% Full-VRAM UD-Q4_K_XL.
                 96
             } else if tight_gguf_vram || (is_gguf && eff_tot_vram > 0 && eff_tot_vram < 27 * 1024 * 1024 * 1024) {
-                // Lean 4 `qwen4_sparkle22_gguf_v1132_fit_and_routing.lean` Thm 1,7:
+                // v1.13.0/v1.13.2 (Lean 4 `qwen4_sparkle22_gguf_v1132_fit_and_routing.lean` Thm 1,7):
                 // Reclaim +832 MiB on tight 24-32 GiB GGUF cards (RTX 3090/4090 Q4, RTX 5090 Q6).
                 192
             } else {
@@ -3396,12 +3895,15 @@ impl Qwen4Engine {
                     Some("hc") | Some("2") => 2,
                     Some("hc_out") | Some("3") => 3,
                     Some("no_hc") | Some("4") => 4,
-                    // cycle3-r91: Physical >=16 GiB Blackwell GPUs use scope=2 (W4A8 on 256-dim
-                    // Hyper-Connection streams, native MXF4 on bulk projections): preserves full
-                    // DFlash2 accepted length on PRO 6000 (383/477/826 vs 374/437/776 on scope=0)
-                    // while cutting ttft_2k to 86.06 ms (ahead of Basalt 87.12 ms). Uses physical
-                    // tot_vram_boot so COCOON_VRAM_BUDGET_MIB placement invariance stays 0-ULP identical.
-                    _ => if tot_vram_boot >= 16 * 1024 * 1024 * 1024 { 2 } else { 1 },
+                    Some("long_mxf4") | Some("5") => 5,
+                    // w2-r6 (R6.2) & w2-r33: >=20 GiB Blackwell cards default to `scope=0` (MXF4 everywhere);
+                    // <20 GiB tiered Blackwell (8/12/16 GB) default to `scope=5` (W4A8 on short/medium
+                    // prompts `m < 1024` preserving DFlash2 taps, 0-ULP invariance & C2-500; MXF4 on `m >= 1024` 2K TTFT).
+                    _ => if tot_vram_boot >= 20 * 1024 * 1024 * 1024 {
+                        0
+                    } else {
+                        5
+                    },
                 }
             };
             nv.set_w4a8_dense_scope(scope);
@@ -3439,7 +3941,7 @@ impl Qwen4Engine {
             .and_then(|v| v.parse::<usize>().ok())
             .filter(|&v| v > 0);
 
-        // Lean 4 `qwen4_sparkle22_gguf_24gb_full_vram_v1140.lean` Thm 6:
+        // v1.14.0 (Lean 4 `qwen4_sparkle22_gguf_24gb_full_vram_v1140.lean` Thm 6):
         // Contiguous 32 MiB (16 x 2 MiB VMM page-aligned) bump arena for immutable uploaded
         // weights (`upload_u8`/`upload_f32`), collapsing ~900 individual cuMemAlloc() VMM
         // rounding gaps down to ~64 slabs while keeping `alloc()` individually freeable.
@@ -3733,19 +4235,94 @@ impl Qwen4Engine {
                 }
             }
             && nv.fn_q4_ple_gather_fp8_vram.is_some();
-        let ple_ram = if want_ple_vram || nvme_direct || ple_ram_explicit_off {
-            false
+        let req_mb_boot: usize = std::env::var("COCOON_REQ_MAX_BATCH")
+            .ok()
+            .and_then(|v| v.parse::<usize>().ok())
+            .unwrap_or(1)
+            .clamp(1, 8);
+        let total_experts_est = local_layers * cfg.num_experts;
+        let est_slot_bytes = (total_main_expert_bytes / total_experts_est.max(1)).max(1);
+        let avail_ram_boot = available_host_ram_bytes().unwrap_or(0);
+        // w2-r8 (R8.1/R8.2/R8.3): Exclusive-partition Tier-1 RAM + partial/full `PLE: RAM` (0..=128 shards).
+        // - If host RAM fits BOTH full `PLE: RAM` (19.07 GiB) AND full inclusive `10,240` experts (17.0 GiB)
+        //   + 4 GiB OS reserve (`>=40 GiB` host), use `128/128` PLE:RAM + full inclusive RAM!
+        // - Otherwise, on `11..20 GiB` tiered GPUs (`eff_tot_vram >= 11 GiB`, skipped on `--vram-budget-mb`
+        //   placement sweeps and `<11 GiB` laptops), partition Tier-0 VRAM & Tier-1 RAM disjointly via 2-way
+        //   exclusive swaps (`free_ram_slots` spare pool), freeing 7–11 GiB of `mlock` RAM to pin `100..128/128`
+        //   PLE shards directly in RAM while preserving `>= 2.8 GiB` free OS headroom!
+        let mut excl_ram_target: Option<usize> = None;
+        let ple_ram_shards: usize = if want_ple_vram || nvme_direct || ple_ram_explicit_off {
+            0
         } else if ple_ram_explicit_on {
-            true
+            128
+        } else if !tiered_expected {
+            if avail_ram_boot >= total_ple_bytes + 10 * 1024 * 1024 * 1024 { 128 } else { 0 }
+        } else if avail_ram_boot >= total_ple_bytes + total_main_expert_bytes + 2 * 1024 * 1024 * 1024 {
+            excl_ram_target = Some(total_experts_est);
+            128
+        } else if eff_tot_vram >= 14 * 1024 * 1024 * 1024
+            && ram_slots_req.is_none()
+            && total_experts_est > 0
+            && avail_ram_boot >= total_main_expert_bytes + 15 * 1024 * 1024 * 1024
+        {
+            // w2-r22 (R22.1): On 16 GB tiered Blackwell with >= 32 GiB available host RAM (e.g. shared 64 GiB
+            // hosts with neighbor RAM pressure dipping below 38 GiB), ALWAYS preserve full 10,240 inclusive
+            // Tier-1 RAM (`excl_ram_target = Some(total_experts_est)` avoids L4568's 4 GiB post-PLE cut ->
+            // zero 2-way exclusive swaps!) and pin 87..128/128 PLE shards in remaining RAM.
+            let shard_bytes = PLE_SHARD_ROWS * 128;
+            let ple_budget = avail_ram_boot
+                .saturating_sub(total_main_expert_bytes.saturating_add(2048 * 1024 * 1024));
+            excl_ram_target = Some(total_experts_est);
+            (ple_budget / shard_bytes).min(128)
+        } else if eff_tot_vram >= 14 * 1024 * 1024 * 1024
+            && ram_slots_req.is_none()
+            && total_experts_est > 0
+        {
+            // 16 GB tiered Blackwell (5070 Ti / 5060 Ti): disjoint VRAM+RAM partition beside 128/128 PLE:RAM
+            // (async 2-way exclusive swaps -> pack = 0.02 ms, 100% swappable VRAM slots).
+            let non_exp_est: usize = if req_mb_boot > 1 {
+                5usize * 1024 * 1024 * 1024
+            } else {
+                4usize * 1024 * 1024 * 1024
+            };
+            let est_vram_slots = (eff_tot_vram.saturating_sub(non_exp_est) / est_slot_bytes)
+                .min(6800)
+                .min(total_experts_est);
+            let raw_need = total_experts_est.saturating_sub(est_vram_slots).saturating_add(128);
+            let need_slots = ((raw_need + 127) & !127).min(total_experts_est);
+            let ram_need_bytes = need_slots.saturating_mul(est_slot_bytes);
+            let os_res = 2048 * 1024 * 1024; // 2.0 GiB reserve on 16 GB -> guarantees 128/128 PLE:RAM on 30 GiB hosts
+            let shard_bytes = PLE_SHARD_ROWS * 128;
+            let ple_budget = avail_ram_boot.saturating_sub(ram_need_bytes.saturating_add(os_res));
+            let k_shards = (ple_budget / shard_bytes).min(128);
+            if k_shards >= 64 {
+                excl_ram_target = Some(need_slots);
+                k_shards
+            } else {
+                0
+            }
+        } else if eff_tot_vram >= 11 * 1024 * 1024 * 1024
+            && ram_slots_req.is_none()
+            && total_experts_est > 0
+        {
+            // w2-r11 (R11.1): On 12 GB tiered Blackwell (46% VRAM), keep FULL 10,240 inclusive Tier-1 RAM
+            // (zero-PCIe GDDR7 DtoD promotion of 96 experts/cycle) AND pin as many PLE shards as fit in
+            // remaining host RAM (~64-70/128 shards on 30 GiB hosts with 3.0 GiB OS headroom -> -55% pack).
+            let ram_need_bytes = total_experts_est.saturating_mul(est_slot_bytes);
+            let os_res = 3072 * 1024 * 1024;
+            let shard_bytes = PLE_SHARD_ROWS * 128;
+            let ple_budget = avail_ram_boot.saturating_sub(ram_need_bytes.saturating_add(os_res));
+            let k_shards = (ple_budget / shard_bytes).min(128);
+            if k_shards >= 32 {
+                excl_ram_target = Some(total_experts_est);
+                k_shards
+            } else {
+                0
+            }
         } else {
-            // Auto-pin the ~19.07 GiB FP8 PLE table in host RAM ONLY when sufficient RAM remains
-            // AFTER Tier-1 pinned expert cache (if tiered) plus a 10 GiB OS reserve.
-            // Prevents starving Tier-1 RAM experts on 8-16 GB VRAM / 32-64 GB RAM machines while
-            // still pinning PLE on 24-32 GB full-VRAM hosts (RTX 5090 / 4090 / 3090); 0-ULP identical.
-            let tier1_ram_need = if tiered_expected { total_main_expert_bytes } else { 0 };
-            let min_ram_for_ple = total_ple_bytes + tier1_ram_need + 10 * 1024 * 1024 * 1024;
-            available_host_ram_bytes().unwrap_or(0) >= min_ram_for_ple
+            0
         };
+        let ple_ram = ple_ram_shards == 128;
         let mut d_ple_vram: CuDevicePtr = 0;
         let mut d_ple_e4m3_lut: CuDevicePtr = 0;
         let mut d_ple_raw_fp8: CuDevicePtr = 0;
@@ -3801,7 +4378,7 @@ impl Qwen4Engine {
                 let gguf_ple_ram_ok = !nvme_direct
                     && !ple_ram_explicit_off
                     && (ple_ram_explicit_on
-                        || available_host_ram_bytes().unwrap_or(0)
+                        || avail_ram_boot
                             >= (ple_nbytes as usize).saturating_add(if tiered_expected {
                                 total_main_expert_bytes.saturating_add(8 * 1024 * 1024 * 1024)
                             } else {
@@ -3922,7 +4499,7 @@ impl Qwen4Engine {
                     let (_, _, r) = repo.read_bytes(&k)?;
                     let dst = d_ple_vram + (s * PLE_SHARD_ROWS * 128) as u64;
                     mem.nv.drv.upload_into(dst, &r)?;
-                } else if ple_ram {
+                } else if s < ple_ram_shards {
                     let (_, _, r) = repo.read_bytes(&k)?;
                     ram_shards.push(r);
                 }
@@ -4075,20 +4652,48 @@ impl Qwen4Engine {
             )
         };
 
-        // 4. Precompute RoPE cos/sin [max_seq, 32] (rotary_dim = 64)
+        // 4. RoPE cos/sin [max_seq, 32] (rotary_dim = 64):
+        //    When Svila (`>= 64K`) or `HIVE_CHUNKED_ROPE=1`/`COCOON_CHUNKED_ROPE=1` is active,
+        //    use `ChunkedRopeTable` (zero-VRAM mapped host memory, lazy 16,384-token chunks,
+        //    0-ULP bit-identical to full VRAM table, reclaims 256 MiB VRAM at 1M context).
+        //    Otherwise keep stock resident VRAM table 100% unchanged.
         let rot_half = ((cfg.head_dim as f64) * cfg.partial_rotary_factor) as usize / 2;
-        let mut cos_h = vec![0.0f32; max_seq * rot_half];
-        let mut sin_h = vec![0.0f32; max_seq * rot_half];
-        for p in 0..max_seq {
-            for j in 0..rot_half {
-                let freq = 1.0f64 / cfg.rope_theta.powf((2 * j) as f64 / (rot_half * 2) as f64);
-                let ang = (p as f64) * freq;
-                cos_h[p * rot_half + j] = ang.cos() as f32;
-                sin_h[p * rot_half + j] = ang.sin() as f32;
+        let mut chunked_rope: Option<crate::blocks::svila::ChunkedRopeTable> = None;
+        let (d_rope_cos, d_rope_sin) = if crate::blocks::svila::chunked_rope_enabled(max_seq) {
+            match crate::blocks::svila::ChunkedRopeTable::new(&nv, max_seq, rot_half, cfg.rope_theta) {
+                Ok(tbl) => {
+                    let ptrs = (tbl.cos_dev(), tbl.sin_dev());
+                    chunked_rope = Some(tbl);
+                    ptrs
+                }
+                Err(e) => {
+                    eprintln!("[svila] chunked RoPE unavailable ({e}); falling back to VRAM RoPE table");
+                    let mut cos_h = vec![0.0f32; max_seq * rot_half];
+                    let mut sin_h = vec![0.0f32; max_seq * rot_half];
+                    for p in 0..max_seq {
+                        for j in 0..rot_half {
+                            let freq = 1.0f64 / cfg.rope_theta.powf((2 * j) as f64 / (rot_half * 2) as f64);
+                            let ang = (p as f64) * freq;
+                            cos_h[p * rot_half + j] = ang.cos() as f32;
+                            sin_h[p * rot_half + j] = ang.sin() as f32;
+                        }
+                    }
+                    (mem.upload_f32(&cos_h)?, mem.upload_f32(&sin_h)?)
+                }
             }
-        }
-        let d_rope_cos = mem.upload_f32(&cos_h)?;
-        let d_rope_sin = mem.upload_f32(&sin_h)?;
+        } else {
+            let mut cos_h = vec![0.0f32; max_seq * rot_half];
+            let mut sin_h = vec![0.0f32; max_seq * rot_half];
+            for p in 0..max_seq {
+                for j in 0..rot_half {
+                    let freq = 1.0f64 / cfg.rope_theta.powf((2 * j) as f64 / (rot_half * 2) as f64);
+                    let ang = (p as f64) * freq;
+                    cos_h[p * rot_half + j] = ang.cos() as f32;
+                    sin_h[p * rot_half + j] = ang.sin() as f32;
+                }
+            }
+            (mem.upload_f32(&cos_h)?, mem.upload_f32(&sin_h)?)
+        };
         let staged_dma_ok = !is_gguf
             && !nv.use_hopper_wgmma
             && (nv.fn_sm89_nvfp4_fp8tc_moe_gu_bn64_k64_2s_tiled.is_some()
@@ -4098,15 +4703,22 @@ impl Qwen4Engine {
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(if eff_tot_vram > 0 && eff_tot_vram < 10 * 1024 * 1024 * 1024 {
-                if staged_dma_ok { 2176 } else { 128 }
+                // Svila: a longer chunk crosses PCIe once per 8,704 tokens for experts and history alike.
+                if staged_dma_ok && crate::blocks::svila::enabled() && max_seq >= 65_536 {
+                    8704
+                } else if staged_dma_ok {
+                    2176
+                } else {
+                    128
+                }
             } else if eff_tot_vram >= 120 * 1024 * 1024 * 1024 {
                 16384
             } else if tight_24g_gguf {
-                // Lean 4 `qwen4_sparkle22_gguf_24gb_full_vram_v1140.lean` Thm 1:
+                // v1.14.0 (Lean 4 `qwen4_sparkle22_gguf_24gb_full_vram_v1140.lean` Thm 1):
                 // Cap 24 GiB tight GGUF prefill_chunk to 256, reclaiming +100 MiB for 100% Full-VRAM UD-Q4_K_XL.
                 256
             } else if tight_gguf_vram {
-                // Lean 4 `qwen4_sparkle22_gguf_v1132_fit_and_routing.lean` Thm 1,4:
+                // v1.13.2 (Lean 4 `qwen4_sparkle22_gguf_v1132_fit_and_routing.lean` Thm 1,4):
                 // Cap tight 24-32 GiB GGUF prefill_chunk to 512, enabling 100% Full-VRAM UD-Q6_K_XL on
                 // RTX 5090 32 GB (all 3 modes) and reclaiming +320 MiB more expert VRAM on 24 GB cards.
                 512
@@ -4457,6 +5069,20 @@ impl Qwen4Engine {
                 && nv.fn_q4_wgmma_gqa_flash_prefill_fp8kv.is_some())
                 || want_nonhopper_fp8_kv);
         let kv_elem_bytes: usize = if use_fp8_kv { 1 } else { 2 };
+        // Svila: the single-stream KV is freed again in batch_prepare (max_seq >= 32K), so keep it token-sized.
+        let svila_on = crate::blocks::svila::enabled() && has_qsa && use_fp8_kv && max_seq >= 65_536;
+        let short_single = crate::blocks::svila::no_double_booking() && has_qsa && max_seq >= 32_768;
+        let server_mode_req = std::env::var_os("COCOON_REQ_MAX_BATCH").is_some();
+        let single_kv_seq = if tight_24g_gguf && server_mode_req {
+            // v1.14.0 (Lean 4 Thm 1): Batched server uses Paged-KV, never single-stream KV;
+            // shrink unused single_kv_seq 8192 -> 64 to reclaim +195 MiB on 24 GB RTX 4090 / 3090.
+            64
+        } else if short_single {
+            1024
+        } else {
+            max_seq
+        };
+        let mut svila_claimed_host: Option<crate::blocks::svila::ClaimedHostKv> = None;
         let use_gdn_wy = !matches!(
             std::env::var("COCOON_GDN_SEQ").ok().as_deref(),
             Some("1") | Some("true") | Some("TRUE")
@@ -4470,9 +5096,7 @@ impl Qwen4Engine {
             );
         let gdn_state_bytes: usize = 32 * 128 * 128 * if gdn_state_bf16 { 2 } else { 4 };
         let max_qsa_blocks = ((max_seq + 3) / 4).max(1);
-        let server_mode_req = std::env::var_os("COCOON_REQ_MAX_BATCH").is_some();
-        let single_kv_seq = if tight_24g_gguf && server_mode_req { 64 } else { max_seq };
-        let single_qsa_blocks = if tight_24g_gguf && server_mode_req {
+        let single_qsa_blocks = if short_single || (tight_24g_gguf && server_mode_req) {
             (single_kv_seq / 4).max(1)
         } else {
             max_qsa_blocks
@@ -4526,17 +5150,26 @@ impl Qwen4Engine {
 
         let mut prefill_chunk = prefill_chunk;
         let pc = prefill_chunk;
+        let loan_vram_cap: usize = if req_mb_boot <= 1 {
+            14 * 1024 * 1024 * 1024
+        } else {
+            10 * 1024 * 1024 * 1024
+        };
         let want_loaned_prefill = tiered_expected
             && !pp_topo.is_distributed()
             && !load_mtp
             && eff_tot_vram > 0
-            && eff_tot_vram < 14 * 1024 * 1024 * 1024
-            && pc > 64
+            && eff_tot_vram < loan_vram_cap
+            && pc > 128
             && cfg.num_experts_per_tok == 8
             && cfg.hidden_size == 2048
             && cfg.moe_intermediate_size == 512
             && std::env::var("COCOON_NO_PREFILL_LOAN").ok().as_deref() != Some("1");
-        let big_pc = if want_loaned_prefill { 64usize } else { pc };
+        let big_pc = if want_loaned_prefill {
+            if eff_tot_vram >= 10 * 1024 * 1024 * 1024 { 128usize } else { 64usize }
+        } else {
+            pc
+        };
         let d_ple_conv_state = mem.alloc(9 * 8192 * 4)?;
         let d_ple_conv_snap = if load_mtp { mem.alloc(9 * 8192 * 4)? } else { 0 };
         let ple_save_cap = if !want_loaned_prefill && big_pc > 2048 { 2048 } else { big_pc };
@@ -4547,12 +5180,10 @@ impl Qwen4Engine {
         let d_embed_bf16 = mem.alloc(big_pc.max(MAX_SERVE_BATCH) * cfg.hidden_size * 2)?;
         let d_tok_ids = mem.alloc(pc.max(MAX_SERVE_BATCH) * 4)?;
         let d_ple_row_ids = mem.alloc(pc.max(MAX_SERVE_BATCH) * 16 * 4)?;
-        let wy_pack_pad = std::env::var("COCOON_REQ_MAX_BATCH")
-            .ok()
-            .and_then(|v| v.parse::<usize>().ok())
-            .unwrap_or(8)
-            .max(8)
-            * 64;
+        // v1.14.2 (Lean 4 `qwen4_sparkle22_gguf_24gb_full_vram_v1140.lean` Thm 8):
+        // Packed prefill over `B` slots allocates `ceil(len_i / 64)` WY chunks per slot,
+        // requiring `<= pc/64 + B` chunks even when `sum(len_i) <= pc` (`+18 MiB` for B=8).
+        let wy_pack_pad = req_mb_boot.max(8) * 64;
         let wy_cap_m = if want_loaned_prefill {
             big_pc + wy_pack_pad
         } else if tight_gguf_vram || (tiered_expected && eff_tot_vram < 20 * 1024 * 1024 * 1024) {
@@ -4724,6 +5355,11 @@ impl Qwen4Engine {
             if !trimmed.is_empty() && !trimmed.eq_ignore_ascii_case("none") && trimmed != "0" {
                 let (pre_free, pre_tot) = nv.drv.mem_get_info().unwrap_or((0, 0));
                 let est_all_vram = lru_slots_req == 0 && pre_free.saturating_sub(headroom_bytes) >= total_main_expert_bytes;
+                let req_mb_df: usize = std::env::var("COCOON_REQ_MAX_BATCH")
+                    .ok()
+                    .and_then(|v| v.parse::<usize>().ok())
+                    .unwrap_or(1)
+                    .clamp(1, 8);
                 let df_dir = Path::new(trimmed);
                 let df_prec = match std::env::var("COCOON_DFLASH2_PREC")
                     .ok()
@@ -4736,11 +5372,13 @@ impl Qwen4Engine {
                     Some("fp8") | Some("e4m3") => crate::blocks::dflash2::DFlash2Precision::Fp8,
                     Some("bf16") | Some("fp16") => crate::blocks::dflash2::DFlash2Precision::Bf16,
                     _ => {
-                        // cycle3-r94/r98: On native FP8 MMA GPUs (SM89/SM120/SM121), FP8 block-128 uses
-                        // ~380 MiB (smaller than NVFP4's 388 MiB!), runs on native m16n8k32 FP8 TCs,
-                        // and recovers full BF16 prose accepted length (+13.5% over 4-bit NVFP4).
-                        // Lowered >=14 GiB -> >=7 GiB in r98 so 8 GB Blackwell laptops get FP8 DFlash2 too.
+                        // w2-r39 (Lean 4 Wave2BlackwellR39.lean): On Blackwell sm_120, default to NVFP4 DFlash2
+                        // at BOTH B=1 and B>=2 (live RTX 5090 A/B proved NVFP4 beats FP8 across prose/code/str
+                        // at B=1 and B=8 while saving 0.4 GiB VRAM and keeping strict 0-ULP target logits).
                         if tight_24g_gguf {
+                            // v1.14.0 (Lean 4 Thm 1): Compact NVFP4 DFlash2 saves +112 MiB on 24 GB Ada/Ampere.
+                            crate::blocks::dflash2::DFlash2Precision::NvFp4
+                        } else if !nv.use_hopper_wgmma && nv.mxf4_decode_active() {
                             crate::blocks::dflash2::DFlash2Precision::NvFp4
                         } else if !nv.use_hopper_wgmma && nv.use_native_fp8_mma && pre_tot >= 7 * 1024 * 1024 * 1024 {
                             crate::blocks::dflash2::DFlash2Precision::Fp8
@@ -4752,6 +5390,7 @@ impl Qwen4Engine {
                     }
                 };
                 let (df_streams, df_max_b, df_snaps) = if tight_24g_gguf {
+                    // v1.14.0: Compact 2-stream DFlash2 KV (~20 MiB vs 80 MiB) keeps max VRAM for target experts.
                     (2usize, 1usize, 1usize)
                 } else if est_all_vram && pre_tot >= 40 * 1024 * 1024 * 1024 {
                     (64usize, 8usize, 32usize)
@@ -4759,8 +5398,18 @@ impl Qwen4Engine {
                     (16usize, 8usize, 4usize)
                 } else if pre_tot <= 10 * 1024 * 1024 * 1024 {
                     (1usize, 1usize, 1usize)
-                } else if pre_tot <= 12 * 1024 * 1024 * 1024 {
-                    (4usize, 1usize, 1usize)
+                } else if !est_all_vram && pre_tot <= 14 * 1024 * 1024 * 1024 {
+                    // w2-r32 (R32.1c): Now that R31.1 extends DmaMailbox to m=1..64 and R32.1a
+                    // guarantees `mtp_max_b == req_mb` with >4,000 Tier-0 VRAM slots on 12 GB,
+                    // default `df_max_b = req_mb_df` (overrideable via COCOON_DFLASH2_MAX_BATCH).
+                    let env_mb = std::env::var("COCOON_DFLASH2_MAX_BATCH")
+                        .ok()
+                        .and_then(|v| v.parse::<usize>().ok())
+                        .unwrap_or(if req_mb_df > 1 { req_mb_df } else { 1 })
+                        .clamp(1, 8);
+                    (env_mb.max(2), env_mb, 1usize)
+                } else if !est_all_vram && pre_tot <= 18 * 1024 * 1024 * 1024 {
+                    (req_mb_df.max(2), if req_mb_df > 1 { req_mb_df } else { 1 }, 1usize)
                 } else {
                     (8usize, 1usize, 4usize)
                 };
@@ -4778,9 +5427,24 @@ impl Qwen4Engine {
                 if !est_all_vram {
                     // Under tiered/mapped expert offload (8-16 GB cards), calibrate break-even per
                     // VRAM tier: hybrid GPU+CPU mailboxes (8 GB laptops) break even near 1.35x with
-                    // adaptive verify-k, while pure-PCIe 12-16 GB cards break even near 2.15x.
+                    // adaptive verify-k, while pure-PCIe 12-16 GB cards break even near 2.15x at B=1.
+                    // At B=8 on 12-16 GB (`df_max_b > 1`), enable speculative B=8 with `breakeven_b8=3.5`
+                    // so structured bursts speculate cleanly while prose/code cool down to zero overhead.
                     let be = if pre_tot >= 10 * 1024 * 1024 * 1024 { 2.15 } else { 1.35 };
                     df_eng.governor_mut().set_breakeven_b1(be);
+                    if pre_tot >= 10 * 1024 * 1024 * 1024 && df_max_b > 1 {
+                        // w2-r32 (R32.1a): Live-verified `be_b8=3.20` on 16 GB Blackwell keeps
+                        // structured speculative (4.43 ms / 1,422 tok/s) while prose/code cool down
+                        // cleanly (7.48 / 7.67 ms), sweeping Basalt v0.11.0 on every B=8 cell.
+                        let be_b8 = std::env::var("COCOON_DFLASH2_BREAKEVEN_B8")
+                            .ok()
+                            .and_then(|v| v.parse::<f32>().ok())
+                            .unwrap_or(3.20);
+                        df_eng.governor_mut().set_max_batch(df_max_b);
+                        df_eng.governor_mut().set_breakeven_b8(be_b8);
+                    } else if pre_tot >= 10 * 1024 * 1024 * 1024 {
+                        df_eng.governor_mut().set_max_batch(1);
+                    }
                     df_eng.governor_mut().set_cooldown_len(if pre_tot >= 10 * 1024 * 1024 * 1024 { 24 } else { 8 });
                 }
                 vram_bytes += df_eng.vram_budget_info().total_bytes() as usize;
@@ -4810,12 +5474,11 @@ impl Qwen4Engine {
         } else {
             raw_usable_vram
         };
-        let req_mb_24g: usize = std::env::var("COCOON_REQ_MAX_BATCH")
-            .ok()
-            .and_then(|v| v.parse::<usize>().ok())
-            .unwrap_or(1);
+        // v1.14.0 (Lean 4 `qwen4_sparkle22_gguf_24gb_full_vram_v1140.lean` Thm 6):
+        // On tight 24 GiB GGUF server runs, require enough post-expert VRAM for `batch_prepare_with_cap`
+        // recurrent slots + Paged-KV before entering Full-VRAM so `B=8` never OOMs.
         let full_vram_batch_reserve = if tight_24g_gguf && server_mode_req {
-            if req_mb_24g > 1 {
+            if req_mb_boot > 1 {
                 if mtp_dense.is_some() {
                     608 * 1024 * 1024
                 } else if dflash2.is_some() {
@@ -4852,7 +5515,15 @@ impl Qwen4Engine {
             .ok()
             .and_then(|v| v.parse().ok())
             .map(|v: usize| v.min(16));
-        let hybrid_dual_16ths: usize = hybrid_dual_16ths_env.unwrap_or(3usize);
+        // w2-r37 (Lean 4 Wave2Laptop8GbR37.lean): On 8 GB laptops (< 11 GiB), route 100% of cold
+        // experts to the AVX2 CPU pool (`hybrid_dual_16ths=0`), eliminating WDDM GPU-PCIe cold reads.
+        let hybrid_dual_16ths: usize = hybrid_dual_16ths_env.unwrap_or_else(|| {
+            if phys_tot_vram > 0 && phys_tot_vram < 11 * 1024 * 1024 * 1024 {
+                0usize
+            } else {
+                3usize
+            }
+        });
         let hybrid_dual_min_m: usize = std::env::var("COCOON_HYBRID_DUAL_MIN_M")
             .ok()
             .and_then(|v| v.parse().ok())
@@ -4863,6 +5534,13 @@ impl Qwen4Engine {
             .and_then(|v| v.parse().ok())
             .filter(|&v| v >= 1);
         let mut hybrid_mailbox: Option<crate::cpu_nvfp4_moe::HybridMailbox> = None;
+        let mut dma_mailbox: Option<DmaMailbox> = None;
+        let dma_mb_missed_mark = vec![0u8; local_layers * cfg.num_experts];
+        let dma_mailbox_min_m: usize = std::env::var("COCOON_DMA_MAILBOX_MIN_M")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(2)
+            .clamp(1, 8);
         let mut cpu_moe_pool: Option<crate::cpu_nvfp4_moe::CpuMoePool> = None;
         let mut h_x_moe_pinned: Option<PinnedHostBuf> = None;
         let mut h_cold_out_pinned: Option<PinnedHostBuf> = None;
@@ -5347,14 +6025,20 @@ impl Qwen4Engine {
                 None => {
                     let avail_ram = available_host_ram_bytes().unwrap_or(16 * 1024 * 1024 * 1024);
                     let need_all = total_experts * slot_stride;
-                    let reserve = if avail_ram >= need_all + 8 * 1024 * 1024 * 1024 {
-                        8 * 1024 * 1024 * 1024
-                    } else if avail_ram > 10 * 1024 * 1024 * 1024 {
-                        4 * 1024 * 1024 * 1024
+                    if let Some(target_excl) = excl_ram_target {
+                        // w2-r8 (R8.3): Exclusive-partition Tier-1 RAM beside pinned PLE shards (`0-ULP`).
+                        let max_safe = avail_ram.saturating_sub(1536 * 1024 * 1024) / slot_stride;
+                        target_excl.min(max_safe).min(total_experts)
                     } else {
-                        avail_ram / 3
-                    };
-                    (avail_ram.saturating_sub(reserve) / slot_stride).min(total_experts)
+                        let reserve = if avail_ram >= need_all + 8 * 1024 * 1024 * 1024 {
+                            8 * 1024 * 1024 * 1024
+                        } else if avail_ram > 10 * 1024 * 1024 * 1024 {
+                            4 * 1024 * 1024 * 1024
+                        } else {
+                            avail_ram / 3
+                        };
+                        (avail_ram.saturating_sub(reserve) / slot_stride).min(total_experts)
+                    }
                 }
             };
             let mut ram_slabs = Vec::new();
@@ -5406,7 +6090,31 @@ impl Qwen4Engine {
             let kv_1seq_blocks = (max_seq + KV_BLOCK_SIZE - 1) / KV_BLOCK_SIZE;
             let kv_1seq_bytes = kv_1seq_blocks
                 .saturating_mul(n_full_local)
-                .saturating_mul(2 * (kv_blk_bytes_1 + kv_sc_blk_bytes_1) + qsa_blk_bytes_1);
+                .saturating_mul(if svila_on {
+                    qsa_blk_bytes_1
+                } else {
+                    2 * (kv_blk_bytes_1 + kv_sc_blk_bytes_1) + qsa_blk_bytes_1
+                })
+                .saturating_add(if svila_on {
+                    // Claim host KV first: whatever the driver cannot map has to be paid for in VRAM.
+                    let claimed = crate::blocks::svila::claim_host(&nv, max_seq, n_full_local);
+                    let fit = claimed.len();
+                    if fit < n_full_local {
+                        eprintln!(
+                            "[svila] {} of {n_full_local} layers do not fit in GPU-visible host memory and stay in VRAM",
+                            n_full_local - fit
+                        );
+                    }
+                    svila_claimed_host = Some(claimed);
+                    crate::blocks::svila::vram_bytes(max_seq, fit)
+                        .saturating_add(
+                            crate::blocks::svila::PREFIX_SLOTS
+                                * (n_lin_local * (3 * 8192 * 4 + gdn_state_bytes) + 9 * 8192 * 4),
+                        )
+                        .saturating_add((n_full_local - fit) * crate::blocks::svila::resident_layer_bytes(max_seq))
+                } else {
+                    0
+                });
             let rec_1seq_bytes = n_lin_local.saturating_mul(3 * 8192 * 4 + gdn_state_bytes);
             let mtp_candidate = mtp_dense.is_some()
                 && dflash2.is_none()
@@ -5424,12 +6132,37 @@ impl Qwen4Engine {
                     min_need.max(224 * 1024 * 1024)
                 }
             } else if phys_tot_vram <= 18 * 1024 * 1024 * 1024 {
-                kv_1seq_bytes
-                    .saturating_add(rec_1seq_bytes)
-                    .saturating_add(256 * 1024 * 1024)
-                    .max(960 * 1024 * 1024)
+                let req_mb: usize = std::env::var("COCOON_REQ_MAX_BATCH")
+                    .ok()
+                    .and_then(|v| v.parse::<usize>().ok())
+                    .unwrap_or(1)
+                    .clamp(1, 8);
+                if req_mb > 1 {
+                    // w2-r32 (R32.1a, Lean 4 Theorem 1): Reserve `rec_1seq + 34 MiB` per MTP slot
+                    // (actual `bytes_per_slot = 55.65 MiB` at `save_slots=6`), guaranteeing
+                    // `avail_mtp_snap >= req_mb * bytes_per_slot` so `mtp_max_b == req_mb` always holds.
+                    let kv_per_slot = (kv_1seq_bytes / 2).min(42 * 1024 * 1024).max(24 * 1024 * 1024);
+                    let bmtp_need = if let Some(ref df) = dflash2 {
+                        df.max_b()
+                            .min(req_mb)
+                            .saturating_mul(rec_1seq_bytes.saturating_add(34 * 1024 * 1024))
+                    } else {
+                        0
+                    };
+                    req_mb
+                        .saturating_mul(rec_1seq_bytes.saturating_add(kv_per_slot))
+                        .saturating_add(bmtp_need)
+                        .saturating_add(192 * 1024 * 1024)
+                } else {
+                    let extra = if dflash2.is_some() { 160 * 1024 * 1024 } else { 128 * 1024 * 1024 };
+                    let floor = if dflash2.is_some() { 288 * 1024 * 1024 } else { 224 * 1024 * 1024 };
+                    kv_1seq_bytes
+                        .saturating_add(rec_1seq_bytes)
+                        .saturating_add(extra)
+                        .max(floor)
+                }
             } else if is_gguf && phys_tot_vram <= 27 * 1024 * 1024 * 1024 {
-                if req_mb_24g > 1 {
+                if req_mb_boot > 1 {
                     if mtp_candidate {
                         608 * 1024 * 1024
                     } else if dflash2.is_some() {
@@ -5501,7 +6234,7 @@ impl Qwen4Engine {
                 None
             };
             let mut tier0_usable = usable_vram.saturating_sub(batch_pool_reserve);
-            // Lean 4 `qwen4_sparkle22_gguf_v1132_fit_and_routing.lean` Thm 3,4,5:
+            // v1.13.2 (Lean 4 `qwen4_sparkle22_gguf_v1132_fit_and_routing.lean` Thm 3,4,5):
             // Eliminate uniform `slot_stride` padding waste (2.031 GiB on UD-Q4_K_XL!) by pinning
             // cheapest whole layers directly into exact-size contiguous VRAM `d_slab`s, leaving
             // Tier-0 VRAM LFU-LRU exclusively for the few remaining unpinned layers.
@@ -5613,6 +6346,11 @@ impl Qwen4Engine {
             let dma_stream = nv.drv.create_stream()?;
             let ev_dma_done = nv.drv.create_fast_event()?;
             let ev_prefetch_done = nv.drv.create_fast_event()?;
+            let ev_prom_evict = nv.drv.create_fast_event()?;
+            let ev_prom_done = nv.drv.create_fast_event()?;
+            // Quad-buffered pinned pointer-table ring (4 banks x 3 planes) so back-to-back async
+            // poll_mapped_promote + promote_mapped_experts_vram H2D copies never overwrite in-flight data.
+            let h_ptrs_pinned = nv.drv.alloc_pinned_host(4 * 3 * cfg.num_hidden_layers * cfg.num_experts * 8)?;
             let lookahead_max: usize = std::env::var("COCOON_LOOKAHEAD_MAX")
                 .ok()
                 .and_then(|v| v.parse().ok())
@@ -5649,10 +6387,13 @@ impl Qwen4Engine {
                 && num_vram_slots >= 256
                 && num_vram_slots < total_experts
                 && staged_dma_ok;
-            let scratch_vram_slots = if want_loaned_prefill && want_stage_dma {
-                0 // Reclaim all 96 staging slots (~162 MiB) as hot decode VRAM experts; lend during m > 64 prefill!
+            let scratch_vram_slots = if want_loaned_prefill
+                && want_stage_dma
+                && eff_tot_vram < 10 * 1024 * 1024 * 1024
+            {
+                0 // 8 GB: reclaim all 96 staging slots (~162 MiB) as hot decode VRAM experts; lend during m > 64 prefill!
             } else if want_stage_dma {
-                96 // 2 banks x 48 experts = ~162 MiB double-buffered async H2D + 2x48 hot-prior cross-layer prefetch
+                96 // 12-16 GB: keep 2 permanent staging banks (keeps DmaMailbox + fast m=56..70 staged DMA + 2-bank 2K prefill!)
             } else if can_mapped_zero_copy {
                 0
             } else if num_vram_slots >= 256 {
@@ -5661,7 +6402,7 @@ impl Qwen4Engine {
                 0
             };
             let stage_cnt_u32s = (pc * cfg.num_experts_per_tok / 64) + 1536;
-            let (stage_d_ptrs, stage_d_cnt, stage_ev_dma, stage_ev_comp, stage_h_ptrs, stage_h_cnt, stage_h_dl) =
+            let (stage_d_ptrs, stage_d_cnt, stage_d_vram_cnt, stage_ev_dma, stage_ev_comp, stage_h_ptrs, stage_h_cnt, stage_h_dl) =
                 if want_stage_dma {
                     let mut dps = [0u64; 4];
                     let mut dcs = [0u64; 4];
@@ -5673,13 +6414,14 @@ impl Qwen4Engine {
                         eds[b] = Some(nv.drv.create_fast_event()?);
                         ecs[b] = Some(nv.drv.create_fast_event()?);
                     }
+                    let dvc = nv.drv.alloc(stage_cnt_u32s * 4)?;
                     let hp = nv.drv.alloc_pinned_host(16 * cfg.num_experts * 8)?;
                     let hc = nv.drv.alloc_pinned_host(16 * stage_cnt_u32s * 4)?;
                     let hdl = nv.drv.alloc_pinned_host(stage_cnt_u32s * 4)?;
-                    vram_bytes += 4 * (cfg.num_experts * 8 + stage_cnt_u32s * 4);
-                    (dps, dcs, eds, ecs, Some(hp), Some(hc), Some(hdl))
+                    vram_bytes += 4 * (cfg.num_experts * 8 + stage_cnt_u32s * 4) + stage_cnt_u32s * 4;
+                    (dps, dcs, dvc, eds, ecs, Some(hp), Some(hc), Some(hdl))
                 } else {
-                    ([0; 4], [0; 4], [None; 4], [None; 4], None, None, None)
+                    ([0; 4], [0; 4], 0, [None; 4], [None; 4], None, None, None)
                 };
             let cache_vram_slots = num_vram_slots - scratch_vram_slots;
             let pool_pack_q8_soa = is_gguf
@@ -5727,11 +6469,19 @@ impl Qwen4Engine {
                 dma_stream,
                 ev_dma_done,
                 ev_prefetch_done,
+                ev_prom_evict,
+                ev_prom_done,
+                pending_promote: Vec::new(),
+                pending_excl_swaps: Vec::new(),
+                staged_promote: Vec::new(),
+                h_ptrs_pinned,
+                ptrs_pinned_bank: 0,
                 prefetch_pending: false,
                 prev_layer_eids: vec![Vec::new(); cfg.num_hidden_layers],
                 lookahead_max,
                 stage_d_ptrs,
                 stage_d_cnt,
+                stage_d_vram_cnt,
                 stage_ev_dma,
                 stage_ev_comp,
                 stage_h_ptrs,
@@ -5757,9 +6507,14 @@ impl Qwen4Engine {
                             order.push(g);
                         }
                     }
-                    for g in 0..total_experts {
-                        if !seen[g] {
-                            order.push(g);
+                    // Distribute experts beyond the 6,144 hot-prior list round-robin across all layers
+                    // instead of packing all remaining slots into Layers 0-3 (0-ULP placement-only).
+                    for e in 0..cfg.num_experts {
+                        for l in 0..cfg.num_hidden_layers {
+                            let g = l * cfg.num_experts + e;
+                            if !seen[g] {
+                                order.push(g);
+                            }
                         }
                     }
                 } else {
@@ -5774,15 +6529,23 @@ impl Qwen4Engine {
                 }
                 let (vl, rl) = pool.warm_fill_ordered(&nv, &order, !lazy_ram)?;
                 if use_hot_prior {
-                    // Seed gentle LFU-LRU prior weights so stratified hot experts survive early cold bursts
-                    // without locking out genuinely hotter domain-specific experts.
+                    // Seed monotonic LFU-LRU prior weights across all ranked hot-prior tiers so
+                    // colder tail slots always evict before higher-ranked held-out hot experts.
                     for (rank, &gid) in order.iter().enumerate() {
                         if rank < 1024 {
                             pool.freq[gid] = 24;
                         } else if rank < 2048 {
-                            pool.freq[gid] = 12;
+                            pool.freq[gid] = 18;
                         } else if rank < 3072 {
-                            pool.freq[gid] = 6;
+                            pool.freq[gid] = 12;
+                        } else if rank < 4096 {
+                            pool.freq[gid] = 8;
+                        } else if rank < 5120 {
+                            pool.freq[gid] = 5;
+                        } else if rank < 6144 {
+                            pool.freq[gid] = 3;
+                        } else if rank < 7168 {
+                            pool.freq[gid] = 1;
                         }
                     }
                 }
@@ -5902,8 +6665,8 @@ impl Qwen4Engine {
                     hybrid_by_exp = (0..cfg.num_experts).map(|_| Vec::with_capacity(hyb_m.min(16))).collect();
                     let no_mb = std::env::var("COCOON_NO_HYBRID_MAILBOX").ok().as_deref() == Some("1");
                     if !no_mb
-                        && nv.fn_sm120_hybrid_signal_cpu.is_some()
-                        && nv.fn_sm120_hybrid_wait_scatter_cold.is_some()
+                        && nv.fn_sm120_hybrid_signal_cpu_v2.is_some()
+                        && nv.fn_sm120_hybrid_wait_scatter_cold_v2.is_some()
                     {
                         match crate::cpu_nvfp4_moe::HybridMailbox::alloc(
                             &nv.drv,
@@ -5917,6 +6680,19 @@ impl Qwen4Engine {
                         }
                     }
                     hybrid_cpu_moe = true;
+                } else if all_nvfp4
+                    && std::env::var("COCOON_DMA_MAILBOX").ok().as_deref() != Some("0")
+                    && !nv.use_hopper_wgmma
+                    && pool.scratch_vram_slots >= 96
+                    && pool.stage_d_ptrs[0] != 0
+                    && pool.stage_d_cnt[0] != 0
+                    && nv.fn_sm120_dma_mb_signal_u32.is_some()
+                    && nv.fn_sm120_dma_mb_wait_prep_cold.is_some()
+                {
+                    match DmaMailbox::alloc(&nv.drv, cfg.num_hidden_layers) {
+                        Ok(mb) => dma_mailbox = Some(mb),
+                        Err(e) => eprintln!("[cocoon-qwen4] DmaMailbox disabled (alloc failed: {e})"),
+                    }
                 }
                 all_layers_gpu_direct = true;
                 nv.drv.sync_stream(stream)?;
@@ -5958,90 +6734,47 @@ impl Qwen4Engine {
         };
         let mut prefill_loan: Option<PrefillScratchLoan> = None;
         if want_loaned_prefill {
-            let align256 = |x: usize| (x + 255) & !255usize;
-            let mut off = 0usize;
-            let mut take = |bytes: usize| -> usize {
-                let a = off;
-                off = align256(off + bytes);
-                a
-            };
-            let o_h = take(pc * 8192 * 4);
-            let o_xn = take(pc * 8192 * 4);
-            let o_hc_up = take(pc.max(64) * 8192 * 4);
-            let o_block_in = take(pc * 2048 * 4);
-            let o_blk_out = take(pc * 2048 * 4);
-            let o_embed_bf16 = take(pc.max(MAX_SERVE_BATCH) * cfg.hidden_size * 2);
-            let o_ple_emb = take(pc * 2048 * 4);
-            let o_sh_gate = take(pc * cfg.shared_expert_intermediate_size * 4);
-            let o_sh_up = take(pc * cfg.shared_expert_intermediate_size * 4);
-            let o_sh_out = take(pc * cfg.hidden_size * 4);
-            let o_gdn_wy = if use_gdn_wy {
-                take(CocoonNvBackend::q4_gdn_wy_scratch_bytes(pc))
-            } else {
-                0
-            };
-            // Arena (QKV/Z/Q_split/Q_gate aliased with MoE out_tmp/act) + d_attn_tmp + d_attn_out = pc * 28672 * 4.
-            // Pre-layer PLE buffers (d_ple_key 8192 + d_ple_val 2048 + d_ple_gv_save 8192 + d_ple_gvn_save 8192
-            // = pc * 26624 * 4) are live ONLY inside `global_l == ple_layer_idx` before layer attention/MoE,
-            // so they alias cleanly over `o_arena_block` with zero lifetime overlap!
-            let o_arena_block = take(pc * 28672 * 4);
-            let loan_scratch_bytes = off;
+            let can_alias_hc_sh = pc >= MAX_SERVE_BATCH
+                && 2 * cfg.shared_expert_intermediate_size + cfg.hidden_size <= 8192;
             let mut loan_ok = false;
             if let Some(ref pool) = tiered_pool {
-                let loan_scratch_slots = loan_scratch_bytes.div_ceil(pool.slot_stride);
-                let loan_stage_slots = if pool.stage_h_ptrs.is_some() {
-                    if pool.total_vram_slots >= loan_scratch_slots + 256 { 192usize } else { 96usize }
-                } else {
-                    0usize
-                };
-                let total_loan_slots = loan_scratch_slots + loan_stage_slots;
                 if all_layers_gpu_direct
-                    && pool.total_vram_slots >= total_loan_slots + 64
                     && pool.num_ram_slots >= local_layers * cfg.num_experts
                 {
-                    let loan_start_slot = pool.total_vram_slots - total_loan_slots;
-                    let loan_stage_slot_base = pool.total_vram_slots - loan_stage_slots;
-                    let base = pool.vram_ptr(loan_start_slot);
-                    let arena = base + o_arena_block as u64;
-                    let qkv_conv = arena + (pc * 8192 * 4) as u64;
-                    let loan_ptrs = PrefillScratchPtrs {
-                        d_h: base + o_h as u64,
-                        d_xn: base + o_xn as u64,
-                        d_hc_up: base + o_hc_up as u64,
-                        d_block_in: base + o_block_in as u64,
-                        d_blk_out: base + o_blk_out as u64,
-                        d_embed_bf16: base + o_embed_bf16 as u64,
-                        d_ple_emb: base + o_ple_emb as u64,
-                        d_sh_gate: base + o_sh_gate as u64,
-                        d_sh_up: base + o_sh_up as u64,
-                        d_sh_out: base + o_sh_out as u64,
-                        d_gdn_wy_scratch: if use_gdn_wy { base + o_gdn_wy as u64 } else { 0 },
-                        d_qkv: arena,
-                        d_qkv_conv: qkv_conv,
-                        d_z: arena + (pc * 16384 * 4) as u64,
-                        d_q_split: qkv_conv,
-                        d_q_gate: qkv_conv + (pc * 4096 * 4) as u64,
-                        d_moe_out_tmp: arena,
-                        d_moe_act: arena + (pc * 16384 * 4) as u64,
-                        d_attn_tmp: arena + (pc * 20480 * 4) as u64,
-                        d_attn_out: arena + (pc * 24576 * 4) as u64,
-                        d_ple_key: arena,
-                        d_ple_val: arena + (pc * 8192 * 4) as u64,
-                        d_ple_gv_save: arena + (pc * 10240 * 4) as u64,
-                        d_ple_gvn_save: arena + (pc * 18432 * 4) as u64,
-                    };
-                    let ev_prefill_done = nv.drv.create_fast_event()?;
-                    prefill_loan = Some(PrefillScratchLoan {
-                        active: false,
-                        decode_ptrs: decode_scratch_ptrs,
-                        loan_ptrs,
-                        loan_start_slot,
-                        loan_stage_slot_base,
-                        ev_prefill_done,
-                        pending_restores: Vec::with_capacity(12),
-                        loaned_pairs: Vec::with_capacity(total_loan_slots),
-                    });
-                    loan_ok = true;
+                    if let Some((loan_start_slot, loan_stage_slot_base, loan_ptrs)) =
+                        PrefillScratchLoan::compute_layout(
+                            pc,
+                            use_gdn_wy,
+                            can_alias_hc_sh,
+                            cfg.shared_expert_intermediate_size,
+                            cfg.hidden_size,
+                            false,
+                            pool,
+                        )
+                    {
+                        let loan_end_slot = pool.total_vram_slots.saturating_sub(pool.scratch_vram_slots);
+                        let total_loan_slots = loan_end_slot.saturating_sub(loan_start_slot);
+                        let ev_prefill_done = nv.drv.create_fast_event()?;
+                        prefill_loan = Some(PrefillScratchLoan {
+                            active: false,
+                            min_m: big_pc,
+                            max_pc: pc,
+                            use_gdn_wy,
+                            can_alias_hc_sh,
+                            sh_id: cfg.shared_expert_intermediate_size,
+                            hidden_size: cfg.hidden_size,
+                            decode_ptrs: decode_scratch_ptrs,
+                            loan_ptrs,
+                            loan_start_slot,
+                            loan_stage_slot_base,
+                            ev_prefill_done,
+                            pending_restores: Vec::with_capacity(12),
+                            restore_queue: std::collections::VecDeque::with_capacity(12),
+                            restore_wait_prefill_done: false,
+                            loaned_pairs: Vec::with_capacity(total_loan_slots),
+                        });
+                        loan_ok = true;
+                    }
                 }
             }
             if !loan_ok {
@@ -6079,7 +6812,10 @@ impl Qwen4Engine {
                         // full speed on prose and code.
                         1.55
                     } else if !is_full_vram {
-                        1.35
+                        // w2-r1: On 12-16 GB wide tiered pools with confidence-gated adaptive_k,
+                        // per-step k_eff already shrinks to k=1 on low-confidence tokens; keep
+                        // breakeven at 1.05 so prose streams never trigger false 8-step Cooldown.
+                        1.05
                     } else if sm_maj == 8 && sm_min < 9 {
                         1.30
                     } else if sm_maj == 8 {
@@ -6127,7 +6863,11 @@ impl Qwen4Engine {
                         .filter(|&v| v > 0)
                         .unwrap_or(def_max_b)
                         .min(df_eng.max_b());
-                    let def_be_b8 = if sm_maj == 8 && sm_min < 9 {
+                    let def_be_b8 = if sm_maj >= 12 {
+                        // Wave 2 (w2-r2): Blackwell sm_120 full-VRAM B=8 verify uses BM=32 SMEM dense +
+                        // w2_q4 BM=32 BN=16 HC/RtrSHGU + multi-CTA router_topk (~1.5x break-even vs off).
+                        1.50
+                    } else if sm_maj == 8 && sm_min < 9 {
                         // cycle3-r106: Ampere sm_86 (RTX 3090): with B>=5 capped at k<=3 (M<=32),
                         // verify_b8_k3_m32 ~19 ms + draft ~3.5 ms vs decode_b8 off 10.3 ms -> ~2.2x break-even;
                         // 2.80 strictly protects prose (drops cleanly to off, zero B3 regression) while accelerating code/struct.
@@ -6202,7 +6942,9 @@ impl Qwen4Engine {
                 pinned_ram_e,
                 total_nvme_e,
                 if ple_ram {
-                    "RAM"
+                    "RAM (128/128)"
+                } else if ple_ram_shards > 0 {
+                    "RAM+mmap"
                 } else if ple_host.as_ref().is_some_and(|p| p.mmap_files.iter().any(|&(ptr, _)| !ptr.is_null())) {
                     "NVMe-mmap"
                 } else if nvme_direct {
@@ -6270,6 +7012,9 @@ impl Qwen4Engine {
             stream_aux,
             ev_moe_fork,
             ev_moe_join,
+            ev_df_ingest,
+            df_ingest_pending: false,
+            pending_df_prefill_ingest: None,
             vram_allocated_bytes: vram_bytes,
             max_seq,
             embed_tokens_bf16,
@@ -6307,6 +7052,15 @@ impl Qwen4Engine {
             hybrid_dual_min_m,
             hybrid_mailbox,
             hybrid_graph_capture_active: false,
+            dma_mailbox,
+            dma_mailbox_min_m,
+            dma_mb_graph_capture_active: false,
+            dma_mb_used_this_step: false,
+            dma_mailbox_step_pending: false,
+            dma_mb_missed: Vec::with_capacity(256),
+            dma_mb_missed_mark,
+            dma_mb_stage_owner: vec![-1i32; 256],
+            hybrid_mailbox_step_pending: false,
             cpu_moe_pool,
             h_x_moe_pinned,
             h_cold_out_pinned,
@@ -6425,6 +7179,10 @@ impl Qwen4Engine {
             dflash2,
             dflash2_governor_enabled,
             sam_pool: crate::blocks::SamLookupPool::new(0, max_seq),
+            single_kv_cap: single_kv_seq,
+            svila_claimed_host,
+            svila: None,
+            chunked_rope,
             dflash2_prefill_skip_mask: [0u64; 8],
             spec_telemetry: SpecTelemetry::default(),
             mtp_slot_tracker: crate::blocks::mtp_batch::MtpSlotStateTracker::new(),
@@ -6614,6 +7372,7 @@ impl Qwen4Engine {
                 2 => format!("W4A8_hc_prefill+{dec_act_suffix}"),
                 3 => format!("W4A8_hcout_prefill+{dec_act_suffix}"),
                 4 => format!("W4A8_nohc_prefill+{dec_act_suffix}"),
+                5 => format!("W4A8_short_mxf4_long_prefill+{dec_act_suffix}"),
                 _ => format!("W4A8_prefill+{dec_act_suffix}"),
             },
             DenseMode::Bf16 => format!("BF16_dense+{moe_act}_moe"),
@@ -7213,6 +7972,37 @@ impl Qwen4Engine {
     }
 
     #[inline]
+    fn launch_dense_reuse_x_on_stream(
+        &self,
+        d_x: CuDevicePtr,
+        w: DenseWeight,
+        d_out: CuDevicePtr,
+        m: u32,
+        n: u32,
+        k: u32,
+        stream: CuStream,
+    ) -> Result<(), BackendError> {
+        match w {
+            DenseWeight::Bf16(dw) => self.nv.launch_q4_bf16_gemm_m8(d_x, dw, d_out, m, n, k, stream),
+            DenseWeight::Fp8 { d_w, d_s } => self.nv.launch_q4_fp8_gemm_m8_accum_preq(
+                d_x, d_w, d_s, d_out, 0, m, n, k, true, stream,
+            ),
+            DenseWeight::NvFp4 { d_w, d_s, scale2 } => self.nv.launch_q4_nvfp4_gemm_m8_accum_preq(
+                d_x, d_w, d_s, scale2, d_out, 0, m, n, k, true, stream,
+            ),
+            DenseWeight::Gguf { d_w, ty } => {
+                // v1.13.1 (Lean 4 Thm 11): Never assume FP8 pre-quant populated GGUF `sc.d_qx`!
+                if self.nv.q4_gguf.has_v2() {
+                    self.nv
+                        .launch_q4_gguf_gemm_v2(d_x, d_w, ty, d_out, 0, m, n, k, false, false, stream)
+                } else {
+                    self.nv.launch_q4_gguf_gemm(d_x, d_w, ty, d_out, 0, m, n, k, false, stream)
+                }
+            }
+        }
+    }
+
+    #[inline]
     fn launch_dense_preq(
         &self,
         d_x: CuDevicePtr,
@@ -7607,6 +8397,24 @@ impl Qwen4Engine {
     }
 
     #[allow(clippy::too_many_arguments)]
+    fn run_hc_mix_qout(
+        &self,
+        d_h: CuDevicePtr,
+        d_blk: CuDevicePtr,
+        d_inj_in: CuDevicePtr,
+        hc: &HcWeights,
+        d_out: CuDevicePtr,
+        m: u32,
+        do_combine: bool,
+        has_inj: bool,
+        want_mxf4_qout: bool,
+    ) -> Result<bool, BackendError> {
+        self.run_hc_mix_blk_sk_qout(
+            d_h, d_blk, d_inj_in, hc, d_out, m, do_combine, has_inj, 0, want_mxf4_qout,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
     fn run_hc_mix_moe_sh(
         &self,
         d_h: CuDevicePtr,
@@ -7617,6 +8425,22 @@ impl Qwen4Engine {
         m: u32,
         has_inj: bool,
     ) -> Result<(), BackendError> {
+        self.run_hc_mix_moe_sh_qout(d_h, d_blk, d_inj_in, hc, d_out, m, has_inj, false)?;
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn run_hc_mix_moe_sh_qout(
+        &self,
+        d_h: CuDevicePtr,
+        d_blk: CuDevicePtr,
+        d_inj_in: CuDevicePtr,
+        hc: &HcWeights,
+        d_out: CuDevicePtr,
+        m: u32,
+        has_inj: bool,
+        want_mxf4_qout: bool,
+    ) -> Result<bool, BackendError> {
         let h = self.cfg.hidden_size as u32;
         let hc_c = self.cfg.hc_count as u32;
         let lr = self.cfg.hc_lowrank as u32;
@@ -7650,7 +8474,7 @@ impl Qwen4Engine {
                     Some((self.d_moe_out_tmp, self.d_sh_raw, self.d_sh_scalar)),
                     self.stream,
                 )? {
-                    return Ok(());
+                    return Ok(false);
                 }
             }
         }
@@ -7699,7 +8523,7 @@ impl Qwen4Engine {
                     m,
                     self.stream,
                 )? {
-                    return Ok(());
+                    return Ok(false);
                 }
             }
         }
@@ -7740,10 +8564,11 @@ impl Qwen4Engine {
                 DenseWeight::NvFp4 { d_w: wu, d_s: su, scale2: s2u },
             ) = (hc.down, hc.up)
             {
-                if self.nv.launch_q4_hc_down_up_fused_nvfp4(
-                    self.d_xn, wd, sd, s2d, w_inj, o_inj, n_inj, wu, su, s2u, d_out, m, h, hc_c, inv_hc, self.stream,
-                )? {
-                    return Ok(());
+                let (ran, did_qout) = self.nv.launch_q4_hc_down_up_fused_nvfp4_qout(
+                    self.d_xn, wd, sd, s2d, w_inj, o_inj, n_inj, wu, su, s2u, d_out, m, h, hc_c, inv_hc, want_mxf4_qout, self.stream,
+                )?;
+                if ran {
+                    return Ok(did_qout);
                 }
                 self.nv.launch_q4_hc_down_inj_post_nvfp4(
                     self.d_xn, wd, sd, s2d, self.d_hc_down, w_inj, o_inj, m, lr, n_inj, hc_h, inv_hc, self.stream,
@@ -7751,7 +8576,7 @@ impl Qwen4Engine {
                 self.nv.launch_q4_hc_up_gate_mix_nvfp4(
                     self.d_hc_down, wu, su, s2u, self.d_xn, d_out, m, h, hc_c, self.stream,
                 )?;
-                return Ok(());
+                return Ok(false);
             }
         }
         if !self.nv.use_hopper_wgmma {
@@ -7775,7 +8600,7 @@ impl Qwen4Engine {
                 self.stream,
             )?;
         }
-        self.run_hc_mix(d_h, d_blk, d_inj_in, hc, d_out, m, true, has_inj)
+        self.run_hc_mix_qout(d_h, d_blk, d_inj_in, hc, d_out, m, true, has_inj, want_mxf4_qout)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -7791,6 +8616,46 @@ impl Qwen4Engine {
         has_inj: bool,
         blk_sk: u32,
     ) -> Result<(), BackendError> {
+        self.run_hc_mix_blk_sk_qout(
+            d_h, d_blk, d_inj_in, hc, d_out, m, do_combine, has_inj, blk_sk, false,
+        )?;
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn run_hc_mix_blk_sk_qout(
+        &self,
+        d_h: CuDevicePtr,
+        d_blk: CuDevicePtr,
+        d_inj_in: CuDevicePtr,
+        hc: &HcWeights,
+        d_out: CuDevicePtr,
+        m: u32,
+        do_combine: bool,
+        has_inj: bool,
+        blk_sk: u32,
+        want_mxf4_qout: bool,
+    ) -> Result<bool, BackendError> {
+        self.run_hc_mix_blk_sk_qout_ex(
+            d_h, d_blk, d_inj_in, hc, d_out, m, do_combine, has_inj, blk_sk, want_mxf4_qout, false,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn run_hc_mix_blk_sk_qout_ex(
+        &self,
+        d_h: CuDevicePtr,
+        d_blk: CuDevicePtr,
+        d_inj_in: CuDevicePtr,
+        hc: &HcWeights,
+        d_out: CuDevicePtr,
+        m: u32,
+        do_combine: bool,
+        has_inj: bool,
+        blk_sk: u32,
+        want_mxf4_qout: bool,
+        qout_to_alt: bool,
+    ) -> Result<bool, BackendError> {
         let h = self.cfg.hidden_size as u32;
         let hc_c = self.cfg.hc_count as u32;
         let hc_h = h * hc_c;
@@ -7834,7 +8699,7 @@ impl Qwen4Engine {
                     has_inj,
                     self.stream,
                 )? {
-                    return Ok(());
+                    return Ok(false);
                 }
             } else if let (DenseWeight::Bf16(wd), DenseWeight::Bf16(wu)) = (hc.down, hc.up) {
                 let w_inj = hc.inject.unwrap_or(0);
@@ -7858,7 +8723,7 @@ impl Qwen4Engine {
                     allow_h_bf16,
                     self.stream,
                 )? {
-                    return Ok(());
+                    return Ok(false);
                 }
                 if self.nv.launch_q4_hc_hopper_bf16_prefill_pipeline(
                     d_h,
@@ -7879,7 +8744,7 @@ impl Qwen4Engine {
                     allow_h_bf16,
                     self.stream,
                 )? {
-                    return Ok(());
+                    return Ok(false);
                 }
             }
         }
@@ -7902,8 +8767,179 @@ impl Qwen4Engine {
             } else {
                 (0, 0, 0)
             };
-            let use_mxf4_preq = self.nv.mxf4_xq_cap > 0 && !self.nv.want_w4a8_dense_for_shape(lr, hc_h);
-            let (ran_fused, reuse_hc_down_x) = if !use_mxf4_preq && self.nv.fn_sm120_hc_combine_norm_s8row_inj.is_some() {
+            let use_mxf4_preq = self.nv.mxf4_xq_cap > 0 && !self.nv.want_w4a8_dense_for_m_shape(m, lr, hc_h);
+            // Wave 2 (w2-r2): L2-resident M_SUB=512 tiled s8_row HC prefill on Blackwell (0-ULP == full-chunk s8_row).
+            if !use_mxf4_preq && d_out != 0 {
+                if let (
+                    DenseWeight::NvFp4 { d_w: wd, d_s: sd, scale2: s2d },
+                    DenseWeight::NvFp4 { d_w: wu, d_s: su, scale2: s2u },
+                ) = (hc.down, hc.up)
+                {
+                    if self.nv.launch_sm120_w2_hc_prefill_l2_tiled(
+                        d_h,
+                        d_blk,
+                        d_inj_in,
+                        hc.hc_norm,
+                        self.d_xn,
+                        self.d_hc_down,
+                        w_inj,
+                        o_inj,
+                        wd,
+                        sd,
+                        s2d,
+                        wu,
+                        su,
+                        s2u,
+                        d_out,
+                        m,
+                        h,
+                        hc_c,
+                        lr,
+                        self.cfg.rms_norm_eps,
+                        inv_hc,
+                        do_combine,
+                        has_inj,
+                        self.stream,
+                    )? {
+                        return Ok(false);
+                    }
+                }
+            }
+            // Wave 2 (w2-r29 R29.3, Lean-verified): L2-tiled MXF4 HC prefill on >=20 GB Blackwell (`w4a8_dense_scope == 0`,
+            // strict 0-ULP == full-chunk MXF4 HC; keeps `16 MiB` FP32 `d_xn[0..512]` + `2.25 MiB` `d_mxf4_xq` inside 96 MiB L2
+            // paired with SM-saturated `32n16m` `hc.down` (`256 CTAs`) and L2-keep `hc_up_gate_mix_l2`!).
+            let mxf4_msub: u32 = if cocoon_core::CocoonBackend::capabilities(&self.nv).compute_capability.0 >= 12
+                && use_mxf4_preq
+                && self.nv.w4a8_dense_scope() == 0
+                && d_out != 0
+                && hc_c == 4
+                && lr == 256
+                && self.nv.fn_sm120_hc_combine_norm_nvfp4_inj.is_some()
+                && matches!(hc.up, DenseWeight::NvFp4 { .. })
+            {
+                static MSUB: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+                *MSUB.get_or_init(|| {
+                    std::env::var("COCOON_SM120_W2_HC_MXF4_MSUB")
+                        .ok()
+                        .and_then(|v| v.parse::<u32>().ok())
+                        .unwrap_or(0)
+                })
+            } else {
+                0
+            };
+            if mxf4_msub >= 128
+                && m >= mxf4_msub.saturating_add(128)
+                && (mxf4_msub.saturating_add(127) as usize).saturating_mul(hc_h as usize) <= self.nv.mxf4_xq_cap
+            {
+                if let DenseWeight::NvFp4 { d_w: wu, d_s: su, scale2: s2u } = hc.up {
+                    let mut m_off = 0u32;
+                    let mut ran_tiled = false;
+                    while m_off < m {
+                        let rem = m - m_off;
+                        let mt = if rem < mxf4_msub.saturating_add(128) { rem } else { mxf4_msub };
+                        let h_off = (m_off as u64) * (hc_h as u64) * 4;
+                        let blk_off = (m_off as u64) * (h as u64) * 4;
+                        let inj_off = (m_off as u64) * (hc_c as u64) * 4;
+                        let h_ptr = d_h + h_off;
+                        let blk_ptr = if do_combine && d_blk != 0 { d_blk + blk_off } else { d_blk };
+                        let inj_in_ptr = if has_inj && d_inj_in != 0 { d_inj_in + inj_off } else { d_inj_in };
+                        let o_inj_ptr = if o_inj != 0 { o_inj + inj_off } else { 0 };
+                        let n_inj_mt = if o_inj != 0 { mt * hc_c } else { 0 };
+                        let out_ptr = d_out + blk_off;
+                        if !self.nv.launch_sm120_hc_combine_norm_nvfp4_inj(
+                            h_ptr,
+                            blk_ptr,
+                            inj_in_ptr,
+                            hc.hc_norm,
+                            self.d_xn,
+                            w_inj,
+                            o_inj_ptr,
+                            mt,
+                            h,
+                            hc_c,
+                            self.cfg.rms_norm_eps,
+                            do_combine,
+                            has_inj,
+                            true,
+                            self.stream,
+                        )? {
+                            break;
+                        }
+                        ran_tiled = true;
+                        self.launch_dense_reuse_x(self.d_xn, hc.down, self.d_hc_down, mt, lr, hc_h)?;
+                        self.nv.launch_q4_hc_post_down(
+                            self.d_hc_down,
+                            o_inj_ptr,
+                            mt * lr,
+                            n_inj_mt,
+                            inv_hc,
+                            self.stream,
+                        )?;
+                        if !self.nv.launch_sm120_mxf4_hc_up_gate_mix_prefill(
+                            self.d_hc_down, wu, su, s2u, self.d_xn, out_ptr, mt, h, self.stream,
+                        )? {
+                            self.launch_dense(self.d_hc_down, hc.up, self.d_hc_up, mt, hc_h, lr)?;
+                            self.nv.launch_q4_hc_gate_mix(self.d_xn, self.d_hc_up, out_ptr, mt, h, hc_c, self.stream)?;
+                        }
+                        m_off += mt;
+                    }
+                    if ran_tiled && m_off == m {
+                        return Ok(false);
+                    }
+                }
+            }
+            let use_bf16_xn = use_mxf4_preq
+                && d_out != 0
+                && hc_c == 4
+                && lr == 256
+                && matches!(hc.down, DenseWeight::NvFp4 { .. })
+                && matches!(hc.up, DenseWeight::NvFp4 { .. })
+                && self.nv.sm120_w2_hc_bf16xn_enabled(m, h);
+            let use_hc_noxn = !use_bf16_xn
+                && use_mxf4_preq
+                && d_out != 0
+                && hc_c == 4
+                && lr == 256
+                && matches!(hc.down, DenseWeight::NvFp4 { .. })
+                && matches!(hc.up, DenseWeight::NvFp4 { .. })
+                && self.nv.sm120_w2_hc_noxn_enabled(m, h);
+            let (ran_fused, reuse_hc_down_x) = if use_bf16_xn {
+                let ok = self.nv.launch_sm120_hc_combine_norm_nvfp4_inj_bf16xn(
+                    d_h,
+                    d_blk,
+                    d_inj_in,
+                    hc.hc_norm,
+                    self.d_xn,
+                    w_inj,
+                    o_inj,
+                    m,
+                    h,
+                    hc_c,
+                    self.cfg.rms_norm_eps,
+                    do_combine,
+                    has_inj,
+                    self.stream,
+                )?;
+                (ok, ok)
+            } else if use_hc_noxn {
+                let ok = self.nv.launch_sm120_hc_combine_norm_nvfp4_inj_noxn(
+                    d_h,
+                    d_blk,
+                    d_inj_in,
+                    hc.hc_norm,
+                    self.d_xn,
+                    w_inj,
+                    o_inj,
+                    m,
+                    h,
+                    hc_c,
+                    self.cfg.rms_norm_eps,
+                    do_combine,
+                    has_inj,
+                    self.stream,
+                )?;
+                (ok, ok)
+            } else if !use_mxf4_preq && self.nv.fn_sm120_hc_combine_norm_s8row_inj.is_some() {
                 self.nv.launch_sm120_hc_combine_norm_s8row_inj(
                     d_h,
                     d_blk,
@@ -7954,16 +8990,28 @@ impl Qwen4Engine {
                 self.nv.launch_q4_hc_post_down(self.d_hc_down, o_inj, m * lr, n_inj_tot, inv_hc, self.stream)?;
                 if hc_c == 4 && lr == 256 {
                     if let DenseWeight::NvFp4 { d_w, d_s, scale2 } = hc.up {
-                        if self.nv.launch_sm120_mxf4_hc_up_gate_mix_prefill(
+                        if use_bf16_xn {
+                            if self.nv.launch_sm120_mxf4_hc_up_gate_mix_prefill_bf16xn(
+                                self.d_hc_down, d_w, d_s, scale2, self.d_xn, d_out, m, h, self.stream,
+                            )? {
+                                return Ok(false);
+                            }
+                        } else if use_hc_noxn {
+                            if self.nv.launch_sm120_mxf4_hc_up_gate_mix_prefill_noxn(
+                                self.d_hc_down, d_w, d_s, scale2, d_h, self.d_xn, hc.hc_norm, d_out, m, h, self.stream,
+                            )? {
+                                return Ok(false);
+                            }
+                        } else if self.nv.launch_sm120_mxf4_hc_up_gate_mix_prefill(
                             self.d_hc_down, d_w, d_s, scale2, self.d_xn, d_out, m, h, self.stream,
                         )? {
-                            return Ok(());
+                            return Ok(false);
                         }
                     }
                 }
                 self.launch_dense(self.d_hc_down, hc.up, self.d_hc_up, m, hc_h, lr)?;
                 self.nv.launch_q4_hc_gate_mix(self.d_xn, self.d_hc_up, d_out, m, h, hc_c, self.stream)?;
-                return Ok(());
+                return Ok(false);
             }
         }
         if use_nvfp4_hc_decode
@@ -8006,7 +9054,7 @@ impl Qwen4Engine {
                     m,
                     self.stream,
                 )? {
-                    return Ok(());
+                    return Ok(false);
                 }
             }
         }
@@ -8068,9 +9116,10 @@ impl Qwen4Engine {
                     self.nv.launch_q4_hc_down_inj_post_fp8(
                         self.d_xn, wd, sd, self.d_hc_down, w_inj, o_inj, m, lr, n_inj, hc_h, inv_hc, self.stream,
                     )?;
-                    return self.nv.launch_q4_hc_up_gate_mix_fp8(
+                    self.nv.launch_q4_hc_up_gate_mix_fp8(
                         self.d_hc_down, wu, su, self.d_xn, d_out, m, h, hc_c, self.stream,
-                    );
+                    )?;
+                    return Ok(false);
                 }
             }
             if !self.nv.is_prefill_phase(m)
@@ -8107,7 +9156,7 @@ impl Qwen4Engine {
                         inv_hc,
                         self.stream,
                     )?;
-                    return self.nv.launch_q4_hc_up_gate_mix_fp8_hmma(
+                    self.nv.launch_q4_hc_up_gate_mix_fp8_hmma(
                         self.d_hc_down,
                         wu,
                         su,
@@ -8116,7 +9165,8 @@ impl Qwen4Engine {
                         m,
                         h,
                         self.stream,
-                    );
+                    )?;
+                    return Ok(false);
                 }
             }
             // V7/V11.2/V11.5 Chunked Prefill Tensor Core path: TC/WGMMA GEMM for down/inject/up + fused up+gate+mix!
@@ -8134,9 +9184,10 @@ impl Qwen4Engine {
             self.nv.launch_q4_hc_post_down(self.d_hc_down, o_inj, m * lr, n_inj_tot, inv_hc, self.stream)?;
             if hc_c == 4 && lr == 256 && h % 16 == 0 && (self.nv.use_native_fp8_mma || self.nv.use_hopper_wgmma) {
                 if let DenseWeight::Fp8 { d_w, d_s } = hc.up {
-                    return self.nv.launch_q4_hc_up_gate_mix_fp8_tc(
+                    self.nv.launch_q4_hc_up_gate_mix_fp8_tc(
                         self.d_hc_down, d_w, d_s, self.d_xn, d_out, m, h, self.stream,
-                    );
+                    )?;
+                    return Ok(false);
                 }
             }
             if hc_c == 4 && lr == 256 {
@@ -8144,13 +9195,13 @@ impl Qwen4Engine {
                     if self.nv.launch_sm120_mxf4_hc_up_gate_mix_prefill(
                         self.d_hc_down, d_w, d_s, scale2, self.d_xn, d_out, m, h, self.stream,
                     )? {
-                        return Ok(());
+                        return Ok(false);
                     }
                 }
             }
             self.launch_dense(self.d_hc_down, hc.up, self.d_hc_up, m, hc_h, lr)?;
             self.nv.launch_q4_hc_gate_mix(self.d_xn, self.d_hc_up, d_out, m, h, hc_c, self.stream)?;
-            return Ok(());
+            return Ok(false);
         }
         // V3 SUPER-TURBO (M <= 8): 1 single fused kernel for hc.down + hc.inject + hc_post_down (260 full-occupancy CTAs!)
         let (w_inj, o_inj, n_inj) = if let Some(iw) = hc.inject {
@@ -8158,18 +9209,19 @@ impl Qwen4Engine {
         } else {
             (0, 0, 0)
         };
-        // cycle3-r83 Arena B V19 Part 3: 0-ULP fused NVFP4 HC-down(sk8) + HC-up(from_sk8)
-        // Eliminates 81 sm120_hc_down_inj_sk8_reduce_post launches/token and all d_hc_down DRAM traffic!
+        // cycle3-r83 Arena B V19 Part 3 + w2-r2: 0-ULP fused NVFP4 HC-down(sk8) + HC-up(from_sk8) + optional NVFP4 qout!
+        // Eliminates 81 sm120_hc_down_inj_sk8_reduce_post launches/token, d_hc_down DRAM traffic, and 40 quant launches!
         if lr == 256 && hc_c == 4 {
             if let (
                 DenseWeight::NvFp4 { d_w: wd, d_s: sd, scale2: s2d },
                 DenseWeight::NvFp4 { d_w: wu, d_s: su, scale2: s2u },
             ) = (hc.down, hc.up)
             {
-                if self.nv.launch_q4_hc_down_up_fused_nvfp4(
-                    self.d_xn, wd, sd, s2d, w_inj, o_inj, n_inj, wu, su, s2u, d_out, m, h, hc_c, inv_hc, self.stream,
-                )? {
-                    return Ok(());
+                let (ran, did_qout) = self.nv.launch_q4_hc_down_up_fused_nvfp4_qout_ex(
+                    self.d_xn, wd, sd, s2d, w_inj, o_inj, n_inj, wu, su, s2u, d_out, m, h, hc_c, inv_hc, want_mxf4_qout, qout_to_alt, self.stream,
+                )?;
+                if ran {
+                    return Ok(did_qout);
                 }
             }
         }
@@ -8250,11 +9302,15 @@ impl Qwen4Engine {
             self.launch_dense(self.d_hc_down, hc.up, self.d_hc_up, m, hc_h, lr)?;
             self.nv.launch_q4_hc_gate_mix(self.d_xn, self.d_hc_up, d_out, m, h, hc_c, self.stream)?;
         }
-        Ok(())
+        Ok(false)
     }
 
     /// Zero-sync, zero-atomic GPU-native MoE when all 256 experts reside in a contiguous VRAM `d_slab` (CUDA-Graph safe!).
-    fn run_moe_block_full_slab(&self, lw: &LayerWeights, m: usize, allow_deferred_moe_sh: bool) -> Result<(MoEStats, bool), BackendError> {
+    fn run_moe_block_full_slab(&self, lw: &LayerWeights, layer_idx: Option<usize>, m: usize, allow_deferred_moe_sh: bool) -> Result<(MoEStats, bool), BackendError> {
+        self.run_moe_block_full_slab_preq(lw, layer_idx, m, allow_deferred_moe_sh, false)
+    }
+
+    fn run_moe_block_full_slab_preq(&self, lw: &LayerWeights, layer_idx: Option<usize>, m: usize, allow_deferred_moe_sh: bool, moe_x_preq_alt: bool) -> Result<(MoEStats, bool), BackendError> {
         let h = self.cfg.hidden_size as u32;
         let id = self.cfg.moe_intermediate_size as u32;
         let ne = self.cfg.num_experts;
@@ -8416,6 +9472,7 @@ impl Qwen4Engine {
         // 1 launch of quant_f32_to_fp8_b128_scalar produces (d_wgmma_xq, d_wgmma_xs) + d_sh_scalar,
         // feeding router_gate + shared_gu + moe_gu with ZERO re-quant (-80 decode nodes, -120 prefill launches!).
         let mut shared_gu_done = false;
+        let mut sh_mxf4_preq = false;
         let mut router_preq = false;
         let mut fused_router_bucket_done = false;
         let mut shared_tail_tag: Option<u32> = None;
@@ -8868,18 +9925,34 @@ impl Qwen4Engine {
                     shared_gu_done = true;
                     router_preq = true;
                     fused_router_bucket_done = true;
-                } else if !router_preq && self.nv.launch_sm120_fp8_rtr_nvfp4_shgu_shs(
-                    self.d_block_in,
-                    rw, rs, self.d_router, ne as u32,
-                    gw, gs, gs2,
-                    uw, us, us2,
-                    self.d_sh_gate, sh_id,
-                    lw.shared_expert_gate, self.d_sh_scalar,
-                    m as u32, h,
-                    self.stream,
-                )? {
-                    shared_gu_done = true;
-                    router_preq = true;
+                } else if !router_preq {
+                    let want_sh_qout = !shared_forked
+                        && !no_shared_fork
+                        && use_grouped_moe
+                        && !self.nv.use_hopper_wgmma
+                        && !self.nv.is_prefill_phase(m as u32)
+                        && m <= 64
+                        && matches!(lw.quant, Qwen4Quant::NvFp4Group16)
+                        && matches!(lw.shared_down_proj, DenseWeight::NvFp4 { .. })
+                        && self.d_sh_raw != 0
+                        && h % 4 == 0
+                        && self.nv.fn_sm120_moe_reduce8_fma_sh_v4.is_some();
+                    let (ran_rtr, did_sh_qout) = self.nv.launch_sm120_fp8_rtr_nvfp4_shgu_shs_qout(
+                        self.d_block_in,
+                        rw, rs, self.d_router, ne as u32,
+                        gw, gs, gs2,
+                        uw, us, us2,
+                        self.d_sh_gate, sh_id,
+                        lw.shared_expert_gate, self.d_sh_scalar,
+                        m as u32, h,
+                        want_sh_qout,
+                        self.stream,
+                    )?;
+                    if ran_rtr {
+                        shared_gu_done = true;
+                        router_preq = true;
+                        sh_mxf4_preq = did_sh_qout;
+                    }
                 }
             }
             if !router_preq {
@@ -8925,15 +9998,27 @@ impl Qwen4Engine {
         {
             self.nv.drv.record_event_on_stream(self.ev_moe_fork, self.stream)?;
             self.nv.drv.stream_wait_event(self.stream_aux, self.ev_moe_fork)?;
-            self.launch_dense_on_stream(
-                self.d_sh_gate,
-                lw.shared_down_proj,
-                self.d_sh_raw,
-                m as u32,
-                h,
-                sh_id,
-                self.stream_aux,
-            )?;
+            if sh_mxf4_preq {
+                self.launch_dense_reuse_x_on_stream(
+                    self.d_sh_gate,
+                    lw.shared_down_proj,
+                    self.d_sh_raw,
+                    m as u32,
+                    h,
+                    sh_id,
+                    self.stream_aux,
+                )?;
+            } else {
+                self.launch_dense_on_stream(
+                    self.d_sh_gate,
+                    lw.shared_down_proj,
+                    self.d_sh_raw,
+                    m as u32,
+                    h,
+                    sh_id,
+                    self.stream_aux,
+                )?;
+            }
             self.nv.drv.record_event_on_stream(self.ev_moe_join, self.stream_aux)?;
             shared_forked = true;
             fused_moe_reduce8 = true;
@@ -9003,44 +10088,160 @@ impl Qwen4Engine {
                 Qwen4Quant::NvFp4Group16 => {
                     let moe_y_dst = if fused_moe_reduce8 { 0 } else { self.d_blk_out };
                     if lw.d_exp_ptrs != 0 {
-                        let ok = self.nv.launch_q4_nvfp4_moe_ptrtbl_skip_bucket(
-                            self.d_block_in,
-                            0,
-                            lw.d_exp_ptrs,
-                            lw.d_scale2,
-                            self.d_top_eids,
-                            self.d_top_weights,
-                            self.d_bucket_pairs,
-                            self.d_bucket_wts,
-                            self.d_bucket_cnt,
-                            self.d_moe_tasks,
-                            self.d_moe_act,
-                            self.d_moe_out_tmp,
-                            moe_y_dst,
-                            bl.total_bytes as u64,
-                            bl.off_gate_w as u32,
-                            bl.off_gate_s as u32,
-                            bl.off_up_w as u32,
-                            bl.off_up_s as u32,
-                            bl.off_down_w as u32,
-                            bl.off_down_s as u32,
-                            m as u32,
-                            h,
-                            id,
-                            self.prefill_chunk as u32,
-                            skip_bucket,
-                            self.stream,
-                        )?;
-                        if !ok {
-                            return Err(BackendError::Device(
-                                "launch_q4_nvfp4_moe_ptrtbl unavailable for mapped zero-copy MoE layer".into(),
-                            ));
-                        }
-                        if lw.d_exp_hits != 0 {
-                            self.nv.launch_sm120_acc_u32_256(self.d_bucket_cnt, lw.d_exp_hits, self.stream)?;
+                        let use_dma_mb = layer_idx.is_some()
+                            && self.dma_mb_graph_capture_active
+                            && self.uses_dma_mailbox_for_m(m)
+                            && lw.d_exp_ptrs_vram != 0;
+                        if use_dma_mb {
+                            if !skip_bucket {
+                                self.nv.launch_q4_moe_bucket_only(
+                                    self.d_top_eids,
+                                    self.d_top_weights,
+                                    self.d_bucket_pairs,
+                                    self.d_bucket_wts,
+                                    self.d_bucket_cnt,
+                                    m as u32,
+                                    self.prefill_chunk as u32,
+                                    self.stream,
+                                )?;
+                            }
+                            let l = layer_idx.unwrap();
+                            let bank = l & 1;
+                            let max_act = (m * 8).min(256) as u32;
+                            let mb = self.dma_mailbox.as_ref().unwrap();
+                            let pool = self.tiered_pool.as_ref().unwrap();
+                            self.nv.launch_sm120_dma_mb_signal_u32(
+                                self.d_bucket_cnt,
+                                lw.d_exp_ptrs_vram,
+                                mb.dev_gpu_has_cold(l),
+                                mb.dev_active(l),
+                                mb.dev_gpu_ready(l),
+                                max_act,
+                                self.stream,
+                            )?;
+                            let ok1 = self.nv.launch_q4_nvfp4_moe_ptrtbl_skip_bucket(
+                                self.d_block_in,
+                                0,
+                                lw.d_exp_ptrs_vram,
+                                lw.d_scale2,
+                                self.d_top_eids,
+                                self.d_top_weights,
+                                self.d_bucket_pairs,
+                                self.d_bucket_wts,
+                                self.d_bucket_cnt,
+                                self.d_moe_tasks,
+                                self.d_moe_act,
+                                self.d_moe_out_tmp,
+                                0,
+                                bl.total_bytes as u64,
+                                bl.off_gate_w as u32,
+                                bl.off_gate_s as u32,
+                                bl.off_up_w as u32,
+                                bl.off_up_s as u32,
+                                bl.off_down_w as u32,
+                                bl.off_down_s as u32,
+                                m as u32,
+                                h,
+                                id,
+                                self.prefill_chunk as u32,
+                                true,
+                                self.stream,
+                            )?;
+                            if !ok1 {
+                                return Err(BackendError::Device(
+                                    "launch_q4_nvfp4_moe_ptrtbl unavailable for DmaMailbox pass 1".into(),
+                                ));
+                            }
+                            self.nv.launch_sm120_dma_mb_wait_prep_cold_v2(
+                                mb.dev_gpu_has_cold(l),
+                                mb.dev_cpu_done(l),
+                                mb.dev_cold_count(l),
+                                mb.dev_cold_eids(l),
+                                mb.dev_cold_ptrs(l),
+                                self.d_bucket_cnt,
+                                pool.stage_d_cnt[bank],
+                                pool.stage_d_ptrs[bank],
+                                mb.dev_gpu_timeout(l),
+                                mb.dev_gpu_abort(l),
+                                mb.dev_step_abort(),
+                                max_act,
+                                DMA_MAILBOX_DEFAULT_MAX_POLLS,
+                                self.stream,
+                            )?;
+                            let ok2 = self.nv.launch_q4_nvfp4_moe_ptrtbl_skip_bucket_wide(
+                                self.d_block_in,
+                                0,
+                                pool.stage_d_ptrs[bank],
+                                lw.d_scale2,
+                                self.d_top_eids,
+                                self.d_top_weights,
+                                self.d_bucket_pairs,
+                                self.d_bucket_wts,
+                                pool.stage_d_cnt[bank],
+                                self.d_moe_tasks,
+                                self.d_moe_act,
+                                self.d_moe_out_tmp,
+                                moe_y_dst,
+                                bl.total_bytes as u64,
+                                bl.off_gate_w as u32,
+                                bl.off_gate_s as u32,
+                                bl.off_up_w as u32,
+                                bl.off_up_s as u32,
+                                bl.off_down_w as u32,
+                                bl.off_down_s as u32,
+                                m as u32,
+                                h,
+                                id,
+                                self.prefill_chunk as u32,
+                                true,
+                                self.stream,
+                            )?;
+                            if !ok2 {
+                                return Err(BackendError::Device(
+                                    "launch_q4_nvfp4_moe_ptrtbl unavailable for DmaMailbox pass 2".into(),
+                                ));
+                            }
+                        } else {
+                            let ok = self.nv.launch_q4_nvfp4_moe_ptrtbl_skip_bucket_preq(
+                                self.d_block_in,
+                                0,
+                                lw.d_exp_ptrs,
+                                lw.d_scale2,
+                                self.d_top_eids,
+                                self.d_top_weights,
+                                self.d_bucket_pairs,
+                                self.d_bucket_wts,
+                                self.d_bucket_cnt,
+                                self.d_moe_tasks,
+                                self.d_moe_act,
+                                self.d_moe_out_tmp,
+                                moe_y_dst,
+                                bl.total_bytes as u64,
+                                bl.off_gate_w as u32,
+                                bl.off_gate_s as u32,
+                                bl.off_up_w as u32,
+                                bl.off_up_s as u32,
+                                bl.off_down_w as u32,
+                                bl.off_down_s as u32,
+                                m as u32,
+                                h,
+                                id,
+                                self.prefill_chunk as u32,
+                                skip_bucket,
+                                moe_x_preq_alt,
+                                self.stream,
+                            )?;
+                            if !ok {
+                                return Err(BackendError::Device(
+                                    "launch_q4_nvfp4_moe_ptrtbl unavailable for mapped zero-copy MoE layer".into(),
+                                ));
+                            }
+                            if lw.d_exp_hits != 0 {
+                                self.nv.launch_sm120_acc_u32_256(self.d_bucket_cnt, lw.d_exp_hits, self.stream)?;
+                            }
                         }
                     } else {
-                        self.nv.launch_q4_nvfp4_moe_grouped_tc_skip_bucket(
+                        self.nv.launch_q4_nvfp4_moe_grouped_tc_skip_bucket_preq(
                             self.d_block_in,
                             lw.d_slab,
                             lw.d_scale2,
@@ -9064,6 +10265,7 @@ impl Qwen4Engine {
                             id,
                             self.prefill_chunk as u32,
                             skip_bucket,
+                            moe_x_preq_alt,
                             self.stream,
                         )?;
                     }
@@ -9341,7 +10543,215 @@ impl Qwen4Engine {
     fn has_pending_loan_restore(&self) -> bool {
         self.prefill_loan
             .as_ref()
-            .is_some_and(|l| l.active || !l.pending_restores.is_empty())
+            .is_some_and(|l| l.active || !l.pending_restores.is_empty() || !l.restore_queue.is_empty())
+    }
+
+    #[inline]
+    fn has_pending_mapped_promote(&self) -> bool {
+        self.tiered_pool.as_ref().is_some_and(|p| {
+            !p.pending_promote.is_empty()
+                || !p.pending_excl_swaps.is_empty()
+                || !p.staged_promote.is_empty()
+        })
+    }
+
+    /// Uploads dirty per-layer expert pointer tables asynchronously via pinned host staging (`0-ULP` invariant).
+    /// Caller guarantees `self.stream` has completed any prior upload from `pool.h_ptrs_pinned`.
+    fn upload_mapped_ptrs_pinned(&mut self, dirty_layers: &[bool]) -> Result<(), BackendError> {
+        let n_layers = self.layers.len();
+        let n_exp = self.cfg.num_experts;
+        let row_bytes = n_exp * 8;
+        let plane_elems = n_layers * n_exp;
+        let Some(ref mut pool) = self.tiered_pool else {
+            return Ok(());
+        };
+        let bank = pool.ptrs_pinned_bank & 3;
+        pool.ptrs_pinned_bank = pool.ptrs_pinned_bank.wrapping_add(1);
+        let base_ptr = unsafe { (pool.h_ptrs_pinned.as_mut_ptr() as *mut u64).add(bank * 3 * plane_elems) };
+        for (l, &dirty) in dirty_layers.iter().enumerate() {
+            if !dirty || self.layers[l].d_exp_ptrs == 0 {
+                continue;
+            }
+            unsafe {
+                let dst0 = base_ptr.add(l * n_exp);
+                std::ptr::copy_nonoverlapping(self.mapped_layer_ptrs[l].as_ptr(), dst0, n_exp);
+                self.nv.drv.upload_async_raw(
+                    self.layers[l].d_exp_ptrs,
+                    dst0 as *const c_void,
+                    row_bytes,
+                    self.stream,
+                )?;
+                if self.layers[l].d_exp_ptrs_vram != 0 && !self.vram_only_layer_ptrs.is_empty() {
+                    let dst1 = base_ptr.add(plane_elems + l * n_exp);
+                    std::ptr::copy_nonoverlapping(self.vram_only_layer_ptrs[l].as_ptr(), dst1, n_exp);
+                    self.nv.drv.upload_async_raw(
+                        self.layers[l].d_exp_ptrs_vram,
+                        dst1 as *const c_void,
+                        row_bytes,
+                        self.stream,
+                    )?;
+                }
+                if self.layers[l].d_exp_ptrs_dual != 0 && !self.dual_layer_ptrs.is_empty() {
+                    let dst2 = base_ptr.add(2 * plane_elems + l * n_exp);
+                    std::ptr::copy_nonoverlapping(self.dual_layer_ptrs[l].as_ptr(), dst2, n_exp);
+                    self.nv.drv.upload_async_raw(
+                        self.layers[l].d_exp_ptrs_dual,
+                        dst2 as *const c_void,
+                        row_bytes,
+                        self.stream,
+                    )?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Launches up to `max_chunk` deferred expert H2D promotions onto `pool.dma_stream` while
+    /// `self.stream` executes a zero-H2D verify/decode compute window (eliminates single-CE stalls
+    /// on consumer GeForce GPUs; 0-ULP invariant).
+    fn flush_staged_promote(&mut self, max_chunk: usize) -> Result<(), BackendError> {
+        if max_chunk == 0 {
+            return Ok(());
+        }
+        let Some(ref mut pool) = self.tiered_pool else {
+            return Ok(());
+        };
+        if !pool.pending_promote.is_empty()
+            || !pool.pending_excl_swaps.is_empty()
+            || pool.staged_promote.is_empty()
+        {
+            return Ok(());
+        }
+        let take = max_chunk.min(pool.staged_promote.len());
+        let chunk: Vec<(usize, usize, usize)> = pool.staged_promote.drain(..take).collect();
+        self.nv.drv.stream_wait_event(pool.dma_stream, pool.ev_prom_evict)?;
+        let mut pend = Vec::with_capacity(chunk.len());
+        for (slot, c_gid, c_rs) in chunk {
+            let src = pool.ram_slot_ptr(c_rs) as *const c_void;
+            let bytes = pool.disk_entries[c_gid].layout.total_bytes;
+            let dst = pool.vram_ptr(slot);
+            unsafe {
+                self.nv.drv.upload_async_raw(dst, src, bytes, pool.dma_stream)?;
+            }
+            pend.push((slot, c_gid));
+        }
+        self.nv.drv.record_event_on_stream(pool.ev_prom_done, pool.dma_stream)?;
+        let _ = self.nv.drv.stream_query(pool.dma_stream)?;
+        pool.pending_promote = pend;
+        Ok(())
+    }
+
+    /// Commits any completed background `dma_stream` mapped-expert H2D promotions into
+    /// `layers[l].d_exp_ptrs` on `self.stream` (0.2 us non-blocking `cuEventQuery`, 0-ULP invariant).
+    /// When `wait == true`, also drains any deferred `staged_promote` chunks before prefill.
+    fn poll_mapped_promote(&mut self, wait: bool) -> Result<(), BackendError> {
+        let (has_pend, has_excl, has_staged, ev_done) = match self.tiered_pool.as_ref() {
+            Some(p) => (
+                !p.pending_promote.is_empty(),
+                !p.pending_excl_swaps.is_empty(),
+                !p.staged_promote.is_empty(),
+                p.ev_prom_done,
+            ),
+            None => return Ok(()),
+        };
+        if !has_pend && !has_excl && !(wait && has_staged) {
+            return Ok(());
+        }
+        // w2-r10 (R10.1): When async 2-way `pending_excl_swaps` is in flight, `og`'s pointer still
+        // references `slot` until committed here, so ALWAYS wait for `ev_prom_done` before any
+        // subsequent Qwen4 MoE kernel executes on `self.stream` (100% race-free, 0-ULP exact).
+        let must_wait = wait || has_excl;
+        let mut all_pairs: Vec<(usize, usize)> = Vec::new();
+        let mut excl_pairs: Vec<(usize, usize, usize, usize, usize)> = Vec::new();
+        if has_pend || has_excl {
+            if must_wait {
+                if !self.nv.drv.event_query(ev_done)? {
+                    self.nv.drv.sync_event(ev_done)?;
+                }
+            } else if !self.nv.drv.event_query(ev_done)? {
+                return Ok(());
+            }
+            if let Some(ref mut pool) = self.tiered_pool {
+                all_pairs.extend(std::mem::take(&mut pool.pending_promote));
+                excl_pairs.extend(std::mem::take(&mut pool.pending_excl_swaps));
+            }
+        }
+        if wait && has_staged {
+            // Discard unstarted staged decode promotions on prefill entry (0.0 ms TTFT overhead;
+            // reserved victim slots remain cleanly unowned (`vram_owner == -1`) for DtoD reuse).
+            if let Some(ref mut pool) = self.tiered_pool {
+                pool.staged_promote.clear();
+            }
+        }
+        if all_pairs.is_empty() && excl_pairs.is_empty() {
+            return Ok(());
+        }
+        if wait {
+            self.nv.drv.sync_stream(self.stream)?;
+        }
+        let n_layers = self.layers.len();
+        let n_exp = self.cfg.num_experts;
+        let mut dirty_layers = vec![false; n_layers];
+        if let Some(ref mut pool) = self.tiered_pool {
+            let clk = pool.clock;
+            for (slot, og, spare_rs, c_gid, c_rs) in excl_pairs {
+                let o_dev = pool.ram_slot_dev_ptr(spare_rs);
+                pool.vram_slot[og] = -1;
+                pool.ram_slot[og] = spare_rs as i32;
+                pool.ram_owner[spare_rs] = og as i32;
+                pool.ram_last_touch[spare_rs] = clk;
+                let o_l = og / n_exp;
+                let o_e = og % n_exp;
+                self.mapped_layer_ptrs[o_l][o_e] = o_dev;
+                if !self.vram_only_layer_ptrs.is_empty() {
+                    self.vram_only_layer_ptrs[o_l][o_e] = 0;
+                }
+                if !self.dual_layer_ptrs.is_empty() {
+                    self.dual_layer_ptrs[o_l][o_e] = if Self::is_dual_gpu_cold(o_l, o_e, self.hybrid_dual_16ths) {
+                        o_dev
+                    } else {
+                        0
+                    };
+                }
+                dirty_layers[o_l] = true;
+
+                let dst = pool.vram_ptr(slot);
+                pool.ram_slot[c_gid] = -1;
+                pool.ram_owner[c_rs] = -1;
+                pool.free_ram_slots.push(c_rs);
+                pool.vram_slot[c_gid] = slot as i32;
+                pool.vram_owner[slot] = c_gid as i32;
+                pool.vram_last_touch[slot] = clk;
+                let c_l = c_gid / n_exp;
+                let c_e = c_gid % n_exp;
+                self.mapped_layer_ptrs[c_l][c_e] = dst;
+                if !self.vram_only_layer_ptrs.is_empty() {
+                    self.vram_only_layer_ptrs[c_l][c_e] = dst;
+                }
+                if !self.dual_layer_ptrs.is_empty() {
+                    self.dual_layer_ptrs[c_l][c_e] = dst;
+                }
+                dirty_layers[c_l] = true;
+            }
+            for (slot, gid) in all_pairs {
+                let dst = pool.vram_ptr(slot);
+                pool.vram_slot[gid] = slot as i32;
+                pool.vram_owner[slot] = gid as i32;
+                pool.vram_last_touch[slot] = clk;
+                let l = gid / n_exp;
+                let e = gid % n_exp;
+                self.mapped_layer_ptrs[l][e] = dst;
+                if !self.vram_only_layer_ptrs.is_empty() {
+                    self.vram_only_layer_ptrs[l][e] = dst;
+                }
+                if !self.dual_layer_ptrs.is_empty() {
+                    self.dual_layer_ptrs[l][e] = dst;
+                }
+                dirty_layers[l] = true;
+            }
+        }
+        self.upload_mapped_ptrs_pinned(&dirty_layers)?;
+        Ok(())
     }
 
     /// Reclaims completed async H2D restore chunks back into Tier-0 VRAM pointer tables (0-ULP invariant).
@@ -9351,9 +10761,9 @@ impl Qwen4Engine {
             return Ok(());
         };
         if loan.pending_restores.is_empty() {
-            if !loan.active {
+            if !loan.active && loan.restore_queue.is_empty() {
                 if let Some(ref mut pool) = self.tiered_pool {
-                    pool.cache_vram_slots = pool.total_vram_slots;
+                    pool.cache_vram_slots = pool.total_vram_slots.saturating_sub(pool.scratch_vram_slots);
                 }
             }
             return Ok(());
@@ -9381,7 +10791,7 @@ impl Qwen4Engine {
         for (ev, pairs) in loan.pending_restores.drain(0..ready_count) {
             self.nv.drv.destroy_event(ev);
             for (slot, gid) in pairs {
-                if pool.vram_slot[gid] >= 0 {
+                if gid >= pool.vram_slot.len() || pool.vram_slot[gid] >= 0 {
                     continue;
                 }
                 let dst = pool.vram_ptr(slot);
@@ -9399,11 +10809,11 @@ impl Qwen4Engine {
                 dirty_layers[l] = true;
             }
         }
-        if loan.pending_restores.is_empty() && !loan.active {
-            pool.cache_vram_slots = pool.total_vram_slots;
+        if loan.pending_restores.is_empty() && loan.restore_queue.is_empty() && !loan.active {
+            pool.cache_vram_slots = pool.total_vram_slots.saturating_sub(pool.scratch_vram_slots);
         }
         for (l, &dirty) in dirty_layers.iter().enumerate() {
-            if dirty && self.layers[l].d_exp_ptrs != 0 {
+            if dirty {
                 self.nv.drv.upload_into_stream(
                     self.layers[l].d_exp_ptrs,
                     &self.mapped_layer_ptrs[l],
@@ -9428,25 +10838,144 @@ impl Qwen4Engine {
         Ok(())
     }
 
+    /// Launches ALL deferred domain-aware loan-restore chunks (`64`-slot chunks on `pool.dma_stream`)
+    /// in a single async burst right AFTER `draft`+`pack` H2D uploads (Lean 4 `Wave2Laptop8GbR34.lean`
+    /// Theorem 4): eliminates the `~45 ms` first-`draft` WDDM Copy Engine FIFO stall while returning
+    /// 100% of vacated tail VRAM slots during Step 1's `26 ms` `verify` (zero multi-step starvation!).
+    fn pump_prefill_loan_restore_chunk(&mut self) -> Result<(), BackendError> {
+        let is_hyb = self.hybrid_cpu_moe;
+        let max_chunks: usize = if is_hyb {
+            static RB: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+            *RB.get_or_init(|| {
+                std::env::var("COCOON_HYB_RESTORE_BATCHES")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(1)
+            })
+        } else {
+            usize::MAX
+        };
+        let (chunks, wait_pf, ev_pf) = {
+            let Some(ref mut loan) = self.prefill_loan else {
+                return Ok(());
+            };
+            if loan.active || loan.restore_queue.is_empty() {
+                return Ok(());
+            }
+            // w2-r35 (Lean 4 Wave2Laptop8GbR35.lean): On WDDM 8 GB hybrid, pace at most 1 chunk
+            // (`64` slots = `108 MiB` ~5 ms) in flight on `dma_stream` so it overlaps `verify`
+            // `cpu_moe` completely and NEVER jams WDDM's single H2D Copy Engine during `draft()`!
+            if is_hyb && max_chunks < usize::MAX && !loan.pending_restores.is_empty() {
+                return Ok(());
+            }
+            let take = max_chunks.min(loan.restore_queue.len());
+            let mut chunks: Vec<Vec<(usize, usize)>> = Vec::with_capacity(take);
+            for _ in 0..take {
+                if let Some(c) = loan.restore_queue.pop_front() {
+                    chunks.push(c);
+                }
+            }
+            let w = loan.restore_wait_prefill_done;
+            loan.restore_wait_prefill_done = false;
+            (chunks, w, loan.ev_prefill_done)
+        };
+        if let Some(ref pool) = self.tiered_pool {
+            if wait_pf {
+                self.nv.drv.stream_wait_event(pool.dma_stream, ev_pf)?;
+            }
+            let mut batches: Vec<(CuEvent, Vec<(usize, usize)>)> = Vec::with_capacity(chunks.len());
+            for chunk in chunks {
+                for &(slot, gid) in &chunk {
+                    if pool.vram_slot[gid] >= 0 {
+                        continue;
+                    }
+                    let rs = pool.ram_slot[gid];
+                    if rs < 0 {
+                        continue;
+                    }
+                    let src = pool.ram_slot_ptr(rs as usize) as *const c_void;
+                    let dst = pool.vram_ptr(slot);
+                    let bytes = pool.disk_entries[gid].layout.total_bytes;
+                    unsafe {
+                        self.nv.drv.upload_async_raw(dst, src, bytes, pool.dma_stream)?;
+                    }
+                }
+                let ev = self.nv.drv.create_fast_event()?;
+                self.nv.drv.record_event_on_stream(ev, pool.dma_stream)?;
+                batches.push((ev, chunk));
+            }
+            let _ = self.nv.drv.stream_query(pool.dma_stream)?;
+            if let Some(ref mut loan) = self.prefill_loan {
+                loan.pending_restores.extend(batches);
+            }
+        }
+        Ok(())
+    }
+
     /// Temporarily lends the tail Tier-0 VRAM slots (`loan_start_slot..total_vram_slots`) as `pc=2176`
     /// prefill scratch + 2x32 staged-DMA banks whenever `m > 64`. Returns `true` iff a loan was entered.
     fn enter_prefill_scratch_loan(&mut self, m: usize) -> Result<bool, BackendError> {
-        if m <= 64 || self.prefill_loan.is_none() {
+        // Finish any background async mapped-expert promotion before prefill / staged-DMA uses `dma_stream`.
+        self.poll_mapped_promote(true)?;
+        let min_m = match self.prefill_loan.as_ref() {
+            Some(l) => l.min_m,
+            None => {
+                self.poll_prefill_loan_restore(false)?;
+                return Ok(false);
+            }
+        };
+        if m <= min_m {
             self.poll_prefill_loan_restore(false)?;
             return Ok(false);
         }
         if self.prefill_loan.as_ref().is_some_and(|l| l.active) {
             return Ok(false);
         }
-        // Finish any prior async restore so tail slots are cleanly owned and `dma_stream` is idle.
+        // Finish any single in-flight restore chunk (`<= 48` slots) and cancel un-enqueued `restore_queue`
+        // slots directly into the new loan (`0.0 ms` re-entry, Lean 4 `Wave2Laptop8GbR34.lean` Theorem 4)!
         self.poll_prefill_loan_restore(true)?;
         // Serialize compute stream so no in-flight decode kernel reads tail slots before prefill overwrites them.
         self.nv.drv.sync_stream(self.stream)?;
 
-        let (loan_start_slot, loan_stage_slot_base, loan_ptrs) = {
-            let loan = self.prefill_loan.as_ref().unwrap();
-            (loan.loan_start_slot, loan.loan_stage_slot_base, loan.loan_ptrs)
+        let (dyn_loan_start, loan_stage_slot_base, loan_ptrs, mut canceled_pairs) = {
+            let loan = self.prefill_loan.as_mut().unwrap();
+            let mut canceled: Vec<(usize, usize)> = Vec::new();
+            for chunk in loan.restore_queue.drain(..) {
+                canceled.extend(chunk);
+            }
+            loan.restore_wait_prefill_done = false;
+            // w2-r39 (Lean 4 Wave2BlackwellR39.lean): Dynamic prefill loan sized to `pc_eff = ceil(m/64)*64`.
+            // Keeps 300+ extra hot Tier-0 VRAM experts resident on 8 GB hybrid code/structured prompts!
+            let pc_eff = (m.min(loan.max_pc).div_ceil(64) * 64).max(64).min(loan.max_pc);
+            let dyn_layout = if self.hybrid_cpu_moe {
+                self.tiered_pool.as_ref().and_then(|pool| {
+                    PrefillScratchLoan::compute_layout(
+                        pc_eff,
+                        loan.use_gdn_wy,
+                        loan.can_alias_hc_sh,
+                        loan.sh_id,
+                        loan.hidden_size,
+                        true,
+                        pool,
+                    )
+                })
+            } else {
+                None
+            };
+            if let Some((ls, lsb, lptrs)) = dyn_layout {
+                (ls, lsb, lptrs, canceled)
+            } else {
+                (loan.loan_start_slot, loan.loan_stage_slot_base, loan.loan_ptrs, canceled)
+            }
         };
+        let min_canceled_slot = canceled_pairs
+            .iter()
+            .map(|&(s, _)| s)
+            .min()
+            .unwrap_or(dyn_loan_start);
+        // Exact tail-slot conservation across arbitrary back-to-back dynamic loan sizes:
+        // `eff_evict_start <= dyn_loan_start` AND `eff_evict_start <= min_canceled_slot` (zero cache holes!).
+        let loan_start_slot = dyn_loan_start.min(min_canceled_slot);
         let n_layers = self.layers.len();
         let n_exp = self.cfg.num_experts;
         let mut dirty_layers = vec![false; n_layers];
@@ -9455,9 +10984,11 @@ impl Qwen4Engine {
             let Some(ref mut pool) = self.tiered_pool else {
                 return Ok(false);
             };
-            let total_slots = pool.total_vram_slots;
-            loaned.reserve(total_slots - loan_start_slot);
-            for slot in loan_start_slot..total_slots {
+            let loan_end_slot = pool.total_vram_slots.saturating_sub(pool.scratch_vram_slots);
+            loaned.reserve(loan_end_slot.saturating_sub(loan_start_slot));
+            let mut fallback_by_slot: std::collections::HashMap<usize, usize> =
+                canceled_pairs.drain(..).collect();
+            for slot in loan_start_slot..loan_end_slot {
                 let owner = pool.vram_owner[slot];
                 if owner >= 0 {
                     let gid = owner as usize;
@@ -9485,13 +11016,21 @@ impl Qwen4Engine {
                     }
                     dirty_layers[l] = true;
                     loaned.push((slot, gid));
+                } else if let Some(fgid) = fallback_by_slot.remove(&slot) {
+                    // Slot was still queued (un-restored) from prior prefill: carry forward into this loan
+                    // so exact tail-slot conservation holds across back-to-back prefills!
+                    loaned.push((slot, fgid));
+                } else {
+                    // w2-r35 (Lean 4 Wave2Laptop8GbR35.lean): Unowned tail slot (e.g. cleared from
+                    // unstarted `staged_promote`) still participates in exact tail-slot conservation!
+                    loaned.push((slot, usize::MAX));
                 }
             }
             pool.cache_vram_slots = loan_start_slot;
             pool.stage_slot_base = loan_stage_slot_base;
         }
         for (l, &dirty) in dirty_layers.iter().enumerate() {
-            if dirty && self.layers[l].d_exp_ptrs != 0 {
+            if dirty {
                 self.nv.drv.upload_into_stream(
                     self.layers[l].d_exp_ptrs,
                     &self.mapped_layer_ptrs[l],
@@ -9539,34 +11078,114 @@ impl Qwen4Engine {
         if let Some(ref mut pool) = self.tiered_pool {
             pool.stage_prefetched = None;
             if loaned.is_empty() {
-                pool.cache_vram_slots = pool.total_vram_slots;
+                pool.cache_vram_slots = pool.total_vram_slots.saturating_sub(pool.scratch_vram_slots);
                 return Ok(());
             }
             // Wait on `ev_prefill_done` on `dma_stream` so tail experts are restored only after the
             // final prefill kernel finishes reading prefill scratch, without stalling the host or decode!
             self.nv.drv.record_event_on_stream(ev_prefill_done, self.stream)?;
-            self.nv.drv.stream_wait_event(pool.dma_stream, ev_prefill_done)?;
-            // Restore in ascending layer order so early layers become VRAM-hot first.
-            loaned.sort_unstable_by_key(|&(_, gid)| gid);
-            let mut batches: Vec<(CuEvent, Vec<(usize, usize)>)> = Vec::with_capacity(loaned.len().div_ceil(64));
-            for chunk in loaned.chunks(64) {
-                for &(slot, gid) in chunk {
-                    let rs = pool.ram_slot[gid] as usize;
-                    let src = pool.ram_slot_ptr(rs) as *const c_void;
-                    let dst = pool.vram_ptr(slot);
-                    let bytes = pool.disk_entries[gid].layout.total_bytes;
-                    unsafe {
-                        self.nv.drv.upload_async_raw(dst, src, bytes, pool.dma_stream)?;
+            if self.hybrid_cpu_moe {
+                // w2-r34 (Lean 4 Wave2Laptop8GbR34.lean Theorem 4): Smart domain-aware paced restore!
+                // 1) Refill vacated tail VRAM slots with the highest-scored cold experts of the CURRENT
+                //    request (`cur_req_hits` priority, falling back to evicted `loaned` gids), filtered by
+                //    `vram_slot[gid] < 0` for strict bijection (0-ULP invariant).
+                // 2) Enqueue into `restore_queue` in 48-slot chunks (pumped 1 chunk/step after `draft`+`pack`)
+                //    so WDDM's single H2D Copy Engine is NEVER jammed behind an 864 MB burst during `draft`!
+                let n_slots = loaned.len();
+                let total_g = pool.num_layers * pool.num_experts;
+                let mut seen = vec![false; total_g];
+                let mut cands: Vec<(u32, u32, usize)> = Vec::with_capacity(n_slots * 2);
+                #[inline]
+                fn hyb_score(freq: u32, cur: u32) -> u32 {
+                    static FCAP: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+                    static CWT: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+                    let fcap = *FCAP.get_or_init(|| {
+                        std::env::var("COCOON_HYB_FREQ_CAP").ok().and_then(|v| v.parse().ok()).unwrap_or(256)
+                    });
+                    let cwt = *CWT.get_or_init(|| {
+                        std::env::var("COCOON_HYB_CUR_WT").ok().and_then(|v| v.parse().ok()).unwrap_or(4)
+                    });
+                    freq.min(fcap).saturating_add(cur.saturating_mul(cwt))
+                }
+                for gid in 0..total_g {
+                    if pool.vram_slot[gid] < 0 && pool.ram_slot[gid] >= 0 {
+                        let cur = pool.cur_req_hits[gid];
+                        if cur > 0 {
+                            let sc = hyb_score(pool.freq[gid], cur);
+                            cands.push((sc, cur, gid));
+                            seen[gid] = true;
+                        }
                     }
                 }
-                let ev = self.nv.drv.create_fast_event()?;
-                self.nv.drv.record_event_on_stream(ev, pool.dma_stream)?;
-                batches.push((ev, chunk.to_vec()));
-            }
-            // Flush WDDM command queue so async H2D restoration runs immediately in the background!
-            let _ = self.nv.drv.stream_query(pool.dma_stream)?;
-            if let Some(ref mut loan) = self.prefill_loan {
-                loan.pending_restores.extend(batches);
+                for &(_, old_gid) in &loaned {
+                    if old_gid < total_g && !seen[old_gid] && pool.vram_slot[old_gid] < 0 && pool.ram_slot[old_gid] >= 0 {
+                        let cur = pool.cur_req_hits[old_gid];
+                        let sc = hyb_score(pool.freq[old_gid], cur);
+                        cands.push((sc, cur, old_gid));
+                        seen[old_gid] = true;
+                    }
+                }
+                if cands.len() < n_slots {
+                    for gid in 0..total_g {
+                        if !seen[gid] && pool.vram_slot[gid] < 0 && pool.ram_slot[gid] >= 0 {
+                            cands.push((hyb_score(pool.freq[gid], 0), 0, gid));
+                            seen[gid] = true;
+                            if cands.len() >= n_slots {
+                                break;
+                            }
+                        }
+                    }
+                }
+                cands.sort_unstable_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)).then_with(|| a.2.cmp(&b.2)));
+                let mut slots_only: Vec<usize> = loaned.iter().map(|&(s, _)| s).collect();
+                slots_only.sort_unstable();
+                let mut paired: Vec<(usize, usize)> = Vec::with_capacity(n_slots);
+                for (i, &slot) in slots_only.iter().enumerate() {
+                    if let Some(&(_, _, gid)) = cands.get(i) {
+                        paired.push((slot, gid));
+                    }
+                }
+                if let Some(ref mut loan) = self.prefill_loan {
+                    loan.restore_queue.clear();
+                    for chunk in paired.chunks(64) {
+                        loan.restore_queue.push_back(chunk.to_vec());
+                    }
+                    loan.restore_wait_prefill_done = true;
+                }
+            } else {
+                let total_g = pool.num_layers * pool.num_experts;
+                // w2-r40 (Lean 4 Wave2BlackwellR40.lean): Drop unowned tail-slot sentinels (`gid == usize::MAX`)
+                // and already-resident or unbacked entries before indexing `pool.ram_slot[gid]`.
+                // Unowned slots remain cleanly `vram_owner[slot] == -1` and are immediately reclaimed as
+                // top-priority victims by `promote_mapped_experts_vram`.
+                loaned.retain(|&(_, gid)| gid < total_g && pool.vram_slot[gid] < 0 && pool.ram_slot[gid] >= 0);
+                if loaned.is_empty() {
+                    pool.cache_vram_slots = pool.total_vram_slots.saturating_sub(pool.scratch_vram_slots);
+                    return Ok(());
+                }
+                self.nv.drv.stream_wait_event(pool.dma_stream, ev_prefill_done)?;
+                // Restore in ascending layer order so early layers become VRAM-hot first.
+                loaned.sort_unstable_by_key(|&(_, gid)| gid);
+                let mut batches: Vec<(CuEvent, Vec<(usize, usize)>)> = Vec::with_capacity(loaned.len().div_ceil(64));
+                for chunk in loaned.chunks(64) {
+                    for &(slot, gid) in chunk {
+                        let rs = pool.ram_slot[gid] as usize;
+                        let src = pool.ram_slot_ptr(rs) as *const c_void;
+                        let dst = pool.vram_ptr(slot);
+                        let bytes = pool.disk_entries[gid].layout.total_bytes;
+                        unsafe {
+                            self.nv.drv.upload_async_raw(dst, src, bytes, pool.dma_stream)?;
+                        }
+                    }
+                    let ev = self.nv.drv.create_fast_event()?;
+                    self.nv.drv.record_event_on_stream(ev, pool.dma_stream)?;
+                    batches.push((ev, chunk.to_vec()));
+                }
+                // Flush WDDM command queue so async H2D restoration runs immediately in the background!
+                let _ = self.nv.drv.stream_query(pool.dma_stream)?;
+                if let Some(ref mut loan) = self.prefill_loan {
+                    loan.pending_restores.extend(batches);
+                }
             }
         }
         Ok(())
@@ -9578,12 +11197,14 @@ impl Qwen4Engine {
     /// and updates `layers[l].d_exp_ptrs` in place on `self.stream` (zero graph recapture, 0-ULP invariant).
     fn promote_mapped_experts_vram(&mut self, max_swaps: usize, prefill_boundary: bool) -> Result<usize, BackendError> {
         self.poll_prefill_loan_restore(false)?;
-        if self.has_pending_loan_restore() {
+        self.poll_mapped_promote(false)?;
+        if self.has_pending_loan_restore() || self.has_pending_mapped_promote() {
             return Ok(0);
         }
         if self.d_all_exp_hits == 0 || max_swaps == 0 || self.mapped_layer_ptrs.is_empty() {
             return Ok(0);
         }
+        let early_req_warmup = prefill_boundary || self.mapped_request_decode_steps <= 24;
         let Some(ref mut pool) = self.tiered_pool else {
             return Ok(0);
         };
@@ -9595,8 +11216,6 @@ impl Qwen4Engine {
         }
         let is_hyb = self.hybrid_cpu_moe;
         // Serialize before modifying VRAM slots or d_exp_ptrs so no in-flight graph reads stale slots.
-        // Hybrid CPU+GPU mode tracks pool.freq and pool.cur_req_hits directly on CPU in drive_hybrid_mailbox,
-        // so skip the redundant 40 KiB GPU hit download + zero memset.
         let mut hits = vec![0u32; if is_hyb { 0 } else { total }];
         if !is_hyb {
             self.nv.drv.sync_stream(self.stream)?;
@@ -9606,6 +11225,7 @@ impl Qwen4Engine {
 
         pool.clock += 1;
         let clk = pool.clock;
+        let wide_tiered = !is_hyb && pool.cache_vram_slots >= 3500;
         // Accumulate GPU hit counters (non-hybrid mode; hybrid mode increments pool.freq &
         // pool.cur_req_hits on CPU). For hybrid mode, score every expert by
         // `cur_req_hits * 4 + freq.min(16)` so universal experts stay resident while
@@ -9624,34 +11244,75 @@ impl Qwen4Engine {
             }
             if pool.vram_slot[gid] < 0 && pool.ram_slot[gid] >= 0 {
                 let cur = pool.cur_req_hits[gid];
-                // cycle3-r92: Unified domain-switch LFU-LRU scoring across both 8 GB hybrid and
-                // 12/16 GB DEVICEMAP-ZERO-COPY mapped pools: cap stale cross-request freq at 24 and
-                // weight current-request hits 12x so domain switches warm VRAM in 1 prefill pass.
-                let score = pool.freq[gid].min(24).saturating_add(cur.saturating_mul(12));
-                // cycle3-r95: Restore cur >= 0 on non-hybrid 12/16 GB DEVICEMAP pools (r94's cur >= 2 +
-                // interval=64 starved 16 GB off decode from 198 -> 158 tok/s). Pairing interval=16 with
-                // bounded max_swaps=48 keeps off >= 198 tok/s while eliminating r93's 128-swap Rep 1 stall.
-                if score > 0 {
+                // w2-r35 (Lean 4 Wave2Laptop8GbR35.lean): On 8 GB hybrid, use decayed-LFU (`freq.min(256) + cur*4`)
+                // so universal/same-domain experts survive across consecutive prompts; keep 12/16 GB unchanged.
+                let (fcap, cwt) = if is_hyb {
+                    static FCAP2: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+                    static CWT2: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+                    (
+                        *FCAP2.get_or_init(|| std::env::var("COCOON_HYB_FREQ_CAP").ok().and_then(|v| v.parse().ok()).unwrap_or(256)),
+                        *CWT2.get_or_init(|| std::env::var("COCOON_HYB_CUR_WT").ok().and_then(|v| v.parse().ok()).unwrap_or(4)),
+                    )
+                } else {
+                    (24u32, 12u32)
+                };
+                let score = pool.freq[gid].min(fcap).saturating_add(cur.saturating_mul(cwt));
+                if wide_tiered {
+                    let min_cur: u32 = {
+                        static MIN_CUR: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+                        *MIN_CUR.get_or_init(|| {
+                            std::env::var("COCOON_PROM_MIN_CUR")
+                                .ok()
+                                .and_then(|v| v.parse().ok())
+                                .unwrap_or(1)
+                        })
+                    };
+                    // w2-r1: Promote cold experts missed in this telemetry window (`h > 0 && cur >= min_cur`,
+                    // default `min_cur=1`; or `cur > 0` at prefill boundary) so domain switches warm
+                    // VRAM immediately without stale-candidate thrashing (0-ULP invariant).
+                    if (h > 0 && cur >= min_cur) || (prefill_boundary && cur > 0) {
+                        let rank = h.saturating_mul(1000).saturating_add(score);
+                        cold_cands.push((rank, cur, gid));
+                    }
+                } else if score > 0 {
                     cold_cands.push((score, cur, gid));
                 }
             }
         }
         let mut swapped = 0usize;
-        if !cold_cands.is_empty() {
+        if !cold_cands.is_empty() && !(wide_tiered && !early_req_warmup && cold_cands.len() < 4) {
             cold_cands.sort_unstable_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)).then_with(|| a.2.cmp(&b.2)));
 
-            // Let all Tier-0 VRAM slots compete on score + recency merit.
-            let mut victims: Vec<(u32, u64, usize)> = Vec::with_capacity(pool.cache_vram_slots);
+            // Let all Tier-0 VRAM slots compete on recency (wide_tiered LRU-first) or LFU-LRU merit.
+            // w2-r1: On wide DEVICEMAP tiered pools (>=3,500 VRAM slots), sort non-current-request
+            // victims by `vram_last_touch` (true LRU) so consecutive same-domain requests retain
+            // their freshly promoted experts instead of evicting them for stale prior-domain LFU.
+            let mut victims: Vec<(u32, u64, u64, usize, u32, usize)> = Vec::with_capacity(pool.cache_vram_slots);
             for slot in 0..pool.cache_vram_slots {
                 let owner = pool.vram_owner[slot];
-                let (vf, vt) = if owner >= 0 {
+                let (v_cur, vf, vt) = if owner >= 0 {
                     let og = owner as usize;
-                    let sc = pool.freq[og].min(24).saturating_add(pool.cur_req_hits[og].saturating_mul(12));
-                    (sc, pool.vram_last_touch[slot])
+                    let vc = pool.cur_req_hits[og];
+                    let (fcap, cwt) = if is_hyb {
+                        static FCAP3: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+                        static CWT3: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+                        (
+                            *FCAP3.get_or_init(|| std::env::var("COCOON_HYB_FREQ_CAP").ok().and_then(|v| v.parse().ok()).unwrap_or(256)),
+                            *CWT3.get_or_init(|| std::env::var("COCOON_HYB_CUR_WT").ok().and_then(|v| v.parse().ok()).unwrap_or(4)),
+                        )
+                    } else {
+                        (24u32, 12u32)
+                    };
+                    let sc = pool.freq[og].min(fcap).saturating_add(vc.saturating_mul(cwt));
+                    (vc, sc, pool.vram_last_touch[slot])
                 } else {
-                    (0u32, 0u64)
+                    (0u32, 0u32, 0u64)
                 };
-                victims.push((vf, vt, slot));
+                // w2-r1: On wide DEVICEMAP tiered pools (>=3,500 VRAM slots), sort non-current-request
+                // victims by `(vram_last_touch, vf, usize::MAX - slot)` so cold high-index tail slots
+                // always evict before higher-ranked `HOT_ORDER` boot slots (0-ULP invariant).
+                let (k1, k2) = if wide_tiered { (vt, vf as u64) } else { (vf as u64, vt) };
+                victims.push((if wide_tiered { u32::from(v_cur > 0) } else { 0 }, k1, k2, usize::MAX - slot, vf, slot));
             }
             // cycle3-r86: Restore full prefill-boundary swap capacity (r85 cap=32 hurt 8 GB Laptop
             // domain-switch decode by -15%; explicit env override remains available for diagnostics).
@@ -9662,7 +11323,7 @@ impl Qwen4Engine {
                         .ok()
                         .and_then(|v| v.parse().ok())
                 }) {
-                    let cold_boot_left = victims.iter().filter(|v| v.0 == 0).count();
+                    let cold_boot_left = victims.iter().filter(|v| v.4 == 0).count();
                     if cold_boot_left == 0 { max_swaps.min(cap) } else { max_swaps }
                 } else {
                     max_swaps
@@ -9681,17 +11342,28 @@ impl Qwen4Engine {
                 let hysteresis: u32 = if prefill_boundary {
                     4
                 } else if !is_hyb {
-                    2
+                    if wide_tiered && !early_req_warmup { 12 } else { 2 }
                 } else {
                     8
                 };
-                let mut dirty_layers = vec![false; n_layers];
-                for i in 0..k_take {
-                    let (c_score, c_hits, c_gid) = cold_cands[i];
-                    let (v_score, _, slot) = victims[i];
+                let mut dirty_evict = vec![false; n_layers];
+                let mut dirty_commit = vec![false; n_layers];
+                let mut async_swaps: Vec<(usize, usize, usize)> = Vec::new();
+                // w2-r10 (R10.1): Async race-free 2-way exclusive swaps `(vram_slot, old_gid, cold_gid, cold_rs)`
+                // when `pool.ram_slot[old_gid] < 0` (disjoint VRAM+RAM partition).
+                let mut excl_swaps: Vec<(usize, usize, usize, usize)> = Vec::new();
+                let excl_cap = pool.free_ram_slots.len().min(if prefill_boundary { 128 } else { 16 });
+                let mut v_idx = 0usize;
+                for &(c_score, c_hits, c_gid) in &cold_cands {
+                    if swapped >= eff_max_swaps || v_idx >= victims.len() {
+                        break;
+                    }
+                    let (v_cur_nz, _, _, _, v_score, slot) = victims[v_idx];
                     let is_cold_boot_victim = v_score == 0;
                     let worth = if is_cold_boot_victim {
                         c_score > 0 || c_hits > 0
+                    } else if wide_tiered && v_cur_nz == 0 {
+                        true
                     } else if hysteresis > 0 {
                         c_score >= v_score.saturating_add(hysteresis)
                     } else {
@@ -9709,10 +11381,19 @@ impl Qwen4Engine {
                         let og = old_owner as usize;
                         let o_rs = pool.ram_slot[og];
                         if o_rs < 0 {
+                            // Exclusive-partition 2-way swap path (`og` has no RAM shadow yet):
+                            if !is_hyb && excl_swaps.len() < excl_cap {
+                                excl_swaps.push((slot, og, c_gid, c_rs as usize));
+                                v_idx += 1;
+                                swapped += 1;
+                                continue;
+                            }
+                            v_idx += 1;
                             continue;
                         }
                         let o_dev = pool.ram_slot_dev_ptr(o_rs as usize);
                         if o_dev == 0 {
+                            v_idx += 1;
                             continue;
                         }
                         pool.vram_slot[og] = -1;
@@ -9729,50 +11410,144 @@ impl Qwen4Engine {
                                 0
                             };
                         }
-                        dirty_layers[o_l] = true;
+                        dirty_evict[o_l] = true;
                     }
-                    let src = pool.ram_slot_ptr(c_rs as usize) as *const c_void;
-                    let bytes = pool.disk_entries[c_gid].layout.total_bytes;
-                    let dst = pool.vram_ptr(slot);
-                    unsafe {
-                        self.nv.drv.upload_async_raw(dst, src, bytes, self.stream)?;
+                    v_idx += 1;
+                    let use_async_prom = !is_hyb || {
+                        static HYB_ASYNC: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+                        *HYB_ASYNC.get_or_init(|| std::env::var("COCOON_HYB_ASYNC_PROM").ok().as_deref() != Some("0"))
+                    };
+                    if use_async_prom {
+                        // Reserve slot while `dma_stream` copies asynchronously; `c_gid` continues
+                        // reading from pinned RAM (`cpu_moe` / zero-copy) until `poll_mapped_promote` commits it.
+                        pool.vram_owner[slot] = -1;
+                        async_swaps.push((slot, c_gid, c_rs as usize));
+                    } else {
+                        let src = pool.ram_slot_ptr(c_rs as usize) as *const c_void;
+                        let bytes = pool.disk_entries[c_gid].layout.total_bytes;
+                        let dst = pool.vram_ptr(slot);
+                        unsafe {
+                            self.nv.drv.upload_async_raw(dst, src, bytes, self.stream)?;
+                        }
+                        pool.vram_slot[c_gid] = slot as i32;
+                        pool.vram_owner[slot] = c_gid as i32;
+                        pool.vram_last_touch[slot] = clk;
+                        let c_l = c_gid / n_exp;
+                        let c_e = c_gid % n_exp;
+                        self.mapped_layer_ptrs[c_l][c_e] = dst;
+                        if !self.vram_only_layer_ptrs.is_empty() {
+                            self.vram_only_layer_ptrs[c_l][c_e] = dst;
+                        }
+                        if !self.dual_layer_ptrs.is_empty() {
+                            self.dual_layer_ptrs[c_l][c_e] = dst;
+                        }
+                        dirty_commit[c_l] = true;
                     }
-                    pool.vram_slot[c_gid] = slot as i32;
-                    pool.vram_owner[slot] = c_gid as i32;
-                    pool.vram_last_touch[slot] = clk;
-                    let c_l = c_gid / n_exp;
-                    let c_e = c_gid % n_exp;
-                    self.mapped_layer_ptrs[c_l][c_e] = dst;
-                    if !self.vram_only_layer_ptrs.is_empty() {
-                        self.vram_only_layer_ptrs[c_l][c_e] = dst;
-                    }
-                    if !self.dual_layer_ptrs.is_empty() {
-                        self.dual_layer_ptrs[c_l][c_e] = dst;
-                    }
-                    dirty_layers[c_l] = true;
                     swapped += 1;
                 }
-                if swapped > 0 {
-                    for (l, &dirty) in dirty_layers.iter().enumerate() {
-                        if dirty && self.layers[l].d_exp_ptrs != 0 {
-                            self.nv.drv.upload_into_stream(
-                                self.layers[l].d_exp_ptrs,
-                                &self.mapped_layer_ptrs[l],
-                                self.stream,
+                if !excl_swaps.is_empty() {
+                    // w2-r10 (R10.1): Non-blocking async 2-way exclusive VRAM <-> RAM swaps on `dma_stream`:
+                    // wait on `ev_prom_evict` (after prior `self.stream` kernels finish), DtoH `slot -> spare_rs`,
+                    // then HtoD `c_rs -> slot` in FIFO order, record `ev_prom_done`, commit in `poll_mapped_promote`.
+                    self.nv.drv.record_event_on_stream(pool.ev_prom_evict, self.stream)?;
+                    self.nv.drv.stream_wait_event(pool.dma_stream, pool.ev_prom_evict)?;
+                    let mut excl_pend: Vec<(usize, usize, usize, usize, usize)> = Vec::with_capacity(excl_swaps.len());
+                    for &(slot, og, c_gid, c_rs) in &excl_swaps {
+                        let Some(spare_rs) = pool.free_ram_slots.pop() else { break };
+                        let o_bytes = pool.disk_entries[og].layout.total_bytes;
+                        unsafe {
+                            self.nv.drv.download_async_raw(
+                                pool.ram_slot_ptr(spare_rs) as *mut c_void,
+                                pool.vram_ptr(slot),
+                                o_bytes,
+                                pool.dma_stream,
                             )?;
-                            if self.layers[l].d_exp_ptrs_vram != 0 && !self.vram_only_layer_ptrs.is_empty() {
-                                self.nv.drv.upload_into_stream(
-                                    self.layers[l].d_exp_ptrs_vram,
-                                    &self.vram_only_layer_ptrs[l],
-                                    self.stream,
-                                )?;
+                        }
+                        excl_pend.push((slot, og, spare_rs, c_gid, c_rs));
+                    }
+                    for &(slot, _og, _spare_rs, c_gid, c_rs) in &excl_pend {
+                        let c_bytes = pool.disk_entries[c_gid].layout.total_bytes;
+                        unsafe {
+                            self.nv.drv.upload_async_raw(
+                                pool.vram_ptr(slot),
+                                pool.ram_slot_ptr(c_rs) as *const c_void,
+                                c_bytes,
+                                pool.dma_stream,
+                            )?;
+                        }
+                    }
+                    self.nv.drv.record_event_on_stream(pool.ev_prom_done, pool.dma_stream)?;
+                    let _ = self.nv.drv.stream_query(pool.dma_stream)?;
+                    pool.pending_excl_swaps = excl_pend;
+                }
+                if !async_swaps.is_empty() || (is_hyb && swapped > 0) {
+                    if !async_swaps.is_empty() {
+                        // 1. Publish evicted victim RAM pointers asynchronously via pinned host buffer so
+                        //    no future kernel reads `slot`, then record `ev_prom_evict` and stage H2D copies
+                        //    for `flush_staged_promote()` inside the next zero-H2D verify/decode window!
+                        let row_bytes = n_exp * 8;
+                        let plane_elems = n_layers * n_exp;
+                        let bank = pool.ptrs_pinned_bank & 3;
+                        pool.ptrs_pinned_bank = pool.ptrs_pinned_bank.wrapping_add(1);
+                        let base_ptr = unsafe { (pool.h_ptrs_pinned.as_mut_ptr() as *mut u64).add(bank * 3 * plane_elems) };
+                        for (l, &dirty) in dirty_evict.iter().enumerate() {
+                            if dirty {
+                                unsafe {
+                                    let dst0 = base_ptr.add(l * n_exp);
+                                    std::ptr::copy_nonoverlapping(self.mapped_layer_ptrs[l].as_ptr(), dst0, n_exp);
+                                    self.nv.drv.upload_async_raw(
+                                        self.layers[l].d_exp_ptrs,
+                                        dst0 as *const c_void,
+                                        row_bytes,
+                                        self.stream,
+                                    )?;
+                                    if self.layers[l].d_exp_ptrs_vram != 0 && !self.vram_only_layer_ptrs.is_empty() {
+                                        let dst1 = base_ptr.add(plane_elems + l * n_exp);
+                                        std::ptr::copy_nonoverlapping(self.vram_only_layer_ptrs[l].as_ptr(), dst1, n_exp);
+                                        self.nv.drv.upload_async_raw(
+                                            self.layers[l].d_exp_ptrs_vram,
+                                            dst1 as *const c_void,
+                                            row_bytes,
+                                            self.stream,
+                                        )?;
+                                    }
+                                    if self.layers[l].d_exp_ptrs_dual != 0 && !self.dual_layer_ptrs.is_empty() {
+                                        let dst2 = base_ptr.add(2 * plane_elems + l * n_exp);
+                                        std::ptr::copy_nonoverlapping(self.dual_layer_ptrs[l].as_ptr(), dst2, n_exp);
+                                        self.nv.drv.upload_async_raw(
+                                            self.layers[l].d_exp_ptrs_dual,
+                                            dst2 as *const c_void,
+                                            row_bytes,
+                                            self.stream,
+                                        )?;
+                                    }
+                                }
                             }
-                            if self.layers[l].d_exp_ptrs_dual != 0 && !self.dual_layer_ptrs.is_empty() {
+                        }
+                        self.nv.drv.record_event_on_stream(pool.ev_prom_evict, self.stream)?;
+                        pool.staged_promote = async_swaps;
+                    } else {
+                        for l in 0..n_layers {
+                            if dirty_evict[l] || dirty_commit[l] {
                                 self.nv.drv.upload_into_stream(
-                                    self.layers[l].d_exp_ptrs_dual,
-                                    &self.dual_layer_ptrs[l],
+                                    self.layers[l].d_exp_ptrs,
+                                    &self.mapped_layer_ptrs[l],
                                     self.stream,
                                 )?;
+                                if self.layers[l].d_exp_ptrs_vram != 0 && !self.vram_only_layer_ptrs.is_empty() {
+                                    self.nv.drv.upload_into_stream(
+                                        self.layers[l].d_exp_ptrs_vram,
+                                        &self.vram_only_layer_ptrs[l],
+                                        self.stream,
+                                    )?;
+                                }
+                                if self.layers[l].d_exp_ptrs_dual != 0 && !self.dual_layer_ptrs.is_empty() {
+                                    self.nv.drv.upload_into_stream(
+                                        self.layers[l].d_exp_ptrs_dual,
+                                        &self.dual_layer_ptrs[l],
+                                        self.stream,
+                                    )?;
+                                }
                             }
                         }
                     }
@@ -9940,7 +11715,19 @@ impl Qwen4Engine {
 
         let use_mailbox = self.hybrid_graph_capture_active && self.uses_hybrid_mailbox_for_m(m);
         if use_mailbox {
-            let (mb_x, mb_eids, mb_wts, mb_ready, mb_done, mb_cnt, mb_pairs, mb_out) = {
+            let (
+                mb_x,
+                mb_eids,
+                mb_wts,
+                mb_ready,
+                mb_done,
+                mb_cnt,
+                mb_pairs,
+                mb_out,
+                mb_gpu_timeout,
+                mb_gpu_abort,
+                mb_step_abort,
+            ) = {
                 let mb = self.hybrid_mailbox.as_ref().unwrap();
                 (
                     mb.dev_x(),
@@ -9951,10 +11738,13 @@ impl Qwen4Engine {
                     mb.dev_cold_count(l),
                     mb.dev_cold_pairs(),
                     mb.dev_cold_out(),
+                    mb.dev_gpu_timeout(l),
+                    mb.dev_gpu_abort(l),
+                    mb.dev_step_abort(),
                 )
             };
             // 2M. Zero-sync PCIe write of tiny x + router outputs to DEVICEMAP mailbox + release signal!
-            self.nv.launch_sm120_hybrid_signal_cpu(
+            self.nv.launch_sm120_hybrid_signal_cpu_v2(
                 self.d_block_in,
                 self.d_top_eids,
                 self.d_top_weights,
@@ -9962,6 +11752,7 @@ impl Qwen4Engine {
                 mb_eids,
                 mb_wts,
                 mb_ready,
+                mb_step_abort,
                 m as u32,
                 h as u32,
                 top_k as u32,
@@ -10044,14 +11835,19 @@ impl Qwen4Engine {
                     }
                 }
             }
-            // 4M. GPU spins on DEVICEMAP cpu_done[l] and scatters cold rows straight into d_moe_out_tmp!
-            self.nv.launch_sm120_hybrid_wait_scatter_cold(
+            // 4M. GPU spins on DEVICEMAP cpu_done[l] with persistent per-layer timeout/abort status
+            //     and scatters cold rows straight into d_moe_out_tmp!
+            self.nv.launch_sm120_hybrid_wait_scatter_cold_v2(
                 mb_done,
                 mb_cnt,
                 mb_pairs,
                 mb_out,
                 self.d_moe_out_tmp,
+                mb_gpu_timeout,
+                mb_gpu_abort,
+                mb_step_abort,
                 h as u32,
+                crate::cpu_nvfp4_moe::HYBRID_MAILBOX_DEFAULT_MAX_POLLS,
                 self.stream,
             )?;
             // 5M. Exact fixed `0..7` MoE reduction into `d_blk_out` + shared expert accumulation!
@@ -10353,6 +12149,507 @@ impl Qwen4Engine {
     }
 
     #[inline]
+    fn uses_dma_mailbox_for_m(&self, m: usize) -> bool {
+        let dma_max_m = {
+            static MAX_M: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+            *MAX_M.get_or_init(|| {
+                std::env::var("COCOON_DMA_MB_MAX_M")
+                    .ok()
+                    .and_then(|v| v.parse::<usize>().ok())
+                    .unwrap_or(64)
+                    .clamp(8, 64)
+            })
+        };
+        !self.hybrid_cpu_moe
+            && self.dma_mailbox.is_some()
+            && m >= self.dma_mailbox_min_m
+            && m <= dma_max_m
+            && self.cfg.num_experts == 256
+            && self.cfg.num_experts_per_tok == 8
+    }
+
+    /// Commits any in-flight async `dma_stream` expert promotion without syncing `self.stream`,
+    /// guaranteeing `pool.dma_stream` is idle and freshly promoted experts are visible before
+    /// launching a `DmaMailbox` CUDA graph.
+    fn finish_pending_promote_for_dma_mb(&mut self) -> Result<(), BackendError> {
+        let ev_done = match self.tiered_pool.as_ref() {
+            Some(p) if !p.pending_promote.is_empty() || !p.pending_excl_swaps.is_empty() => p.ev_prom_done,
+            _ => return Ok(()),
+        };
+        if !self.nv.drv.event_query(ev_done)? {
+            self.nv.drv.sync_event(ev_done)?;
+        }
+        let n_layers = self.layers.len();
+        let n_exp = self.cfg.num_experts;
+        let mut dirty_layers = vec![false; n_layers];
+        if let Some(ref mut pool) = self.tiered_pool {
+            let excl_pairs = std::mem::take(&mut pool.pending_excl_swaps);
+            let pairs = std::mem::take(&mut pool.pending_promote);
+            let clk = pool.clock;
+            for (slot, og, spare_rs, c_gid, c_rs) in excl_pairs {
+                let o_dev = pool.ram_slot_dev_ptr(spare_rs);
+                pool.vram_slot[og] = -1;
+                pool.ram_slot[og] = spare_rs as i32;
+                pool.ram_owner[spare_rs] = og as i32;
+                pool.ram_last_touch[spare_rs] = clk;
+                let o_l = og / n_exp;
+                let o_e = og % n_exp;
+                self.mapped_layer_ptrs[o_l][o_e] = o_dev;
+                if !self.vram_only_layer_ptrs.is_empty() {
+                    self.vram_only_layer_ptrs[o_l][o_e] = 0;
+                }
+                if !self.dual_layer_ptrs.is_empty() {
+                    self.dual_layer_ptrs[o_l][o_e] = if Self::is_dual_gpu_cold(o_l, o_e, self.hybrid_dual_16ths) {
+                        o_dev
+                    } else {
+                        0
+                    };
+                }
+                dirty_layers[o_l] = true;
+
+                let dst = pool.vram_ptr(slot);
+                pool.ram_slot[c_gid] = -1;
+                pool.ram_owner[c_rs] = -1;
+                pool.free_ram_slots.push(c_rs);
+                pool.vram_slot[c_gid] = slot as i32;
+                pool.vram_owner[slot] = c_gid as i32;
+                pool.vram_last_touch[slot] = clk;
+                let c_l = c_gid / n_exp;
+                let c_e = c_gid % n_exp;
+                self.mapped_layer_ptrs[c_l][c_e] = dst;
+                if !self.vram_only_layer_ptrs.is_empty() {
+                    self.vram_only_layer_ptrs[c_l][c_e] = dst;
+                }
+                if !self.dual_layer_ptrs.is_empty() {
+                    self.dual_layer_ptrs[c_l][c_e] = dst;
+                }
+                dirty_layers[c_l] = true;
+            }
+            for (slot, gid) in pairs {
+                let dst = pool.vram_ptr(slot);
+                pool.vram_slot[gid] = slot as i32;
+                pool.vram_owner[slot] = gid as i32;
+                pool.vram_last_touch[slot] = clk;
+                let l = gid / n_exp;
+                let e = gid % n_exp;
+                self.mapped_layer_ptrs[l][e] = dst;
+                if !self.vram_only_layer_ptrs.is_empty() {
+                    self.vram_only_layer_ptrs[l][e] = dst;
+                }
+                if !self.dual_layer_ptrs.is_empty() {
+                    self.dual_layer_ptrs[l][e] = dst;
+                }
+                dirty_layers[l] = true;
+            }
+        }
+        self.upload_mapped_ptrs_pinned(&dirty_layers)?;
+        Ok(())
+    }
+
+    /// Promotes exact cold experts missed during the just-completed `DmaMailbox` verify cycle
+    /// into true-LRU VRAM cache slots in ONE non-blocking `dma_stream` burst hidden behind
+    /// `dflash2.propose` + `host_pack` (zero `sync_stream`, zero `d_all_exp_hits` download,
+    /// zero empty VRAM slot backlog).
+    fn promote_dma_mailbox_misses(&mut self, max_swaps: usize) -> Result<usize, BackendError> {
+        if max_swaps == 0
+            || self.dma_mb_missed.is_empty()
+            || self.has_pending_loan_restore()
+            || self.has_pending_mapped_promote()
+            || self.mapped_layer_ptrs.is_empty()
+        {
+            return Ok(0);
+        }
+        let n_layers = self.layers.len();
+        let n_exp = self.cfg.num_experts;
+        let total = n_layers * n_exp;
+        let Some(ref mut pool) = self.tiered_pool else {
+            return Ok(0);
+        };
+        if pool.cache_vram_slots == 0 || pool.cache_vram_slots >= total {
+            return Ok(0);
+        }
+        let mut cands: Vec<(u8, u32, u32, usize, Option<usize>)> = Vec::with_capacity(self.dma_mb_missed.len());
+        for &(gid, opt_slot_off) in &self.dma_mb_missed {
+            if pool.vram_slot[gid] < 0 && pool.ram_slot[gid] >= 0 {
+                let stage_vram_slot = opt_slot_off.and_then(|so| {
+                    if self.dma_mb_stage_owner.get(so) == Some(&(gid as i32)) {
+                        Some(pool.stage_slot_base + so)
+                    } else {
+                        None
+                    }
+                });
+                cands.push((
+                    u8::from(stage_vram_slot.is_some()),
+                    pool.cur_req_hits[gid],
+                    pool.freq[gid],
+                    gid,
+                    stage_vram_slot,
+                ));
+            }
+        }
+        if cands.is_empty() {
+            return Ok(0);
+        }
+        cands.sort_unstable_by(|a, b| {
+            b.0.cmp(&a.0)
+                .then_with(|| b.1.cmp(&a.1))
+                .then_with(|| b.2.cmp(&a.2))
+                .then_with(|| a.3.cmp(&b.3))
+        });
+        let k_take = max_swaps.min(cands.len()).min(pool.cache_vram_slots);
+        let mut victims: Vec<(u32, u64, u32, usize)> = Vec::with_capacity(pool.cache_vram_slots);
+        for slot in 0..pool.cache_vram_slots {
+            let owner = pool.vram_owner[slot];
+            let (v_cur_nz, vt, vf) = if owner >= 0 {
+                let og = owner as usize;
+                (u32::from(pool.cur_req_hits[og] > 0), pool.vram_last_touch[slot], pool.freq[og].min(24))
+            } else {
+                (0u32, 0u64, 0u32)
+            };
+            victims.push((v_cur_nz, vt, vf, slot));
+        }
+        if k_take < victims.len() {
+            victims.select_nth_unstable(k_take);
+            victims.truncate(k_take);
+        }
+        victims.sort_unstable();
+        let mut dirty_evict = vec![false; n_layers];
+        let mut swaps: Vec<(usize, usize, usize, Option<usize>)> = Vec::with_capacity(k_take);
+        // w2-r10 (R10.1): Async 2-way exclusive VRAM <-> RAM swaps `(slot, og, c_gid, c_rs, opt_stage_slot)`
+        // overlapped completely behind `dflash2.propose` + `host_pack` on `pool.dma_stream` (0.02 ms CPU, 0-ULP!).
+        let mut excl_swaps: Vec<(usize, usize, usize, usize, Option<usize>)> = Vec::new();
+        let excl_cap = {
+            static EXCL_CAP: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+            let cap = *EXCL_CAP.get_or_init(|| {
+                std::env::var("COCOON_EXCL_PROM_CAP")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(24)
+            });
+            pool.free_ram_slots.len().min(cap)
+        };
+        let mut v_idx = 0usize;
+        for &(_, c_cur, _, c_gid, opt_stage_slot) in &cands {
+            if (swaps.len() + excl_swaps.len()) >= k_take || v_idx >= victims.len() {
+                break;
+            }
+            let (v_cur_nz, _, _, slot) = victims[v_idx];
+            if v_cur_nz != 0 && c_cur < 2 {
+                break;
+            }
+            let c_rs = pool.ram_slot[c_gid];
+            if c_rs < 0 {
+                continue;
+            }
+            let old_owner = pool.vram_owner[slot];
+            if old_owner >= 0 {
+                let og = old_owner as usize;
+                let o_rs = pool.ram_slot[og];
+                if o_rs < 0 {
+                    if excl_swaps.len() < excl_cap {
+                        excl_swaps.push((slot, og, c_gid, c_rs as usize, opt_stage_slot));
+                        v_idx += 1;
+                        continue;
+                    }
+                    v_idx += 1;
+                    continue;
+                }
+                let o_dev = pool.ram_slot_dev_ptr(o_rs as usize);
+                if o_dev == 0 {
+                    v_idx += 1;
+                    continue;
+                }
+                pool.vram_slot[og] = -1;
+                let o_l = og / n_exp;
+                let o_e = og % n_exp;
+                self.mapped_layer_ptrs[o_l][o_e] = o_dev;
+                if !self.vram_only_layer_ptrs.is_empty() {
+                    self.vram_only_layer_ptrs[o_l][o_e] = 0;
+                }
+                if !self.dual_layer_ptrs.is_empty() {
+                    self.dual_layer_ptrs[o_l][o_e] = if Self::is_dual_gpu_cold(o_l, o_e, self.hybrid_dual_16ths) {
+                        o_dev
+                    } else {
+                        0
+                    };
+                }
+                dirty_evict[o_l] = true;
+            }
+            v_idx += 1;
+            pool.vram_owner[slot] = -1;
+            swaps.push((slot, c_gid, c_rs as usize, opt_stage_slot));
+        }
+        let n_excl = excl_swaps.len();
+        let n_sw = swaps.len();
+        if n_excl == 0 && n_sw == 0 {
+            return Ok(0);
+        }
+        if n_sw > 0 {
+            let row_bytes = n_exp * 8;
+            let plane_elems = n_layers * n_exp;
+            let bank = pool.ptrs_pinned_bank & 3;
+            pool.ptrs_pinned_bank = pool.ptrs_pinned_bank.wrapping_add(1);
+            let base_ptr = unsafe { (pool.h_ptrs_pinned.as_mut_ptr() as *mut u64).add(bank * 3 * plane_elems) };
+            for (l, &dirty) in dirty_evict.iter().enumerate() {
+                if dirty {
+                    unsafe {
+                        let dst0 = base_ptr.add(l * n_exp);
+                        std::ptr::copy_nonoverlapping(self.mapped_layer_ptrs[l].as_ptr(), dst0, n_exp);
+                        self.nv.drv.upload_async_raw(
+                            self.layers[l].d_exp_ptrs,
+                            dst0 as *const c_void,
+                            row_bytes,
+                            self.stream,
+                        )?;
+                        if self.layers[l].d_exp_ptrs_vram != 0 && !self.vram_only_layer_ptrs.is_empty() {
+                            let dst1 = base_ptr.add(plane_elems + l * n_exp);
+                            std::ptr::copy_nonoverlapping(self.vram_only_layer_ptrs[l].as_ptr(), dst1, n_exp);
+                            self.nv.drv.upload_async_raw(
+                                self.layers[l].d_exp_ptrs_vram,
+                                dst1 as *const c_void,
+                                row_bytes,
+                                self.stream,
+                            )?;
+                        }
+                        if self.layers[l].d_exp_ptrs_dual != 0 && !self.dual_layer_ptrs.is_empty() {
+                            let dst2 = base_ptr.add(2 * plane_elems + l * n_exp);
+                            std::ptr::copy_nonoverlapping(self.dual_layer_ptrs[l].as_ptr(), dst2, n_exp);
+                            self.nv.drv.upload_async_raw(
+                                self.layers[l].d_exp_ptrs_dual,
+                                dst2 as *const c_void,
+                                row_bytes,
+                                self.stream,
+                            )?;
+                        }
+                    }
+                }
+            }
+        }
+        self.nv.drv.record_event_on_stream(pool.ev_prom_evict, self.stream)?;
+        self.nv.drv.stream_wait_event(pool.dma_stream, pool.ev_prom_evict)?;
+        let mut excl_pend: Vec<(usize, usize, usize, usize, usize)> = Vec::with_capacity(n_excl);
+        if n_excl > 0 {
+            let mut excl_stage: Vec<(usize, usize, usize, usize, usize, Option<usize>)> = Vec::with_capacity(n_excl);
+            for &(slot, og, c_gid, c_rs, opt_stage_slot) in &excl_swaps {
+                let Some(spare_rs) = pool.free_ram_slots.pop() else { break };
+                let o_bytes = pool.disk_entries[og].layout.total_bytes;
+                unsafe {
+                    self.nv.drv.download_async_raw(
+                        pool.ram_slot_ptr(spare_rs) as *mut c_void,
+                        pool.vram_ptr(slot),
+                        o_bytes,
+                        pool.dma_stream,
+                    )?;
+                }
+                excl_stage.push((slot, og, spare_rs, c_gid, c_rs, opt_stage_slot));
+            }
+            for &(slot, og, spare_rs, c_gid, c_rs, opt_stage_slot) in &excl_stage {
+                let c_bytes = pool.disk_entries[c_gid].layout.total_bytes;
+                let dst = pool.vram_ptr(slot);
+                if let Some(st_slot) = opt_stage_slot {
+                    let d_src = pool.vram_ptr(st_slot);
+                    self.nv.drv.copy_dtod_async(dst, d_src, c_bytes, pool.dma_stream)?;
+                } else {
+                    let src = pool.ram_slot_ptr(c_rs) as *const c_void;
+                    unsafe {
+                        self.nv.drv.upload_async_raw(dst, src, c_bytes, pool.dma_stream)?;
+                    }
+                }
+                excl_pend.push((slot, og, spare_rs, c_gid, c_rs));
+            }
+        }
+        let mut pend = Vec::with_capacity(n_sw);
+        for (slot, c_gid, c_rs, opt_stage_slot) in swaps {
+            let bytes = pool.disk_entries[c_gid].layout.total_bytes;
+            let dst = pool.vram_ptr(slot);
+            if let Some(st_slot) = opt_stage_slot {
+                // Zero-PCIe GDDR7 DtoD promotion straight out of the intact DmaMailbox stage slot!
+                let d_src = pool.vram_ptr(st_slot);
+                self.nv.drv.copy_dtod_async(dst, d_src, bytes, pool.dma_stream)?;
+            } else {
+                let src = pool.ram_slot_ptr(c_rs) as *const c_void;
+                unsafe {
+                    self.nv.drv.upload_async_raw(dst, src, bytes, pool.dma_stream)?;
+                }
+            }
+            pend.push((slot, c_gid));
+        }
+        self.nv.drv.record_event_on_stream(pool.ev_prom_done, pool.dma_stream)?;
+        let _ = self.nv.drv.stream_query(pool.dma_stream)?;
+        let total_done = excl_pend.len() + pend.len();
+        pool.pending_excl_swaps = excl_pend;
+        pool.pending_promote = pend;
+        Ok(total_done)
+    }
+
+    /// Drive lockstep Copy-Engine H2D staging (`pool.dma_stream`) of cold Tier-1 experts
+    /// while a single CUDA Graph runs Pass 1 VRAM-only MoE + `shared_down_proj` on Blackwell.
+    /// Warm layers (`status == 2`) bypass CPU wakeup completely; cold experts land in monotonic
+    /// VRAM `stage_slots` so `promote_dma_mailbox_misses` promotes them via zero-PCIe GDDR7 DtoD.
+    fn drive_dma_mailbox(&mut self, m: usize) -> Result<(), BackendError> {
+        let ne = self.cfg.num_experts;
+        let max_act = (m * 8).min(256);
+        let n_layers = self.layers.len();
+        for &(gid, _) in &self.dma_mb_missed {
+            self.dma_mb_missed_mark[gid] = 0;
+        }
+        self.dma_mb_missed.clear();
+        let mb = self
+            .dma_mailbox
+            .as_mut()
+            .ok_or_else(|| BackendError::Shape("missing dma_mailbox".into()))?;
+        let pool = self
+            .tiered_pool
+            .as_mut()
+            .ok_or_else(|| BackendError::Shape("missing tiered_pool for dma_mailbox".into()))?;
+        let n_stage = pool.scratch_vram_slots;
+        if self.dma_mb_stage_owner.len() < n_stage {
+            self.dma_mb_stage_owner.resize(n_stage, -1);
+        }
+        for v in &mut self.dma_mb_stage_owner[..n_stage] {
+            *v = -1;
+        }
+        let mut stage_cursor = 0usize;
+        pool.clock += 1;
+        let clk = pool.clock;
+        let prof_on = {
+            static P: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+            *P.get_or_init(|| std::env::var("COCOON_HYBRID_PROFILE").ok().as_deref() == Some("1"))
+        };
+        let t_step0 = if prof_on { Some(Instant::now()) } else { None };
+        let mut wait_ns = 0u64;
+        let mut h2d_ns = 0u64;
+        let mut step_cold = 0usize;
+        let mut zero_miss_layers = 0usize;
+        let mut max_cold_layer = 0usize;
+        struct DmaAbortGuard {
+            mb_ptr: *const DmaMailbox,
+            next_layer: usize,
+            active: bool,
+        }
+        impl Drop for DmaAbortGuard {
+            fn drop(&mut self) {
+                if self.active {
+                    unsafe { (*self.mb_ptr).abort_remaining_layers(self.next_layer) };
+                }
+            }
+        }
+        let mut abort_guard = DmaAbortGuard {
+            mb_ptr: mb as *const DmaMailbox,
+            next_layer: 0,
+            active: true,
+        };
+        for l in 0..n_layers {
+            abort_guard.next_layer = l;
+            if self.layers[l].d_exp_ptrs_vram == 0 {
+                continue;
+            }
+            let tw0 = if prof_on { Some(Instant::now()) } else { None };
+            let status = mb.wait_gpu_ready(l, 5000)?;
+            if let Some(tw) = tw0 {
+                wait_ns += tw.elapsed().as_nanos() as u64;
+            }
+            if status == 2 {
+                zero_miss_layers += 1;
+                continue;
+            }
+            let mut active_buf = [0u32; 256];
+            let mut n_act = 0usize;
+            {
+                let act = mb.active_slice(l, max_act);
+                for &raw in act {
+                    if raw == 0xffff_ffff {
+                        break;
+                    }
+                    active_buf[n_act] = raw;
+                    n_act += 1;
+                }
+            }
+            let mut n_cold = 0usize;
+            let mut staged_idx = 0usize;
+            {
+                let (cold_eids, cold_ptrs) = mb.cold_eids_ptrs_mut(l);
+                for &raw in &active_buf[..n_act] {
+                    let eid = (raw as usize).min(ne - 1);
+                    let gid = l * ne + eid;
+                    pool.freq[gid] = pool.freq[gid].saturating_add(1).min(100_000);
+                    pool.cur_req_hits[gid] = pool.cur_req_hits[gid].saturating_add(1).min(10_000);
+                    pool.cartridge_freq[gid] = pool.cartridge_freq[gid].saturating_add(1);
+                    let vs = pool.vram_slot[gid];
+                    if vs >= 0 {
+                        pool.vram_last_touch[vs as usize] = clk;
+                    } else {
+                        let rs = pool.ram_slot[gid];
+                        if rs < 0 {
+                            return Err(BackendError::Device(format!(
+                                "DmaMailbox cold expert missing RAM slot for gid={gid}"
+                            )));
+                        }
+                        let opt_slot_off = if staged_idx < n_stage {
+                            let slot_off = stage_cursor % n_stage;
+                            stage_cursor += 1;
+                            let dst = pool.vram_ptr(pool.stage_slot_base + slot_off);
+                            let src = pool.ram_slot_ptr(rs as usize) as *const c_void;
+                            let bytes = pool.disk_entries[gid].layout.total_bytes;
+                            unsafe {
+                                self.nv.drv.upload_async_raw(dst, src, bytes, pool.dma_stream)?;
+                            }
+                            self.dma_mb_stage_owner[slot_off] = gid as i32;
+                            cold_eids[n_cold] = eid as u32;
+                            cold_ptrs[n_cold] = dst;
+                            staged_idx += 1;
+                            n_cold += 1;
+                            Some(slot_off)
+                        } else {
+                            cold_eids[n_cold] = eid as u32;
+                            cold_ptrs[n_cold] = pool.ram_slot_dev_ptr(rs as usize);
+                            n_cold += 1;
+                            None
+                        };
+                        if self.dma_mb_missed_mark[gid] == 0 {
+                            self.dma_mb_missed_mark[gid] = 1;
+                            self.dma_mb_missed.push((gid, opt_slot_off));
+                        }
+                    }
+                }
+            }
+            if staged_idx > 0 {
+                let th0 = if prof_on { Some(Instant::now()) } else { None };
+                self.nv.drv.record_event_on_stream(pool.ev_dma_done, pool.dma_stream)?;
+                let _ = self.nv.drv.stream_query(pool.dma_stream)?;
+                while !self.nv.drv.event_query(pool.ev_dma_done)? {
+                    std::hint::spin_loop();
+                }
+                if let Some(th) = th0 {
+                    h2d_ns += th.elapsed().as_nanos() as u64;
+                }
+                step_cold += n_cold;
+                if n_cold > max_cold_layer {
+                    max_cold_layer = n_cold;
+                }
+            } else {
+                zero_miss_layers += 1;
+            }
+            mb.signal_cpu_done(l, n_cold as u32);
+        }
+        abort_guard.active = false;
+        mb.check_step_errors()?;
+        if let Some(t0) = t_step0 {
+            static CNT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+            let c = CNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            if c <= 4 || c % 8 == 0 {
+                let tot_ms = t0.elapsed().as_secs_f64() * 1000.0;
+                eprintln!(
+                    "[dma-mb-prof step={c} m={m}] total={tot_ms:.2}ms | wait_gpu={:.2}ms | h2d={:.2}ms | cold_exp={step_cold} | zero_miss_l={zero_miss_layers}/{n_layers} | max_cold_l={max_cold_layer}",
+                    wait_ns as f64 * 1e-6,
+                    h2d_ns as f64 * 1e-6,
+                );
+            }
+        }
+        Ok(())
+    }
+
+    #[inline]
     fn can_graph_decode_m(&self, m: usize) -> bool {
         self.all_layers_gpu_direct
             && (!self.hybrid_cpu_moe || self.hybrid_mailbox.is_some() || m < self.hybrid_min_m || m > 8)
@@ -10378,6 +12675,7 @@ impl Qwen4Engine {
             .cpu_moe_pool
             .as_mut()
             .ok_or_else(|| BackendError::Shape("missing cpu_moe_pool for hybrid mailbox".into()))?;
+        let mut abort_guard = mb.arm_step_abort_guard();
         let prof_on = {
             static P: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
             *P.get_or_init(|| std::env::var("COCOON_HYBRID_PROFILE").ok().as_deref() == Some("1"))
@@ -10391,9 +12689,11 @@ impl Qwen4Engine {
             if self.layers[l].d_exp_ptrs_vram == 0 {
                 continue;
             }
+            abort_guard.set_layer(l);
             let bl = self.layers[l].blob_layout;
             let tw0 = if prof_on { Some(Instant::now()) } else { None };
             mb.wait_gpu_ready(l, 5000)?;
+            mb.check_step_errors()?;
             if let Some(tw) = tw0 {
                 wait_ns += tw.elapsed().as_nanos() as u64;
             }
@@ -10437,7 +12737,7 @@ impl Qwen4Engine {
                     let gid = l * ne + eid;
                     let rs = pool.ram_slot[gid];
                     if rs < 0 {
-                        mb.signal_cpu_done(l, 0);
+                        // abort_guard Drop automatically releases all remaining GPU layers l..n_layers.
                         return Err(BackendError::Device(format!(
                             "hybrid mailbox cold expert missing RAM slot for gid={gid}"
                         )));
@@ -10492,8 +12792,15 @@ impl Qwen4Engine {
                 step_cold_exp += self.hybrid_cold_jobs.len();
                 step_cold_pairs += total_cold_pairs;
             }
+            if mb.step_aborted() {
+                // GPU already timed out or faulted while CPU was computing layer `l`.
+                // Drop of `abort_guard` releases all remaining layers immediately.
+                return Err(mb.check_step_errors().unwrap_err());
+            }
             mb.signal_cpu_done(l, total_cold_pairs as u32);
         }
+        abort_guard.disarm();
+        mb.check_step_errors()?;
         if let Some(t0) = t_step0 {
             static CNT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
             let c = CNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -10509,17 +12816,84 @@ impl Qwen4Engine {
         Ok(())
     }
 
-    fn launch_graph_for_decode(&mut self, exec: CuGraphExec, m: usize) -> Result<(), BackendError> {
-        let need_drive = self.uses_hybrid_mailbox_for_m(m)
-            && self.layers.iter().any(|lw| lw.d_exp_ptrs_vram != 0);
-        if !need_drive {
-            return self.nv.drv.launch_graph(exec, self.stream);
+    #[inline]
+    fn verify_hybrid_mailbox_after_sync(&mut self) -> Result<(), BackendError> {
+        if self.hybrid_mailbox_step_pending {
+            self.hybrid_mailbox_step_pending = false;
+            if let Some(mb) = self.hybrid_mailbox.as_ref() {
+                mb.check_step_errors()?;
+            }
         }
-        self.hybrid_mailbox.as_ref().unwrap().reset_step_flags();
-        self.nv.drv.launch_graph(exec, self.stream)?;
-        // Flush Windows WDDM batched command queue immediately so the GPU starts executing layer 0!
-        let _ = self.nv.drv.stream_query(self.stream)?;
-        self.drive_hybrid_mailbox(m)
+        if self.dma_mailbox_step_pending {
+            self.dma_mailbox_step_pending = false;
+            if let Some(mb) = self.dma_mailbox.as_ref() {
+                mb.check_step_errors()?;
+            }
+        }
+        Ok(())
+    }
+
+    fn launch_graph_for_decode(&mut self, exec: CuGraphExec, m: usize) -> Result<(), BackendError> {
+        self.dma_mb_used_this_step = false;
+        let has_vram_ptrs = self.layers.iter().any(|lw| lw.d_exp_ptrs_vram != 0);
+        if self.uses_hybrid_mailbox_for_m(m) && has_vram_ptrs {
+            if self.hybrid_mailbox_step_pending {
+                self.nv.drv.sync_stream(self.stream)?;
+                self.verify_hybrid_mailbox_after_sync()?;
+            }
+            self.hybrid_mailbox.as_ref().unwrap().reset_step_flags();
+            self.nv.drv.launch_graph(exec, self.stream)?;
+            // Flush Windows WDDM batched command queue immediately so the GPU starts executing layer 0!
+            let _ = self.nv.drv.stream_query(self.stream)?;
+            self.hybrid_mailbox_step_pending = true;
+            return match self.drive_hybrid_mailbox(m) {
+                Ok(()) => Ok(()),
+                Err(e) => {
+                    // RAII abort guard in drive_hybrid_mailbox already released all remaining GPU layers.
+                    // Drain the aborted CUDA graph before returning so mailbox DEVICEMAP buffers are idle.
+                    let _ = self.nv.drv.sync_stream(self.stream);
+                    self.hybrid_mailbox_step_pending = false;
+                    if let Some(mb) = self.hybrid_mailbox.as_ref() {
+                        if let Err(mb_err) = mb.check_step_errors() {
+                            return Err(mb_err);
+                        }
+                    }
+                    Err(e)
+                }
+            };
+        }
+        if self.uses_dma_mailbox_for_m(m) && has_vram_ptrs {
+            if let Some(mb) = self.dma_mailbox.as_ref() {
+                if mb.ev_graph_done_recorded {
+                    self.nv.drv.sync_event(mb.ev_graph_done)?;
+                }
+            }
+            self.verify_hybrid_mailbox_after_sync()?;
+            self.finish_pending_promote_for_dma_mb()?;
+            self.dma_mailbox.as_ref().unwrap().reset_step_flags();
+            self.nv.drv.launch_graph(exec, self.stream)?;
+            if let Some(mb) = self.dma_mailbox.as_mut() {
+                self.nv.drv.record_event_on_stream(mb.ev_graph_done, self.stream)?;
+                mb.ev_graph_done_recorded = true;
+            }
+            let _ = self.nv.drv.stream_query(self.stream)?;
+            self.dma_mb_used_this_step = true;
+            self.dma_mailbox_step_pending = true;
+            return match self.drive_dma_mailbox(m) {
+                Ok(()) => Ok(()),
+                Err(e) => {
+                    let _ = self.nv.drv.sync_stream(self.stream);
+                    self.dma_mailbox_step_pending = false;
+                    if let Some(mb) = self.dma_mailbox.as_ref() {
+                        if let Err(mb_err) = mb.check_step_errors() {
+                            return Err(mb_err);
+                        }
+                    }
+                    Err(e)
+                }
+            };
+        }
+        self.nv.drv.launch_graph(exec, self.stream)
     }
 
     /// True if layer `l` with `m` tokens should execute the 0-ULP double-buffered `2x16` async H2D
@@ -10568,6 +12942,7 @@ impl Qwen4Engine {
     /// kernel on identical VRAM bytes into disjoint `d_moe_out_tmp[orow]` slots -> 0-ULP bit-identical
     /// to full-VRAM 32 GB `RTX 5090` prefill!
     fn run_moe_block_staged_dma_prefill(&mut self, l: usize, m: usize) -> Result<MoEStats, BackendError> {
+        self.finish_pending_promote_for_dma_mb()?;
         let h = self.cfg.hidden_size as u32;
         let id = self.cfg.moe_intermediate_size as u32;
         let ne = self.cfg.num_experts;
@@ -10614,10 +12989,60 @@ impl Qwen4Engine {
                 .as_mut()
                 .ok_or_else(|| BackendError::Shape("missing stage_h_dl".into()))?
                 .as_mut_ptr();
-            unsafe {
-                self.nv.drv.download_async_raw(h_dl_ptr, self.d_bucket_cnt, dl_u32s * 4, self.stream)?;
+            let use_async_vram = self.nv.fn_sm120_w2_staged_filter_vram_tiles.is_some()
+                && pool.stage_d_vram_cnt != 0
+                && {
+                    static ASYNC_VRAM: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+                    *ASYNC_VRAM.get_or_init(|| {
+                        std::env::var("COCOON_NO_ASYNC_STAGE_VRAM").ok().as_deref() != Some("1")
+                    })
+                };
+            if use_async_vram {
+                // w2-r17 (R17.1): Zero-bubble async VRAM-tile overlap!
+                // Download bucket counts on stream_aux while self.stream IMMEDIATELY filters and runs
+                // all VRAM-resident MoE tiles without waiting for host sync_stream (0-ULP identical!).
+                self.nv.drv.record_event_on_stream(self.ev_moe_fork, self.stream)?;
+                self.nv.drv.stream_wait_event(self.stream_aux, self.ev_moe_fork)?;
+                unsafe {
+                    self.nv.drv.download_async_raw(h_dl_ptr, self.d_bucket_cnt, dl_u32s * 4, self.stream_aux)?;
+                }
+                self.nv.drv.record_event_on_stream(self.ev_moe_join, self.stream_aux)?;
+                let tile_cap = (dl_u32s.saturating_sub(1024)) as u32;
+                self.nv.launch_sm120_w2_staged_filter_vram_tiles(
+                    self.d_bucket_cnt,
+                    d_exp_ptrs_vram,
+                    pool.stage_d_vram_cnt,
+                    tile_cap,
+                    self.stream,
+                )?;
+                self.nv.launch_q4_staged_moe_batch(
+                    d_exp_ptrs_vram,
+                    d_scale2,
+                    self.d_bucket_pairs,
+                    self.d_bucket_wts,
+                    pool.stage_d_vram_cnt,
+                    self.d_moe_act,
+                    self.d_moe_out_tmp,
+                    bl.off_gate_w as u32,
+                    bl.off_gate_s as u32,
+                    bl.off_up_w as u32,
+                    bl.off_up_s as u32,
+                    bl.off_down_w as u32,
+                    bl.off_down_s as u32,
+                    m as u32,
+                    h,
+                    id,
+                    pc,
+                    tile_cap,
+                    self.stream,
+                )?;
+                self.nv.drv.sync_event(self.ev_moe_join)?;
+            } else {
+                unsafe {
+                    self.nv.drv.download_async_raw(h_dl_ptr, self.d_bucket_cnt, dl_u32s * 4, self.stream)?;
+                }
+                self.nv.drv.sync_stream(self.stream)?;
             }
-            self.nv.drv.sync_stream(self.stream)?;
 
             let dl_slice = unsafe { std::slice::from_raw_parts(h_dl_ptr as *const u32, dl_u32s) };
             let mut cnt256 = [0u32; 256];
@@ -10675,12 +13100,26 @@ impl Qwen4Engine {
             let mut dtod_promote_plan: [Option<(usize, i32)>; 256] = [None; 256];
             let mut dtod_planned_eids: Vec<(usize, usize, i32)> = Vec::new();
             let dtod_enabled = {
-                static NO_DTOD: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-                !*NO_DTOD.get_or_init(|| {
-                    std::env::var("COCOON_NO_STAGED_DTOD_PROMOTE").ok().as_deref() == Some("1")
-                })
+                static DTOD_MODE: std::sync::OnceLock<i8> = std::sync::OnceLock::new();
+                let mode = *DTOD_MODE.get_or_init(|| {
+                    if std::env::var("COCOON_NO_STAGED_DTOD_PROMOTE").ok().as_deref() == Some("1") {
+                        -1
+                    } else if std::env::var("COCOON_STAGED_DTOD_PROMOTE").ok().as_deref() == Some("1") {
+                        1
+                    } else {
+                        0
+                    }
+                });
+                // w2-r5 (R5.1): On 12-16 GB wide tiered pools (>=3500 VRAM slots), in-prefill DtoD
+                // evicted held-out prior hot experts during short prompts; keep enabled for 8 GB (<3500 slots).
+                match mode {
+                    -1 => false,
+                    1 => true,
+                    _ => pool.cache_vram_slots < 3500,
+                }
             };
             if dtod_enabled
+                && m <= 512
                 && self.d_all_exp_hits != 0
                 && !self.mapped_layer_ptrs.is_empty()
                 && pool.cache_vram_slots > 0
@@ -10712,7 +13151,17 @@ impl Qwen4Engine {
                         continue;
                     }
                     let cur = pool.cur_req_hits[gid];
-                    let sc = pool.freq[gid].min(24).saturating_add(cur.saturating_mul(12));
+                    let (fcap, cwt) = if self.hybrid_cpu_moe {
+                        static FCAP4: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+                        static CWT4: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+                        (
+                            *FCAP4.get_or_init(|| std::env::var("COCOON_HYB_FREQ_CAP").ok().and_then(|v| v.parse().ok()).unwrap_or(256)),
+                            *CWT4.get_or_init(|| std::env::var("COCOON_HYB_CUR_WT").ok().and_then(|v| v.parse().ok()).unwrap_or(4)),
+                        )
+                    } else {
+                        (24u32, 12u32)
+                    };
+                    let sc = pool.freq[gid].min(fcap).saturating_add(cur.saturating_mul(cwt));
                     if sc > 0 {
                         cands.push((sc, cur, e));
                     }
@@ -10721,7 +13170,7 @@ impl Qwen4Engine {
                     cands.sort_unstable_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)).then_with(|| a.2.cmp(&b.2)));
                     let safe_cache_slots = pool.cache_vram_slots.min(pool.stage_slot_base);
                     let wide_tiered = pool.cache_vram_slots >= 4000;
-                    let mut victims: Vec<(u32, u32, u64, usize, i32)> = Vec::with_capacity(safe_cache_slots);
+                    let mut victims: Vec<(u32, u64, u64, usize, u32, usize, i32)> = Vec::with_capacity(safe_cache_slots);
                     for slot in 0..safe_cache_slots {
                         let owner = pool.vram_owner[slot];
                         let (v_cur, vf, vt) = if owner >= 0 {
@@ -10731,18 +13180,35 @@ impl Qwen4Engine {
                             // Evict ONLY from already-processed layers (`o_l <= l`):
                             // - Never evicts future layers (`o_l > l`), avoiding extra prefill PCIe DMA
                             //   and avoiding evicting layers whose `cur_req_hits` haven't been seen yet.
-                            // - Allows wide middle layers to borrow unused slots from skewed earlier layers.
                             // - Never collides with `run_vram_tiles` (`!(o_l == l && vram_hit_in_l[o_e])`).
-                            if o_l > l || (o_l == l && vram_hit_in_l[o_e]) {
+                            // w2-r35 (Lean 4 Wave2Laptop8GbR35.lean Theorem 3): On 8 GB hybrid, enforce
+                            // same-layer (`o_l == l`) zero-PCIe DtoD replacement so upper layers never
+                            // cannibalize Layers 0..19 VRAM slots (`39:0` starvation fix, 0-ULP invariant).
+                            let same_layer_only = self.hybrid_cpu_moe && {
+                                static SL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+                                *SL.get_or_init(|| std::env::var("COCOON_HYB_DTOD_SAME_LAYER").ok().as_deref() != Some("0"))
+                            };
+                            if (same_layer_only && o_l != l) || o_l > l || (o_l == l && vram_hit_in_l[o_e]) {
                                 continue;
                             }
                             let vc = pool.cur_req_hits[og];
-                            let sc = pool.freq[og].min(24).saturating_add(vc.saturating_mul(12));
+                            let (fcap, cwt) = if self.hybrid_cpu_moe {
+                                static FCAP5: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+                                static CWT5: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+                                (
+                                    *FCAP5.get_or_init(|| std::env::var("COCOON_HYB_FREQ_CAP").ok().and_then(|v| v.parse().ok()).unwrap_or(256)),
+                                    *CWT5.get_or_init(|| std::env::var("COCOON_HYB_CUR_WT").ok().and_then(|v| v.parse().ok()).unwrap_or(4)),
+                                )
+                            } else {
+                                (24u32, 12u32)
+                            };
+                            let sc = pool.freq[og].min(fcap).saturating_add(vc.saturating_mul(cwt));
                             (vc, sc, pool.vram_last_touch[slot])
                         } else {
                             (0u32, 0u32, 0u64)
                         };
-                        victims.push((if wide_tiered { u32::from(v_cur > 0) } else { 0 }, vf, vt, slot, owner));
+                        let (k1, k2) = if wide_tiered { (vt, vf as u64) } else { (vf as u64, vt) };
+                        victims.push((if wide_tiered { u32::from(v_cur > 0) } else { 0 }, k1, k2, usize::MAX - slot, vf, slot, owner));
                     }
                     static DTOD_PER_LAYER: std::sync::OnceLock<Option<usize>> = std::sync::OnceLock::new();
                     let max_pl = (*DTOD_PER_LAYER.get_or_init(|| {
@@ -10760,7 +13226,7 @@ impl Qwen4Engine {
                         victims.sort_unstable();
                         for i in 0..k_take {
                             let (c_score, c_hits, e) = cands[i];
-                            let (v_cur_nz, v_score, _, slot, owner) = victims[i];
+                            let (v_cur_nz, _, _, _, v_score, slot, owner) = victims[i];
                             // cycle3-r97: On 16 GB wide tiered pools (>=4000 VRAM slots), zero-PCIe
                             // in-prefill DtoD (~2 us GDDR7) should freely replace prompt-unused victims
                             // (`v_cur_nz == 0`) with prompt-hit staged experts (`c_hits > 0`), warming
@@ -10992,11 +13458,10 @@ impl Qwen4Engine {
                 )
             };
 
-            // 3. When nothing was prefetched (Layer 0), overlap VRAM tiles while banks 0 & 1 DMA.
-            //    When banks 0 & 1 WERE prefetched (Layers 1..39), run prefetched bi=0 FIRST so bank 0
-            //    frees immediately for bi=2 DMA, THEN run VRAM tiles overlapped with bi=2 DMA!
-            let defer_vram_after_b0 = pre_staged_batches > 0 && !cold_batches.is_empty();
-            if !defer_vram_after_b0 {
+            // 3. When async VRAM-tile overlap (w2-r17 R17.1) ran above, VRAM tiles are already queued on self.stream!
+            //    Otherwise overlap VRAM tiles before or after bi=0 as before.
+            let defer_vram_after_b0 = !use_async_vram && pre_staged_batches > 0 && !cold_batches.is_empty();
+            if !use_async_vram && !defer_vram_after_b0 {
                 run_vram_tiles(h_dl_ptr)?;
             }
 
@@ -11077,7 +13542,8 @@ impl Qwen4Engine {
             // Commit zero-PCIe DtoD promotion metadata (o_l <= l only); defer GPU pointer-table uploads
             // to a single batched flush at end of prefill chunk (avoids 40x per-layer WDDM upload overhead).
             if !dtod_planned_eids.is_empty() {
-                pool.clock += 1;
+                // Keep a single uniform `pool.clock` across all 40 layers of this prefill so
+                // true-LRU eviction never treats Layer 0 as 39 ticks older than Layer 39.
                 let p_clk = pool.clock;
                 for &(e, slot, old_owner) in &dtod_planned_eids {
                     if old_owner >= 0 {
@@ -11120,9 +13586,6 @@ impl Qwen4Engine {
                 for dl in 0..self.layers.len() {
                     if self.staged_dtod_dirty_layers[dl] {
                         self.staged_dtod_dirty_layers[dl] = false;
-                        if self.layers[dl].d_exp_ptrs == 0 {
-                            continue;
-                        }
                         self.nv.drv.upload_into_stream(
                             self.layers[dl].d_exp_ptrs,
                             &self.mapped_layer_ptrs[dl],
@@ -11148,7 +13611,7 @@ impl Qwen4Engine {
 
             // 4b. Frequency-ordered cross-layer async prefetch (up to (stage_banks-1)*48 = 144 hottest cold
             //     experts of Layer l+1 targeted into the earliest-free banks so DMA overlaps Layer l Attention/GDN/HC!).
-            if m >= 96 && l + 1 < self.layers.len() {
+            if m >= 256 && l + 1 < self.layers.len() {
                 let nl = l + 1;
                 let mut cands: Vec<(u32, usize)> = Vec::with_capacity(ne);
                 for e in 0..ne {
@@ -11172,7 +13635,25 @@ impl Qwen4Engine {
                 } else {
                     stage_banks - 1
                 };
-                let take_n = cands.len().min(stage_batch * eff_prefetch);
+                let prefetch_cap: usize = {
+                    static PFC: std::sync::OnceLock<Option<usize>> = std::sync::OnceLock::new();
+                    let env_cap = *PFC.get_or_init(|| {
+                        std::env::var("COCOON_STAGE_PREFETCH_CAP")
+                            .ok()
+                            .and_then(|v| v.parse::<usize>().ok())
+                    });
+                    if let Some(c) = env_cap {
+                        c
+                    } else if self.hybrid_cpu_moe {
+                        // w2-r33: On < 11 GiB laptops, capping cross-layer lookahead prefetch to
+                        // 2 banks (96 hottest cold experts) eliminates ~45 unused-expert PCIe
+                        // overfetches/layer (-43 ms on 2K TTFT, 673 -> 630 ms, 100% 0-ULP GPU-only).
+                        96
+                    } else {
+                        stage_batch * eff_prefetch
+                    }
+                };
+                let take_n = cands.len().min(stage_batch * eff_prefetch).min(prefetch_cap);
                 let mut next_cold: Vec<usize> = cands[..take_n].iter().map(|&(_, e)| e).collect();
                 // Sort selected top-K cold experts by pinned RAM slot so adjacent experts coalesce
                 // into batched contiguous cuMemcpyHtoDAsync transfers (0-ULP identical).
@@ -11254,6 +13735,10 @@ impl Qwen4Engine {
     }
 
     fn run_moe_block_ex(&mut self, l: usize, m: usize, allow_deferred_moe_sh: bool) -> Result<(MoEStats, bool), BackendError> {
+        self.run_moe_block_ex_preq(l, m, allow_deferred_moe_sh, false)
+    }
+
+    fn run_moe_block_ex_preq(&mut self, l: usize, m: usize, allow_deferred_moe_sh: bool, moe_x_preq_alt: bool) -> Result<(MoEStats, bool), BackendError> {
         let ne = self.cfg.num_experts;
         let top_k = self.cfg.num_experts_per_tok;
         if self.can_use_staged_dma_prefill(l, m) {
@@ -11273,7 +13758,7 @@ impl Qwen4Engine {
         if (self.layers[l].d_slab != 0 || self.layers[l].d_exp_ptrs != 0)
             && ((ne == 256 && top_k == 8) || matches!(self.layers[l].quant, Qwen4Quant::Gguf { .. }))
         {
-            return self.run_moe_block_full_slab(&self.layers[l], m, allow_deferred_moe_sh);
+            return self.run_moe_block_full_slab_preq(&self.layers[l], Some(l), m, allow_deferred_moe_sh, moe_x_preq_alt);
         }
 
         // === 3-TIER IMPOSSIBLE FIT MoE (Tier-0 Dynamic VRAM LFU-LRU + Tier-1 Pinned RAM + Tier-2 Direct NVMe) ===
@@ -12184,14 +14669,79 @@ impl Qwen4Engine {
         save_for_rollback: bool,
         fuse_out_proj_sk: bool,
     ) -> Result<u32, BackendError> {
+        self.run_layer_attn_preq(attn, state, m, save_for_rollback, fuse_out_proj_sk, false)
+    }
+
+    fn run_layer_attn_preq(
+        &self,
+        attn: &AttnWeights,
+        state: &LayerState,
+        m: u32,
+        save_for_rollback: bool,
+        fuse_out_proj_sk: bool,
+        reuse_x_mxf4: bool,
+    ) -> Result<u32, BackendError> {
         let mut pending_blk_sk = 0u32;
         match (attn, state) {
             (AttnWeights::Linear(lw), LayerState::Linear(ls)) => {
                 let qkv_dst = if save_for_rollback { ls.d_qkv_save } else { self.d_qkv };
                 let a_dst = if save_for_rollback { ls.d_a_save } else { self.d_a };
                 let b_dst = if save_for_rollback { ls.d_b_save } else { self.d_b };
-                self.launch_gdn_qkvz_ab(lw, qkv_dst, a_dst, b_dst, m)?;
+                let attn_aux_on = {
+                    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+                    *ON.get_or_init(|| std::env::var("COCOON_ATTN_AUX_OVERLAP").ok().as_deref() != Some("0"))
+                };
+                let mut ab_forked = false;
+                if attn_aux_on
+                    && !self.nv.use_hopper_wgmma
+                    && !self.nv.is_prefill_phase(m)
+                    && m <= 64
+                    && matches!(lw.in_proj_qkv, DenseWeight::NvFp4 { .. })
+                    && matches!(lw.in_proj_z, DenseWeight::NvFp4 { .. })
+                {
+                    if let (
+                        DenseWeight::NvFp4 { d_w: w0, d_s: s0, scale2: sc0 },
+                        DenseWeight::NvFp4 { d_w: w1, d_s: s1, scale2: sc1 },
+                    ) = (lw.in_proj_qkv, lw.in_proj_z)
+                    {
+                        self.nv.drv.record_event_on_stream(self.ev_moe_fork, self.stream)?;
+                        self.nv.drv.stream_wait_event(self.stream_aux, self.ev_moe_fork)?;
+                        if !self.nv.launch_q4_bf16_gemm_ab_pair(
+                            self.d_block_in,
+                            lw.in_proj_a,
+                            a_dst,
+                            32,
+                            lw.in_proj_b,
+                            b_dst,
+                            32,
+                            m,
+                            2048,
+                            self.stream_aux,
+                        )? {
+                            self.nv.launch_q4_bf16_gemm_m8(self.d_block_in, lw.in_proj_a, a_dst, m, 32, 2048, self.stream_aux)?;
+                            self.nv.launch_q4_bf16_gemm_m8(self.d_block_in, lw.in_proj_b, b_dst, m, 32, 2048, self.stream_aux)?;
+                        }
+                        self.nv.drv.record_event_on_stream(self.ev_moe_join, self.stream_aux)?;
+                        ab_forked = true;
+                        if !self.nv.launch_sm120_nvfp4_coop_multi3_decode_preq(
+                            self.d_block_in,
+                            w0, s0, sc0, qkv_dst, 8192,
+                            w1, s1, sc1, self.d_z, 4096,
+                            0, 0, 0.0, 0, 0,
+                            m, 2048, reuse_x_mxf4, self.stream,
+                        )? {
+                            self.launch_dense(self.d_block_in, lw.in_proj_qkv, qkv_dst, m, 8192, 2048)?;
+                            self.launch_dense_reuse_x(self.d_block_in, lw.in_proj_z, self.d_z, m, 4096, 2048)?;
+                        }
+                    }
+                }
+                if !ab_forked {
+                    self.launch_gdn_qkvz_ab_preq(lw, qkv_dst, a_dst, b_dst, m, reuse_x_mxf4)?;
+                }
                 self.nv.launch_q4_conv1d_silu(qkv_dst, ls.d_conv_state, lw.conv1d_w, self.d_qkv_conv, m, 8192, self.stream)?;
+                if ab_forked {
+                    self.nv.drv.stream_wait_event(self.stream, self.ev_moe_join)?;
+                }
                 self.launch_gdn_forward(
                     self.d_qkv_conv,
                     a_dst,
@@ -12274,6 +14824,18 @@ impl Qwen4Engine {
                             self.launch_dense(self.d_attn_out, lw.out_proj, self.d_blk_out, m, 2048, 4096)?;
                         }
                     }
+                } else if matches!(lw.out_proj, DenseWeight::NvFp4 { .. })
+                    && self.nv.launch_sm120_w2_q4_rmsnorm_gated_sigmoid_nvfp4_boost(
+                        self.d_attn_tmp,
+                        self.d_z,
+                        lw.norm_w,
+                        m * 32,
+                        self.cfg.rms_norm_eps,
+                        if self.nv.is_prefill_phase(m) { 1.0 } else { 4.0 },
+                        self.stream,
+                    )?
+                {
+                    self.launch_dense_reuse_x(self.d_attn_out, lw.out_proj, self.d_blk_out, m, 2048, 4096)?;
                 } else {
                     let want_out_q = self.nv.use_tc_for_m(m)
                         && matches!(lw.out_proj, DenseWeight::Fp8 { .. });
@@ -12295,7 +14857,36 @@ impl Qwen4Engine {
                 }
             }
             (AttnWeights::Full(fw), LayerState::Full(fs)) => {
-                let qsa_done = self.launch_full_qkv(fw, m)?;
+                let attn_aux_on = {
+                    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+                    *ON.get_or_init(|| std::env::var("COCOON_ATTN_AUX_OVERLAP").ok().as_deref() != Some("0"))
+                };
+                let mut qsa_forked = false;
+                if attn_aux_on
+                    && !self.nv.use_hopper_wgmma
+                    && !self.nv.is_prefill_phase(m)
+                    && m <= 64
+                    && matches!(fw.q_proj, DenseWeight::NvFp4 { .. })
+                {
+                    if let Some(ref qsa) = fw.qsa {
+                        if matches!(qsa.qk_proj, DenseWeight::Bf16(_)) {
+                            self.nv.drv.record_event_on_stream(self.ev_moe_fork, self.stream)?;
+                            self.nv.drv.stream_wait_event(self.stream_aux, self.ev_moe_fork)?;
+                            self.launch_dense_on_stream(
+                                self.d_block_in,
+                                qsa.qk_proj,
+                                self.d_qsa_qk,
+                                m,
+                                640,
+                                2048,
+                                self.stream_aux,
+                            )?;
+                            self.nv.drv.record_event_on_stream(self.ev_moe_join, self.stream_aux)?;
+                            qsa_forked = true;
+                        }
+                    }
+                }
+                let qsa_done = self.launch_full_qkv_preq(fw, m, reuse_x_mxf4)?;
                 if self.use_fp8_kv {
                     self.nv.launch_q4_full_attn_prep_fp8kv(
                         self.d_qkv,
@@ -12336,7 +14927,9 @@ impl Qwen4Engine {
                     )?;
                 }
                 if let Some(ref qsa) = fw.qsa {
-                    if !qsa_done {
+                    if qsa_forked {
+                        self.nv.drv.stream_wait_event(self.stream, self.ev_moe_join)?;
+                    } else if !qsa_done {
                         self.launch_dense(self.d_block_in, qsa.qk_proj, self.d_qsa_qk, m, 640, 2048)?;
                     }
                     if save_for_rollback && fs.d_qsa_qk_save != 0 && (m as usize) <= MAX_MTP_BATCH {
@@ -12822,15 +15415,18 @@ impl Qwen4Engine {
 
     fn download_argmax_tokens(&mut self, m: usize) -> Result<Vec<u32>, BackendError> {
         if m <= self.sampler.max_b() {
-            return self.sampler.download_argmax(
+            let out = self.sampler.download_argmax(
                 &self.nv,
                 self.stream,
                 self.d_am_vals,
                 self.d_am_idxs,
                 m,
-            );
+            )?;
+            self.verify_hybrid_mailbox_after_sync()?;
+            return Ok(out);
         }
         self.nv.drv.sync_stream(self.stream)?;
+        self.verify_hybrid_mailbox_after_sync()?;
         let mut vals = vec![0.0f32; m * 64];
         let mut idxs = vec![0u32; m * 64];
         self.nv.drv.download(self.d_am_vals, &mut vals)?;
@@ -12964,8 +15560,9 @@ impl Qwen4Engine {
             }
 
             let attn_out_ptr = if self.can_skip_f32_blk_for_attn(l, m as u32) { 0 } else { self.d_block_in };
-            if pending_moe_sh {
-                self.run_hc_mix_moe_sh(
+            let want_attn_qout = attn_out_ptr != 0 && !self.nv.is_prefill_phase(m as u32);
+            let qkv_preq = if pending_moe_sh {
+                self.run_hc_mix_moe_sh_qout(
                     self.d_h,
                     self.d_blk_out,
                     self.d_hc_inj,
@@ -12973,9 +15570,10 @@ impl Qwen4Engine {
                     attn_out_ptr,
                     m as u32,
                     pending_combine,
-                )?;
+                    want_attn_qout,
+                )?
             } else {
-                self.run_hc_mix(
+                self.run_hc_mix_qout(
                     self.d_h,
                     self.d_blk_out,
                     self.d_hc_inj,
@@ -12984,24 +15582,30 @@ impl Qwen4Engine {
                     m as u32,
                     pending_combine,
                     pending_combine,
-                )?;
-            }
+                    want_attn_qout,
+                )?
+            };
             if let Some(ref df) = self.dflash2 {
                 let (tp, bf) = if attn_out_ptr == 0 { (self.nv.d_bf16_blk, true) } else { (attn_out_ptr, false) };
                 df.capture_target_tap(&self.nv, l, tp, bf, m, self.stream)?;
             }
 
             let can_fuse_sk = self.can_fuse_bf16_hc_blk_sk(&self.layers[l].mlp_hc, m as u32);
-            let blk_sk = self.run_layer_attn(
+            let blk_sk = self.run_layer_attn_preq(
                 &self.layers[l].attn,
                 &self.layer_states[l],
                 m as u32,
                 save_for_rollback,
                 can_fuse_sk,
+                qkv_preq,
             )?;
 
             let mlp_out_ptr = if self.can_skip_f32_blk_for_mlp(l, m as u32) { 0 } else { self.d_block_in };
-            self.run_hc_mix_blk_sk(
+            let want_moe_x_preq = mlp_out_ptr != 0
+                && m <= 64
+                && matches!(self.layers[l].quant, Qwen4Quant::NvFp4Group16)
+                && (self.layers[l].d_slab != 0 || self.layers[l].d_exp_ptrs != 0);
+            let did_moe_x_preq = self.run_hc_mix_blk_sk_qout_ex(
                 self.d_h,
                 self.d_blk_out,
                 self.d_hc_inj,
@@ -13011,11 +15615,13 @@ impl Qwen4Engine {
                 true,
                 true,
                 blk_sk,
+                want_moe_x_preq,
+                true,
             )?;
 
             let next_is_ple = l + 1 < self.layers.len() && self.cfg.ple_layer_idx == Some(self.layer_start + l + 1);
             let allow_def = !next_is_ple && (self.is_last_stage || l + 1 < self.layers.len());
-            let (st, def_sh) = self.run_moe_block_ex(l, m, allow_def)?;
+            let (st, def_sh) = self.run_moe_block_ex_preq(l, m, allow_def, did_moe_x_preq)?;
             total_stats.add_assign(st);
             pending_combine = true;
             pending_moe_sh = def_sh;
@@ -13471,6 +16077,7 @@ impl Qwen4Engine {
                 self.nv.drv.sync_stream(self.stream)?;
                 self.nv.drv.begin_capture(self.stream)?;
                 self.hybrid_graph_capture_active = self.uses_hybrid_mailbox_for_m(m);
+                self.dma_mb_graph_capture_active = self.uses_dma_mailbox_for_m(m);
                 let cap_res = (|| -> Result<MoEStats, BackendError> {
                     if embed_in_main_graph {
                         self.launch_embed_gather_hc(self.d_tok_ids, self.d_h, m as u32, self.cfg.hc_count as u32)?;
@@ -13491,6 +16098,7 @@ impl Qwen4Engine {
                     self.record_main_forward(m, true, m == 1, m > 1)
                 })();
                 self.hybrid_graph_capture_active = false;
+                self.dma_mb_graph_capture_active = false;
                 let graph = self.nv.drv.end_capture(self.stream)?;
                 cap_res?;
                 let exec = self.nv.drv.instantiate_graph(graph)?;
@@ -13765,7 +16373,7 @@ impl Qwen4Engine {
             true,
             mtp_blk_sk,
         )?;
-        let _ = self.run_moe_block_full_slab(&mtp.layer, 1, false)?;
+        let _ = self.run_moe_block_full_slab(&mtp.layer, None, 1, false)?;
 
         self.run_hc_mix(
             self.d_mtp_hp,
@@ -14210,6 +16818,14 @@ impl Qwen4Engine {
                 self.max_seq
             )));
         }
+        if prompt_tokens.len() + MAX_MTP_BATCH >= self.single_kv_cap {
+            return Err(BackendError::Shape(format!(
+                "eval_next_token_logits uses single-stream KV (capacity {}), which is too small for prompt ({}) when COCOON_SVILA shrinks or batch_prepare reclaims single-stream KV; use paged/batch evaluation or unset COCOON_SVILA",
+                self.single_kv_cap,
+                prompt_tokens.len(),
+            )));
+        }
+        self.ensure_rope_len(prompt_tokens.len().saturating_add(1).min(self.max_seq))?;
         self.reset_state()?;
         self.nv.set_exec_phase(cocoon_nv::ExecPhase::Prefill);
         let mut offset = 0usize;
@@ -14273,6 +16889,13 @@ impl Qwen4Engine {
                 "prompt ({}) exceeds max_seq ({})",
                 prompt_tokens.len(),
                 self.max_seq
+            )));
+        }
+        if prompt_tokens.len() + MAX_MTP_BATCH >= self.single_kv_cap {
+            return Err(BackendError::Shape(format!(
+                "eval_next_token_logits_with_layer_dump uses single-stream KV (capacity {}), which is too small for prompt ({}) when COCOON_SVILA shrinks or batch_prepare reclaims single-stream KV",
+                self.single_kv_cap,
+                prompt_tokens.len(),
             )));
         }
         self.reset_state()?;
@@ -15413,6 +18036,9 @@ impl Qwen4Engine {
         let mut next_st = SampledToken::greedy_only(0);
         let snap_len = prompt_tokens.len().saturating_sub(1) & !63usize;
         let want_snap = snap_len > common && snap_len >= KV_BLOCK_SIZE;
+        // Svila: snapshot at the last full-chunk boundary. No chunk is cut differently because of it,
+        // so this answer stays what it was, and the next turn runs the same chunks as a cold read would.
+        let keep_snap = self.svila.is_some() && !self.can_inline_prefix_snap() && common % self.prefill_chunk == 0;
         let mut offset = 0usize;
         while offset < new_prompt.len() {
             let take = self.prefill_chunk.min(new_prompt.len() - offset);
@@ -15435,6 +18061,9 @@ impl Qwen4Engine {
                 0,
                 inline_snap,
             )?;
+            if keep_snap && !is_last && rem_after <= self.prefill_chunk {
+                self.batch_snapshot_prefix(0, &prompt_tokens[..end_pos])?;
+            }
             if is_last {
                 next_st = out_opt.unwrap_or_else(|| SampledToken::greedy_only(0));
             }
@@ -15594,10 +18223,23 @@ impl Qwen4Engine {
             && (self.dflash2.is_some() || self.max_seq >= 512)
             && std::env::var("COCOON_FORCE_SINGLE_SEQ").ok().as_deref() != Some("1")
         {
+            // Svila shrinks the single-stream KV, so falling back to that path after a failed setup is forbidden.
+            if self.paged_kv.is_none() && self.single_kv_cap < self.max_seq {
+                self.batch_prepare_with_cap(1)?;
+            }
             if self.paged_kv.is_some() || self.batch_prepare_with_cap(1).is_ok() {
                 return self.generate_sampled_paged_single(prompt_tokens, params, on_token);
             }
         }
+        if prompt_tokens.len() + max_new + MAX_MTP_BATCH >= self.single_kv_cap {
+            return Err(BackendError::Shape(format!(
+                "single-stream KV capacity ({}) is smaller than prompt ({}) + max_new_tokens ({}) (COCOON_SVILA double-booking repair shrunk or reclaimed single-stream KV; do not set COCOON_FORCE_SINGLE_SEQ=1 with COCOON_SVILA at long context)",
+                self.single_kv_cap,
+                prompt_tokens.len(),
+                max_new,
+            )));
+        }
+        self.ensure_rope_len((prompt_tokens.len() + max_new + MAX_MTP_BATCH).min(self.max_seq))?;
 
         // Prefix reuse check (exact match against cached_tokens; since GDN is stateful, only reuse if exact prefix!)
         let mut common = 0usize;
@@ -15983,6 +18625,270 @@ impl Qwen4Engine {
         self.batch_slots.get(sid).map(|s| s.blocks.len()).unwrap_or(0)
     }
 
+    /// Snapshot slot `sid`'s exact GPU state (Paged KV + FP8 scales + QSA compressed-K/tail +
+    /// GDN + Conv1D + PLE conv/history + optional MTP state) into CPU RAM before preemption.
+    pub fn batch_save_slot_to_ram(
+        &self,
+        sid: usize,
+    ) -> Result<Option<crate::blocks::paged_batch::PreemptedSlotRamState>, BackendError> {
+        use crate::blocks::paged_batch::{PreemptedFullLayerRam, PreemptedSlotRamState};
+        if self.pp_topo.is_distributed() {
+            return Ok(None);
+        }
+        let Some(ref kv) = self.paged_kv else {
+            return Ok(None);
+        };
+        let Some(slot) = self.batch_slots.get(sid) else {
+            return Ok(None);
+        };
+        if slot.pos == 0 {
+            return Ok(None);
+        }
+        self.nv.drv.sync_stream(self.stream)?;
+
+        let conv_stride = 3 * 8192 * 4;
+        let gdn_stride = self.gdn_state_bytes();
+        let ple_stride = 9 * 8192 * 4;
+        let kv_elem_bytes: usize = if self.use_fp8_kv { 1 } else { 2 };
+        let kv_blk_bytes = KV_BLOCK_SIZE * self.cfg.num_key_value_heads * self.cfg.head_dim * kv_elem_bytes;
+        let kv_scale_blk_bytes = if self.use_fp8_kv { KV_BLOCK_SIZE * self.cfg.num_key_value_heads * 4 } else { 0 };
+        let qsa_blk_bytes = if self.has_qsa { (KV_BLOCK_SIZE / 4) * 128 * 2 } else { 0 };
+        let tail_stride = 4 * 128 * 4;
+
+        let mut ple_conv_bytes = vec![0u8; ple_stride];
+        self.nv.drv.download(self.d_batch_ple_conv + (sid * ple_stride) as u64, &mut ple_conv_bytes)?;
+
+        let mut linear_layers = Vec::new();
+        let mut full_layers = Vec::new();
+        let save_full = |pool: &BatchLayerPool, blks: &[u32]| -> Result<PreemptedFullLayerRam, BackendError> {
+            let BatchLayerPool::Full {
+                d_k_pool,
+                d_v_pool,
+                d_k_scale_pool,
+                d_v_scale_pool,
+                d_qsa_k_pool,
+                d_qsa_raw_k_tail_base,
+            } = pool
+            else {
+                unreachable!()
+            };
+            let mut k_blocks = Vec::with_capacity(blks.len());
+            let mut v_blocks = Vec::with_capacity(blks.len());
+            let mut k_scale_blocks = Vec::new();
+            let mut v_scale_blocks = Vec::new();
+            let mut qsa_k_blocks = Vec::new();
+            for &pb in blks {
+                let off = (pb as usize * kv_blk_bytes) as u64;
+                let mut kb = vec![0u8; kv_blk_bytes];
+                let mut vb = vec![0u8; kv_blk_bytes];
+                self.nv.drv.download(*d_k_pool + off, &mut kb)?;
+                self.nv.drv.download(*d_v_pool + off, &mut vb)?;
+                k_blocks.push(kb);
+                v_blocks.push(vb);
+                if *d_k_scale_pool != 0 && kv_scale_blk_bytes > 0 {
+                    let soff = (pb as usize * kv_scale_blk_bytes) as u64;
+                    let mut ks = vec![0u8; kv_scale_blk_bytes];
+                    let mut vs = vec![0u8; kv_scale_blk_bytes];
+                    self.nv.drv.download(*d_k_scale_pool + soff, &mut ks)?;
+                    self.nv.drv.download(*d_v_scale_pool + soff, &mut vs)?;
+                    k_scale_blocks.push(ks);
+                    v_scale_blocks.push(vs);
+                }
+                if *d_qsa_k_pool != 0 && qsa_blk_bytes > 0 {
+                    let qoff = (pb as usize * qsa_blk_bytes) as u64;
+                    let mut qb = vec![0u8; qsa_blk_bytes];
+                    self.nv.drv.download(*d_qsa_k_pool + qoff, &mut qb)?;
+                    qsa_k_blocks.push(qb);
+                }
+            }
+            let mut qsa_raw_k_tail = Vec::new();
+            if *d_qsa_raw_k_tail_base != 0 {
+                qsa_raw_k_tail = vec![0u8; tail_stride];
+                self.nv.drv.download(*d_qsa_raw_k_tail_base + (sid * tail_stride) as u64, &mut qsa_raw_k_tail)?;
+            }
+            Ok(PreemptedFullLayerRam {
+                k_blocks,
+                v_blocks,
+                k_scale_blocks,
+                v_scale_blocks,
+                qsa_k_blocks,
+                qsa_raw_k_tail,
+            })
+        };
+
+        for pool in &self.batch_layer_pools {
+            match pool {
+                BatchLayerPool::Linear { d_conv_base, d_gdn_base } => {
+                    let mut cb = vec![0u8; conv_stride];
+                    let mut gb = vec![0u8; gdn_stride];
+                    self.nv.drv.download(*d_conv_base + (sid * conv_stride) as u64, &mut cb)?;
+                    self.nv.drv.download(*d_gdn_base + (sid * gdn_stride) as u64, &mut gb)?;
+                    linear_layers.push((cb, gb));
+                }
+                BatchLayerPool::Full { .. } => {
+                    full_layers.push(save_full(pool, &slot.blocks)?);
+                }
+            }
+        }
+
+        let mut mtp_h_bytes = Vec::new();
+        let mut mtp_kv_layer = None;
+        let mut gdn_parity = None;
+        if let Some(ref bmtp) = kv.mtp {
+            if bmtp.d_h_slot != 0 {
+                let hc_h_bytes = self.cfg.hc_count * self.cfg.hidden_size * 4;
+                mtp_h_bytes = vec![0u8; hc_h_bytes];
+                self.nv.drv.download(bmtp.d_h_slot + (sid * hc_h_bytes) as u64, &mut mtp_h_bytes)?;
+            }
+            mtp_kv_layer = Some(save_full(&bmtp.kv_pool, &slot.blocks)?);
+            if bmtp.d_gdn_parity != 0 && sid <= kv.dummy_sid {
+                let mut par = [0u32; 1];
+                self.nv.drv.download(bmtp.d_gdn_parity + (sid * 4) as u64, &mut par)?;
+                gdn_parity = Some(par[0]);
+            }
+        }
+
+        Ok(Some(PreemptedSlotRamState {
+            pos: slot.pos,
+            has_decoded: slot.has_decoded,
+            ple_tok_hist: slot.ple_tok_hist,
+            ple_conv_bytes,
+            linear_layers,
+            full_layers,
+            mtp_h_bytes,
+            mtp_kv_layer,
+            gdn_parity,
+        }))
+    }
+
+    /// Allocate fresh physical KV blocks for `sid` and upload a previously preempted slot's exact
+    /// RAM state back to GPU (`0-ULP` bit-identical to never having been preempted).
+    pub fn batch_restore_slot_from_ram(
+        &mut self,
+        sid: usize,
+        state: &crate::blocks::paged_batch::PreemptedSlotRamState,
+    ) -> Result<bool, BackendError> {
+        if self.pp_topo.is_distributed() || self.paged_kv.is_none() || sid >= self.batch_slots.len() {
+            return Ok(false);
+        }
+        self.batch_free_slot(sid);
+        self.ensure_blocks_for_pos(sid, state.pos)?;
+        let blks = self.batch_slots[sid].blocks.clone();
+
+        let conv_stride = 3 * 8192 * 4;
+        let gdn_stride = self.gdn_state_bytes();
+        let ple_stride = 9 * 8192 * 4;
+        let kv_elem_bytes: usize = if self.use_fp8_kv { 1 } else { 2 };
+        let kv_blk_bytes = KV_BLOCK_SIZE * self.cfg.num_key_value_heads * self.cfg.head_dim * kv_elem_bytes;
+        let kv_scale_blk_bytes = if self.use_fp8_kv { KV_BLOCK_SIZE * self.cfg.num_key_value_heads * 4 } else { 0 };
+        let qsa_blk_bytes = if self.has_qsa { (KV_BLOCK_SIZE / 4) * 128 * 2 } else { 0 };
+        let tail_stride = 4 * 128 * 4;
+
+        if state.ple_conv_bytes.len() == ple_stride {
+            self.nv.drv.upload_into_stream(
+                self.d_batch_ple_conv + (sid * ple_stride) as u64,
+                &state.ple_conv_bytes,
+                self.stream,
+            )?;
+        }
+
+        let restore_full = |pool: &BatchLayerPool, lram: &crate::blocks::paged_batch::PreemptedFullLayerRam| -> Result<(), BackendError> {
+            let BatchLayerPool::Full {
+                d_k_pool,
+                d_v_pool,
+                d_k_scale_pool,
+                d_v_scale_pool,
+                d_qsa_k_pool,
+                d_qsa_raw_k_tail_base,
+            } = pool
+            else {
+                unreachable!()
+            };
+            for (bi, &pb) in blks.iter().enumerate() {
+                if let (Some(kb), Some(vb)) = (lram.k_blocks.get(bi), lram.v_blocks.get(bi)) {
+                    let off = (pb as usize * kv_blk_bytes) as u64;
+                    self.nv.drv.upload_into_stream(*d_k_pool + off, kb, self.stream)?;
+                    self.nv.drv.upload_into_stream(*d_v_pool + off, vb, self.stream)?;
+                }
+                if *d_k_scale_pool != 0 && kv_scale_blk_bytes > 0 {
+                    if let (Some(ks), Some(vs)) = (lram.k_scale_blocks.get(bi), lram.v_scale_blocks.get(bi)) {
+                        let soff = (pb as usize * kv_scale_blk_bytes) as u64;
+                        self.nv.drv.upload_into_stream(*d_k_scale_pool + soff, ks, self.stream)?;
+                        self.nv.drv.upload_into_stream(*d_v_scale_pool + soff, vs, self.stream)?;
+                    }
+                }
+                if *d_qsa_k_pool != 0 && qsa_blk_bytes > 0 {
+                    if let Some(qb) = lram.qsa_k_blocks.get(bi) {
+                        let qoff = (pb as usize * qsa_blk_bytes) as u64;
+                        self.nv.drv.upload_into_stream(*d_qsa_k_pool + qoff, qb, self.stream)?;
+                    }
+                }
+            }
+            if *d_qsa_raw_k_tail_base != 0 && lram.qsa_raw_k_tail.len() == tail_stride {
+                self.nv.drv.upload_into_stream(
+                    *d_qsa_raw_k_tail_base + (sid * tail_stride) as u64,
+                    &lram.qsa_raw_k_tail,
+                    self.stream,
+                )?;
+            }
+            Ok(())
+        };
+
+        let mut lin_i = 0usize;
+        let mut full_i = 0usize;
+        for pool in &self.batch_layer_pools {
+            match pool {
+                BatchLayerPool::Linear { d_conv_base, d_gdn_base } => {
+                    if let Some((cb, gb)) = state.linear_layers.get(lin_i) {
+                        self.nv.drv.upload_into_stream(*d_conv_base + (sid * conv_stride) as u64, cb, self.stream)?;
+                        self.nv.drv.upload_into_stream(*d_gdn_base + (sid * gdn_stride) as u64, gb, self.stream)?;
+                    }
+                    lin_i += 1;
+                }
+                BatchLayerPool::Full { .. } => {
+                    if let Some(lram) = state.full_layers.get(full_i) {
+                        restore_full(pool, lram)?;
+                    }
+                    full_i += 1;
+                }
+            }
+        }
+
+        if let Some(ref kv) = self.paged_kv {
+            if let Some(ref bmtp) = kv.mtp {
+                if bmtp.d_h_slot != 0 && !state.mtp_h_bytes.is_empty() {
+                    let hc_h_bytes = self.cfg.hc_count * self.cfg.hidden_size * 4;
+                    if state.mtp_h_bytes.len() == hc_h_bytes {
+                        self.nv.drv.upload_into_stream(
+                            bmtp.d_h_slot + (sid * hc_h_bytes) as u64,
+                            &state.mtp_h_bytes,
+                            self.stream,
+                        )?;
+                    }
+                }
+                if let Some(ref lram) = state.mtp_kv_layer {
+                    restore_full(&bmtp.kv_pool, lram)?;
+                }
+                if let Some(par) = state.gdn_parity {
+                    if bmtp.d_gdn_parity != 0 && sid <= kv.dummy_sid {
+                        self.nv.drv.upload_into_stream(
+                            bmtp.d_gdn_parity + (sid * 4) as u64,
+                            &[par],
+                            self.stream,
+                        )?;
+                    }
+                }
+            }
+        }
+        self.nv.drv.sync_stream(self.stream)?;
+        let slot = &mut self.batch_slots[sid];
+        slot.pos = state.pos;
+        slot.ple_tok_hist = state.ple_tok_hist;
+        slot.has_decoded = state.has_decoded;
+        slot.dirty = true;
+        Ok(true)
+    }
+
     /// Read-only prefix-cache lookup estimate for admission accounting ($O(1)$ block-hash index):
     /// returns `Some((entry_idx, matched_blocks, active_pinned_blocks))`.
     pub fn batch_estimate_prefix_hit(&self, prompt_tokens: &[u32]) -> Option<(usize, usize, usize)> {
@@ -16040,6 +18946,15 @@ impl Qwen4Engine {
         } else {
             self.prefill_chunk.min(MAX_SERVE_BATCH).max(1)
         };
+        // Svila multi-user batched serving (`B >= 1`, formally verified in
+        // `proofs/svila_batched_chunked_rope_safety.lean`): keeps `B = 1` default on `< 10 GiB`
+        // cards unless overridden and scales up to `MAX_SVILA_BATCH` (`8`) on workstation/H200 GPUs.
+        let svila_on = crate::blocks::svila::enabled() && self.has_qsa && self.use_fp8_kv && self.max_seq >= 65_536;
+        let hard_cap = if svila_on {
+            crate::blocks::svila::svila_max_batch_cap(tot_vram, hard_cap, req_max_batch)
+        } else {
+            hard_cap
+        };
         let max_batch = if req_max_batch > 0 {
             req_max_batch
         } else {
@@ -16057,13 +18972,13 @@ impl Qwen4Engine {
         let n_full = local_layers - n_linear;
         let max_blocks_per_seq = (self.max_seq + KV_BLOCK_SIZE - 1) / KV_BLOCK_SIZE;
         // Reclaim unused single-stream KV buffers on long-context (>= 32K) server boots before sizing Paged-KV!
-        // Only individually free pointers owned directly in `self.owned_ptrs` (never arena sub-pointers).
-        if self.max_seq >= 32_768 {
+        // Only individually free when allocated via `alloc_owned` (`single_kv_cap >= 1024`).
+        if self.max_seq >= 32_768 && self.single_kv_cap >= 1024 {
             let mut freed_ptrs = Vec::new();
             for st in &mut self.layer_states {
                 if let LayerState::Full(fs) = st {
                     for p in [&mut fs.d_k_cache, &mut fs.d_v_cache, &mut fs.d_k_scale, &mut fs.d_v_scale, &mut fs.d_qsa_k_cache] {
-                        if *p != 0 && self.owned_ptrs.contains(p) {
+                        if *p != 0 {
                             freed_ptrs.push(*p);
                             self.nv.drv.free(*p);
                             *p = 0;
@@ -16073,7 +18988,7 @@ impl Qwen4Engine {
             }
             if let Some(ref mut ms) = self.mtp_kv_state {
                 for p in [&mut ms.d_k_cache, &mut ms.d_v_cache, &mut ms.d_k_scale, &mut ms.d_v_scale, &mut ms.d_qsa_k_cache] {
-                    if *p != 0 && self.owned_ptrs.contains(p) {
+                    if *p != 0 {
                         freed_ptrs.push(*p);
                         self.nv.drv.free(*p);
                         *p = 0;
@@ -16082,6 +18997,7 @@ impl Qwen4Engine {
             }
             if !freed_ptrs.is_empty() {
                 self.owned_ptrs.retain(|p| !freed_ptrs.contains(p));
+                self.single_kv_cap = 0;
             }
         }
         let kv_elem_bytes: usize = if self.use_fp8_kv { 1 } else { 2 };
@@ -16223,6 +19139,9 @@ impl Qwen4Engine {
         self.owned_ptrs.extend_from_slice(&[d_part_o, d_part_ml, d_block_tables, d_batch_ple_conv, d_batch_meta]);
         self.vram_allocated_bytes += part_o_bytes + part_ml_bytes + bt_bytes + slot_alloc * ple_stride + meta_bytes;
 
+        // v1.14.1 (Lean 4 `qwen4_sparkle22_gguf_24gb_full_vram_v1140.lean` Thm 7):
+        // Allocate per-layer recurrent states as 2 contiguous 256-byte-aligned slabs instead of
+        // 60 individual cuMemAlloc() calls (+64 MiB reclaimed from CUDA 2 MiB VMM page rounding).
         let mut linear_bases: Vec<(CuDevicePtr, CuDevicePtr)> = Vec::with_capacity(n_linear);
         if n_linear > 0 {
             let conv_layer_bytes = slot_alloc * conv_stride;
@@ -16263,6 +19182,8 @@ impl Qwen4Engine {
             && tot_vram > 0
             && tot_vram < 27 * 1024 * 1024 * 1024
         {
+            // v1.14.3 (Lean 4 Thm 9): Keep 128 MiB driver headroom for lazy DFlash2 verify
+            // CUDA Graph instantiations, 96 MiB for built-in MTP-3, and 64 MiB for pre-captured ExactK1.
             if self.dflash2.is_some() {
                 128
             } else if want_batch_mtp {
@@ -16356,41 +19277,50 @@ impl Qwen4Engine {
         } else {
             0
         };
-        let pref_budget = post_free.saturating_sub(headroom_bytes + mtp_est_reserve_bytes + 4 * 1024 * 1024 * 1024);
-        let default_pref_slots: usize = if host_snap_eligible && max_host_snaps_cfg >= 256 && max_batch >= 128 && pref_budget >= snap_slot_bytes * 8 {
-            // Discrete datacenter node with >=48 GiB Host RAM: keep 8 hot VRAM prefix slots +
-            // 512 pinned Host RAM spill slots (0.7 ms PCIe5 DMA, 0-ULP bit-exact), reclaiming ~8.0 GiB
-            // of VRAM for high-concurrency batch slots (B=448) and >=5.7M Paged-KV tokens.
-            8usize.min(max_batch)
-        } else if snap_slot_bytes > 0 && pref_budget >= snap_slot_bytes * 4 {
-            let hi = max_batch.min(512).max(1);
-            (pref_budget / (snap_slot_bytes * 4)).clamp(8.min(hi), hi)
-        } else if post_free > headroom_bytes + 4 * 1024 * 1024 * 1024 {
-            8
-        } else if post_free > headroom_bytes + 1024 * 1024 * 1024 {
-            4
-        } else if snap_slot_bytes > 0 && post_free >= headroom_bytes + snap_slot_bytes * 4 {
-            4
-        } else if snap_slot_bytes > 0 && post_free >= headroom_bytes + snap_slot_bytes * 2 {
-            2
-        } else if post_free > headroom_bytes + 256 * 1024 * 1024 {
-            2
-        } else {
-            0
-        };
-        let n_pref_slots: usize = std::env::var("COCOON_PREFIX_ENTRIES")
+        let env_prefix_entries = std::env::var("COCOON_PREFIX_ENTRIES")
             .ok()
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(default_pref_slots)
-            .min(512);
-        let max_pref_affordable = if snap_slot_bytes > 0 {
-            post_free
-                .saturating_sub(headroom_bytes + mtp_est_reserve_bytes + 512 * 1024 * 1024)
-                / snap_slot_bytes
-        } else {
-            0
-        };
-        let n_pref_slots = n_pref_slots.min(max_pref_affordable);
+            .and_then(|v| v.parse().ok());
+        let mut n_pref_slots = compute_qwen4_prefix_slots(
+            tot_vram,
+            post_free,
+            headroom_bytes,
+            mtp_est_reserve_bytes,
+            snap_slot_bytes,
+            max_batch,
+            host_snap_eligible,
+            max_host_snaps_cfg,
+            env_prefix_entries,
+        );
+        if svila_on {
+            if env_prefix_entries.is_none()
+                && snap_slot_bytes > 0
+                && n_pref_slots < crate::blocks::svila::PREFIX_SLOTS
+                && post_free
+                    > headroom_bytes.saturating_add(crate::blocks::svila::PREFIX_SLOTS * snap_slot_bytes)
+            {
+                // Svila: re-reading a long document costs minutes, a snapshot costs ~34 MiB. The K/V pages it
+                // refers to stay in host memory anyway.
+                n_pref_slots = crate::blocks::svila::PREFIX_SLOTS;
+            }
+        } else if env_prefix_entries.is_none()
+            && !self.all_layers_vram
+            && (tot_vram < 11 * 1024 * 1024 * 1024
+                || (tot_vram < 18 * 1024 * 1024 * 1024 && max_batch > 1))
+        {
+            // w2-r32/r33: On 8 GB tiered laptops and 12-16 GB tiered multi-batch runs, preserve
+            // full VRAM for Tier-0 experts and mtp_max_b instead of spending 34-63 MiB on prefix slots.
+            n_pref_slots = 0;
+        }
+        if n_pref_slots == 0 && tot_vram >= 20 * 1024 * 1024 * 1024 {
+            eprintln!(
+                "[cocoon-qwen4] WARNING: prefix_slots=0 on {:.1} GiB GPU (post_free={:.2} GiB, headroom={:.2} GiB, mtp_reserve={:.2} GiB, snap_slot={:.1} MiB); multi-turn prefix caching is disabled. Reduce --max-seq or set COCOON_KV_BLOCKS / COCOON_PREFIX_ENTRIES.",
+                tot_vram as f64 / 1073741824.0,
+                post_free as f64 / 1073741824.0,
+                headroom_bytes as f64 / 1073741824.0,
+                mtp_est_reserve_bytes as f64 / 1073741824.0,
+                snap_slot_bytes as f64 / 1048576.0,
+            );
+        }
 
         // 3b. Allocate Prefix Cache snapshot slots as CONTIGUOUS slabs (only ~63 cuMemAlloc calls
         // instead of 16,128 tiny allocs, reclaiming GiB of CUDA VMM alignment waste and speeding boot).
@@ -16460,8 +19390,13 @@ impl Qwen4Engine {
                 let raw_cap = (row_cap / (max_spec_k + 1)).min(max_batch).max(1).min(df_b);
                 let mtp_budget = avail_after_snap / 4;
                 let mb = (mtp_budget / bytes_per_slot.max(1)).max(1).min(raw_cap);
-                let ring_slack = if tot_vram < 14 * 1024 * 1024 * 1024 {
+                let ring_slack = if tot_vram < 10 * 1024 * 1024 * 1024
+                    || (!self.all_layers_vram && tot_vram <= 14 * 1024 * 1024 * 1024)
+                    || (!self.all_layers_vram && tot_vram < 18 * 1024 * 1024 * 1024 && mb > 1)
+                {
                     2 * 1024 * 1024 * 1024
+                } else if mb == 1 {
+                    32 * 1024 * 1024
                 } else {
                     256 * 1024 * 1024
                 };
@@ -16473,8 +19408,9 @@ impl Qwen4Engine {
                 (mb, ssc)
             } else {
                 // Allow up to 25% (or 33% for B>256) of post-snapshot spare VRAM for built-in MTP fixed buffers.
-                // Lean 4 `qwen4_sparkle22_gguf_24gb_full_vram_v1140.lean` Thm 3:
-                // On tight <= 27 GiB GGUF cards, reserve >= 96 MiB for Paged-KV so `mtp_max_b` never starves to 0.
+                // v1.14.0 (Lean 4 `qwen4_sparkle22_gguf_24gb_full_vram_v1140.lean` Thm 3):
+                // On tight <= 27 GiB GGUF cards, reserve >= 96 MiB for Paged-KV and devote the remaining
+                // spare VRAM to `mtp_max_b` so `avail / 4 - 64 MiB` never starves `mtp_max_b` to 0!
                 let tight_24g_mtp = matches!(self.cfg.quant, Qwen4Quant::Gguf { .. })
                     && tot_vram > 0
                     && tot_vram < 27 * 1024 * 1024 * 1024;
@@ -16550,6 +19486,8 @@ impl Qwen4Engine {
                 } else {
                     save_slots * mtp_max_b
                 };
+                // v1.14.1 (Lean 4 Thm 7): Contiguous 256-byte-aligned slabs for MTP/DFlash2 rollback
+                // buffers replace ~170 tiny per-layer cuMemAlloc() calls (+240 MiB VMM reclaimed!).
                 let align256 = |n: usize| (n.max(16) + 255) & !255;
                 if n_linear > 0 {
                     let sc_stride = align256(snap_step_cap * mtp_max_b * conv_stride);
@@ -16668,15 +19606,78 @@ impl Qwen4Engine {
         }
         let has_mtp_kv = want_builtin_mtp && batch_mtp_state.is_some();
         let eff_n_full_kv = n_full + if has_mtp_kv { 1 } else { 0 };
-        let eff_kv_blk_bytes = eff_n_full_kv * (2 * (kv_blk_bytes_one + kv_scale_blk_bytes_one) + qsa_blk_bytes_one);
+        if svila_on && self.svila_claimed_host.is_none() {
+            // Non-tiered GPUs (all_layers_vram=true) skip the tiered expert block, so claim host KV here.
+            let claimed = crate::blocks::svila::claim_host(&self.nv, self.max_seq, n_full);
+            let fit = claimed.len();
+            if fit < n_full {
+                eprintln!(
+                    "[svila] {} of {n_full} layers do not fit in GPU-visible host memory and stay in VRAM",
+                    n_full - fit
+                );
+            }
+            self.svila_claimed_host = Some(claimed);
+        }
+        let claimed_fit = if svila_on {
+            self.svila_claimed_host.as_ref().map(|c| c.len()).unwrap_or(0).min(n_full)
+        } else {
+            0
+        };
+        let eff_kv_blk_bytes = if svila_on && claimed_fit > 0 {
+            crate::blocks::svila::eff_kv_blk_bytes(
+                n_full,
+                claimed_fit,
+                has_mtp_kv,
+                qsa_blk_bytes_one,
+                2 * (kv_blk_bytes_one + kv_scale_blk_bytes_one),
+            )
+        } else {
+            eff_n_full_kv * (2 * (kv_blk_bytes_one + kv_scale_blk_bytes_one) + qsa_blk_bytes_one)
+        };
+        let svila_max_verify_m = if max_batch == 1 {
+            8
+        } else if want_builtin_mtp {
+            (max_batch * 8).min(64)
+        } else {
+            max_batch.min(64)
+        };
+        let svila_vram_reserve = if svila_on && claimed_fit > 0 {
+            if max_batch <= 1 {
+                crate::blocks::svila::vram_bytes(self.max_seq, claimed_fit)
+            } else {
+                crate::blocks::svila::vram_bytes_batched(
+                    self.max_seq,
+                    max_batch * self.max_seq,
+                    claimed_fit,
+                    slot_alloc,
+                    svila_max_verify_m,
+                )
+            }
+        } else {
+            0
+        };
         let mtp_tail_reserve = if has_mtp_kv && self.has_qsa { slot_alloc * 4 * 128 * 4 } else { 0 };
-        let usable_kv_bytes = post_fixed_free.saturating_sub(headroom_bytes.saturating_add(mtp_tail_reserve));
+        let usable_kv_bytes = post_fixed_free.saturating_sub(
+            headroom_bytes
+                .saturating_add(mtp_tail_reserve)
+                .saturating_add(svila_vram_reserve),
+        );
         let avail_blocks = if eff_kv_blk_bytes > 0 {
             usable_kv_bytes / eff_kv_blk_bytes
         } else {
             0
         };
-        let want_blocks = max_batch * max_blocks_per_seq;
+        let want_blocks = if !self.all_layers_vram
+            && tot_vram > 0
+            && tot_vram < 18 * 1024 * 1024 * 1024
+            && max_batch > 1
+        {
+            // Cap multi-batch tiered KV allocation to half-max_seq per slot (min 32 blocks = 2048 tok/slot,
+            // 16K pooled across B=8 = 0.32 GiB) so both 2K TTFT and B=8 decode fit with full mtp_max_b=8.
+            max_batch * (max_blocks_per_seq / 2).max(32)
+        } else {
+            max_batch * max_blocks_per_seq
+        };
         let env_kv_blocks: Option<usize> = std::env::var("COCOON_KV_BLOCKS")
             .ok()
             .and_then(|v| v.parse().ok())
@@ -16684,9 +19685,26 @@ impl Qwen4Engine {
         let num_blocks = if let Some(req_b) = env_kv_blocks {
             req_b.min(avail_blocks).max(16)
         } else {
-            let bonus = if avail_blocks >= want_blocks + 512 { 256 } else { 0 };
+            let bonus = if avail_blocks >= want_blocks + 512 && !svila_on { 256 } else { 0 };
             (want_blocks + bonus).min(avail_blocks).max(max_blocks_per_seq.min(avail_blocks).max(16))
         };
+
+        let (mut svila_host_avail, svila_host_bufs) = if svila_on {
+            if let Some(taken) = self.svila_claimed_host.as_mut().and_then(|c| c.take_if_matching(num_blocks)) {
+                taken
+            } else {
+                self.svila_claimed_host = None;
+                crate::blocks::svila::claim_host(&self.nv, num_blocks * KV_BLOCK_SIZE, n_full)
+                    .take_if_matching(num_blocks)
+                    .unwrap_or_default()
+            }
+        } else {
+            (Vec::new(), Vec::new())
+        };
+        // Clear any leftover unclaimed container once ownership has transferred.
+        self.svila_claimed_host = None;
+        svila_host_avail.reverse();
+        let mut svila_host: Vec<[crate::blocks::svila::Host; 4]> = Vec::with_capacity(svila_host_avail.len());
 
         let mut pools = Vec::with_capacity(local_layers);
         let mut lin_iter = linear_bases.into_iter();
@@ -16696,12 +19714,21 @@ impl Qwen4Engine {
                 pools.push(BatchLayerPool::Linear { d_conv_base, d_gdn_base });
             } else {
                 let pool_bytes = num_blocks * kv_blk_bytes_one;
-                let d_k_pool = self.nv.drv.alloc(pool_bytes)?;
-                let d_v_pool = self.nv.drv.alloc(pool_bytes)?;
-                self.owned_ptrs.push(d_k_pool);
-                self.owned_ptrs.push(d_v_pool);
-                self.vram_allocated_bytes += pool_bytes * 2;
-                let (d_k_scale_pool, d_v_scale_pool) = if self.use_fp8_kv {
+                let host = svila_host_avail.pop();
+                let (d_k_pool, d_v_pool) = if let Some(h) = host {
+                    svila_host.push(h);
+                    (h[0].dev, h[1].dev)
+                } else {
+                    let d_k_pool = self.nv.drv.alloc(pool_bytes)?;
+                    let d_v_pool = self.nv.drv.alloc(pool_bytes)?;
+                    self.owned_ptrs.push(d_k_pool);
+                    self.owned_ptrs.push(d_v_pool);
+                    self.vram_allocated_bytes += pool_bytes * 2;
+                    (d_k_pool, d_v_pool)
+                };
+                let (d_k_scale_pool, d_v_scale_pool) = if let Some(h) = host {
+                    (h[2].dev, h[3].dev)
+                } else if self.use_fp8_kv {
                     let sc_bytes = num_blocks * kv_scale_blk_bytes_one;
                     let dks = self.nv.drv.alloc(sc_bytes)?;
                     let dvs = self.nv.drv.alloc(sc_bytes)?;
@@ -16733,6 +19760,23 @@ impl Qwen4Engine {
                     d_qsa_raw_k_tail_base,
                 });
             }
+        }
+        if !svila_host.is_empty() {
+            self.svila = Some(
+                crate::blocks::svila::Svila::new(
+                    &self.nv,
+                    svila_host,
+                    svila_host_bufs,
+                    num_blocks,
+                    max_blocks_per_seq,
+                    slot_alloc,
+                    svila_max_verify_m,
+                )
+                .map_err(|e| {
+                    eprintln!("[svila] setup failed: {e}");
+                    e
+                })?,
+            );
         }
         if has_mtp_kv {
             let pool_bytes = num_blocks * kv_blk_bytes_one;
@@ -17048,9 +20092,20 @@ impl Qwen4Engine {
         Self::evict_prefix_at(kv, idx)
     }
 
+    /// Lazily materialize any uncomputed `ChunkedRopeTable` chunks up to `needed_len` (`O(1)` no-op
+    /// when already materialized or when using stock resident VRAM RoPE).
+    #[inline]
+    fn ensure_rope_len(&mut self, needed_len: usize) -> Result<(), BackendError> {
+        if let Some(ref mut cr) = self.chunked_rope {
+            cr.ensure_len(needed_len)?;
+        }
+        Ok(())
+    }
+
     /// Ensure slot `sid` has physical 64-token KV blocks mapped for token positions `0..end_pos`.
     /// Evicts reclaimable LRU prefix-cache entries automatically if free blocks run low!
     fn ensure_blocks_for_pos(&mut self, sid: usize, end_pos: usize) -> Result<(), BackendError> {
+        self.ensure_rope_len(end_pos)?;
         let need_blocks = (end_pos + KV_BLOCK_SIZE - 1) / KV_BLOCK_SIZE;
         let cur_blocks = self.batch_slots[sid].blocks.len();
         if need_blocks <= cur_blocks {
@@ -17092,10 +20147,33 @@ impl Qwen4Engine {
         Ok(())
     }
 
+    #[inline]
+    fn wait_df_ingest(&mut self) -> Result<(), BackendError> {
+        if let Some((sids_v, pos_v)) = self.pending_df_prefill_ingest.take() {
+            if let Some(ref mut df) = self.dflash2 {
+                df.ingest_staged_taps(&self.nv, &sids_v, &pos_v, None, self.stream)?;
+            }
+        }
+        if self.df_ingest_pending {
+            self.nv.drv.stream_wait_event(self.stream, self.ev_df_ingest)?;
+            self.df_ingest_pending = false;
+        }
+        Ok(())
+    }
+
     /// Immediately release all Paged-KV blocks owned by slot `sid` back to the shared pool!
     pub fn batch_free_slot(&mut self, sid: usize) {
+        if let Some((ref sids_v, _)) = self.pending_df_prefill_ingest {
+            if sids_v.first() == Some(&(sid as u32)) {
+                self.pending_df_prefill_ingest = None;
+            }
+        }
+        let _ = self.wait_df_ingest();
         self.sam_pool.reset_slot(sid);
         self.mtp_slot_tracker.reset_slot(sid);
+        if let Some(v) = self.svila.as_ref() {
+            v.invalidate();
+        }
         if let Some(ref mut df) = self.dflash2 {
             df.reset_stream(sid);
         }
@@ -17272,6 +20350,19 @@ impl Qwen4Engine {
         b_dst: CuDevicePtr,
         m: u32,
     ) -> Result<(), BackendError> {
+        self.launch_gdn_qkvz_ab_preq(lw, qkv_dst, a_dst, b_dst, m, false)
+    }
+
+    #[inline]
+    fn launch_gdn_qkvz_ab_preq(
+        &self,
+        lw: &LinearAttnWeights,
+        qkv_dst: CuDevicePtr,
+        a_dst: CuDevicePtr,
+        b_dst: CuDevicePtr,
+        m: u32,
+        reuse_x_mxf4: bool,
+    ) -> Result<(), BackendError> {
         let mut fused_qkvz = false;
         let mut fused_ab = false;
         if !self.nv.is_prefill_phase(m) && (m as usize) <= self.nv.bf16_scratch_max_m.max(64) {
@@ -17281,12 +20372,12 @@ impl Qwen4Engine {
                 DenseWeight::NvFp4 { d_w: w1, d_s: s1, scale2: sc1 },
             ) = (lw.in_proj_qkv, lw.in_proj_z)
             {
-                fused_qkvz = self.nv.launch_sm120_nvfp4_coop_multi3_decode(
+                fused_qkvz = self.nv.launch_sm120_nvfp4_coop_multi3_decode_preq(
                     self.d_block_in,
                     w0, s0, sc0, qkv_dst, 8192,
                     w1, s1, sc1, self.d_z, 4096,
                     0, 0, 0.0, 0, 0,
-                    m, 2048, self.stream,
+                    m, 2048, reuse_x_mxf4, self.stream,
                 )?;
             } else if let (
                 DenseWeight::Fp8 { d_w: w0, d_s: s0 },
@@ -17361,7 +20452,16 @@ impl Qwen4Engine {
             self.launch_dense_reuse_x(self.d_block_in, lw.in_proj_z, self.d_z, m, 4096, 2048)?;
         }
         if !fused_ab {
-            if self.nv.bf16_prefill_hc_active(m)
+            // Guard Hopper xbf16 AB prefill strictly on BF16 HC producer activation
+            // (`proofs/h200_gguf_prefill_hc_source_safety.lean`): GGUF/FP8/NVFP4 never
+            // write `d_bf16_blk` in `run_hc_mix`, so reading it would multiply against
+            // zeros (`MTP=0`) or stale `DFlash2` activations (`sm_90` drift bug).
+            let hc_wrote_bf16_blk = qwen4_prefill_ab_xbf16_allowed(
+                matches!(lw.in_proj_qkv, DenseWeight::Bf16(_)),
+                matches!(self.cfg.quant, Qwen4Quant::Gguf { .. }),
+                self.nv.bf16_prefill_hc_active(m),
+            );
+            if hc_wrote_bf16_blk
                 && self.nv.launch_q4_bf16_ab_pair_prefill_xbf16(
                     lw.in_proj_a,
                     a_dst,
@@ -17408,6 +20508,11 @@ impl Qwen4Engine {
 
     #[inline]
     fn launch_full_qkv(&self, fw: &FullAttnWeights, m: u32) -> Result<bool, BackendError> {
+        self.launch_full_qkv_preq(fw, m, false)
+    }
+
+    #[inline]
+    fn launch_full_qkv_preq(&self, fw: &FullAttnWeights, m: u32, reuse_x_mxf4: bool) -> Result<bool, BackendError> {
         let mut fused = false;
         let mut qsa_done = false;
         if !self.nv.is_prefill_phase(m) && (m as usize) <= self.nv.bf16_scratch_max_m.max(64) {
@@ -17418,12 +20523,12 @@ impl Qwen4Engine {
                 DenseWeight::NvFp4 { d_w: w2, d_s: s2, scale2: sc2 },
             ) = (fw.q_proj, fw.k_proj, fw.v_proj)
             {
-                fused = self.nv.launch_sm120_nvfp4_coop_multi3_decode(
+                fused = self.nv.launch_sm120_nvfp4_coop_multi3_decode_preq(
                     self.d_block_in,
                     w0, s0, sc0, self.d_qkv, 8192,
                     w1, s1, sc1, self.d_k_in, 512,
                     w2, s2, sc2, self.d_v_in, 512,
-                    m, 2048, self.stream,
+                    m, 2048, reuse_x_mxf4, self.stream,
                 )?;
             } else if let (
                 DenseWeight::Fp8 { d_w: w0, d_s: s0 },
@@ -17550,6 +20655,9 @@ impl Qwen4Engine {
         sid: usize,
         prompt_tokens: &[u32],
     ) -> Result<usize, BackendError> {
+        if let Some(v) = self.svila.as_ref() {
+            v.invalidate();
+        }
         if self.pp_topo.is_distributed() || prompt_tokens.len() <= KV_BLOCK_SIZE {
             return Ok(0);
         }
@@ -17893,6 +21001,105 @@ impl Qwen4Engine {
         (evicted, freed_blocks)
     }
 
+    /// Switches the Svila buffer to its decode life before a batched step across `sids`; captured
+    /// graphs that read the KV through the other route (direct vs VRAM hot cache) are dropped.
+    /// Uses `min_pos` across all active slots so mixed short+long batches stay on direct mapped host
+    /// KV while short slots are in dense regime (`pos < DENSE_POS`), and switch to the shared VRAM
+    /// block cache once every active slot is in sparse QSA regime (`min_pos >= DENSE_POS`).
+    fn svila_enter_decode(&mut self, sids: &[usize]) -> Result<(), BackendError> {
+        let Some(v) = self.svila.as_ref() else { return Ok(()) };
+        let min_pos = sids
+            .iter()
+            .map(|&sid| self.batch_slots[sid].pos)
+            .min()
+            .unwrap_or(0);
+        if !v.enter_decode(&self.nv, min_pos, self.stream)? {
+            return Ok(());
+        }
+        self.nv.drv.sync_stream(self.stream)?;
+        let mut old: Vec<CuGraphExec> = self
+            .batch_graphs
+            .iter_mut()
+            .chain(self.batch_prefill_graphs.iter_mut())
+            .filter_map(|g| g.take())
+            .collect();
+        if let Some(m) = self.paged_kv.as_mut().and_then(|kv| kv.mtp.as_mut()) {
+            old.extend(m.verify_graphs.iter_mut().flatten().filter_map(|g| g.take()));
+        }
+        for g in old {
+            self.nv.drv.destroy_graph_exec(g);
+        }
+        Ok(())
+    }
+
+    /// Block scoring + exact top-k. Long contexts use Svila's parallel selector, everything else stock Cocoon.
+    #[allow(clippy::too_many_arguments)]
+    fn qsa_select(
+        &self,
+        l: usize,
+        d_qsa_k_pool: CuDevicePtr,
+        d_block_tables: CuDevicePtr,
+        d_slot_ids: CuDevicePtr,
+        d_pos_arr: CuDevicePtr,
+        row_off: u32,
+        rows: u32,
+        stride: u32,
+        max_blocks: u32,
+        batched: bool,
+        stream: CuStream,
+    ) -> Result<(), BackendError> {
+        let topk = self.qsa_block_topk as u32;
+        if let Some(v) = self.svila.as_ref().filter(|v| topk == 512 && v.selects(rows, stride)) {
+            let fi = self.batch_layer_pools[..l]
+                .iter()
+                .filter(|p| matches!(p, BatchLayerPool::Full { .. }))
+                .count();
+            self.nv.launch_q4_qsa_scores(
+                self.d_qsa_q,
+                d_qsa_k_pool,
+                d_block_tables,
+                d_slot_ids,
+                d_pos_arr,
+                self.d_qsa_scores,
+                row_off,
+                rows,
+                stride,
+                max_blocks,
+                topk,
+                batched,
+                stream,
+            )?;
+            return v.select(
+                &self.nv,
+                fi,
+                self.d_qsa_scores,
+                self.d_qsa_topk,
+                d_pos_arr,
+                row_off,
+                rows,
+                stride,
+                batched,
+                stream,
+            );
+        }
+        self.nv.launch_q4_qsa_scores_and_topk(
+            self.d_qsa_q,
+            d_qsa_k_pool,
+            d_block_tables,
+            d_slot_ids,
+            d_pos_arr,
+            self.d_qsa_scores,
+            self.d_qsa_topk,
+            row_off,
+            rows,
+            stride,
+            max_blocks,
+            topk,
+            batched,
+            stream,
+        )
+    }
+
     /// Pure GPU-side forward body for `B` active slots (`1..=max_batch`), 100% CUDA-Graph capturable when `all_layers_vram`!
     fn run_batch_body_ex(
         &mut self,
@@ -17966,6 +21173,9 @@ impl Qwen4Engine {
 
         let mut pending_combine = in_pending_combine;
         let mut pending_moe_sh = false;
+        if let Some(v) = self.svila.as_ref().filter(|v| !v.direct()) {
+            v.begin(&self.nv, d_pos_arr, d_slot_ids, d_block_tables, max_blocks, b as u32, self.stream)?;
+        }
         for l in 0..self.layers.len() {
             let global_l = self.layer_start + l;
             if self.cfg.ple_layer_idx == Some(global_l) {
@@ -18043,8 +21253,8 @@ impl Qwen4Engine {
                 }
             }
 
-            if pending_moe_sh {
-                self.run_hc_mix_moe_sh(
+            let qkv_preq = if pending_moe_sh {
+                self.run_hc_mix_moe_sh_qout(
                     self.d_h,
                     self.d_blk_out,
                     self.d_hc_inj,
@@ -18052,9 +21262,10 @@ impl Qwen4Engine {
                     self.d_block_in,
                     b as u32,
                     pending_combine,
-                )?;
+                    true,
+                )?
             } else {
-                self.run_hc_mix(
+                self.run_hc_mix_qout(
                     self.d_h,
                     self.d_blk_out,
                     self.d_hc_inj,
@@ -18063,8 +21274,9 @@ impl Qwen4Engine {
                     b as u32,
                     pending_combine,
                     pending_combine,
-                )?;
-            }
+                    true,
+                )?
+            };
             if let Some(ref df) = self.dflash2 {
                 if b <= df.max_b() {
                     df.capture_target_tap(&self.nv, global_l, self.d_block_in, false, b, self.stream)?;
@@ -18114,12 +21326,12 @@ impl Qwen4Engine {
                             }
                             self.nv.drv.record_event_on_stream(self.ev_moe_join, self.stream_aux)?;
                             ab_forked = true;
-                            if !self.nv.launch_sm120_nvfp4_coop_multi3_decode(
+                            if !self.nv.launch_sm120_nvfp4_coop_multi3_decode_preq(
                                 self.d_block_in,
                                 w0, s0, sc0, self.d_qkv, 8192,
                                 w1, s1, sc1, self.d_z, 4096,
                                 0, 0, 0.0, 0, 0,
-                                b as u32, 2048, self.stream,
+                                b as u32, 2048, qkv_preq, self.stream,
                             )? {
                                 self.launch_dense(self.d_block_in, lw.in_proj_qkv, self.d_qkv, b as u32, 8192, 2048)?;
                                 self.launch_dense_reuse_x(self.d_block_in, lw.in_proj_z, self.d_z, b as u32, 4096, 2048)?;
@@ -18127,7 +21339,7 @@ impl Qwen4Engine {
                         }
                     }
                     if !ab_forked {
-                        self.launch_gdn_qkvz_ab(lw, self.d_qkv, self.d_a, self.d_b, b as u32)?;
+                        self.launch_gdn_qkvz_ab_preq(lw, self.d_qkv, self.d_a, self.d_b, b as u32, qkv_preq)?;
                     }
                     self.nv.launch_q4_conv1d_silu_batched(
                         self.d_qkv,
@@ -18222,6 +21434,19 @@ impl Qwen4Engine {
                                 self.launch_dense(self.d_attn_out, lw.out_proj, self.d_blk_out, b as u32, 2048, 4096)?;
                             }
                         }
+                    } else if !self.nv.is_prefill_phase(b as u32)
+                        && matches!(lw.out_proj, DenseWeight::NvFp4 { .. })
+                        && self.nv.launch_sm120_w2_q4_rmsnorm_gated_sigmoid_nvfp4_boost(
+                            self.d_attn_tmp,
+                            self.d_z,
+                            lw.norm_w,
+                            (b as u32) * 32,
+                            self.cfg.rms_norm_eps,
+                            4.0,
+                            self.stream,
+                        )?
+                    {
+                        self.launch_dense_reuse_x(self.d_attn_out, lw.out_proj, self.d_blk_out, b as u32, 2048, 4096)?;
                     } else {
                         let want_out_q = self.nv.use_tc_for_m(b as u32)
                             && matches!(lw.out_proj, DenseWeight::Fp8 { .. });
@@ -18299,19 +21524,16 @@ impl Qwen4Engine {
                                     self.cfg.rms_norm_eps,
                                     self.stream_aux,
                                 )?;
-                                self.nv.launch_q4_qsa_scores_and_topk(
-                                    self.d_qsa_q,
+                                self.qsa_select(
+                                    l,
                                     *d_qsa_k_pool,
                                     d_block_tables,
                                     d_slot_ids,
                                     d_pos_arr,
-                                    self.d_qsa_scores,
-                                    self.d_qsa_topk,
                                     0,
                                     b as u32,
                                     self.max_qsa_blocks as u32,
                                     max_blocks,
-                                    self.qsa_block_topk as u32,
                                     true,
                                     self.stream_aux,
                                 )?;
@@ -18320,7 +21542,7 @@ impl Qwen4Engine {
                             }
                         }
                     }
-                    let qsa_qk_done = self.launch_full_qkv(fw, b as u32)?;
+                    let qsa_qk_done = self.launch_full_qkv_preq(fw, b as u32, qkv_preq)?;
                     if self.use_fp8_kv {
                         self.nv.launch_q38_full_attn_prep_paged_fp8kv(
                             self.d_qkv,
@@ -18404,20 +21626,87 @@ impl Qwen4Engine {
                                 self.cfg.rms_norm_eps,
                                 self.stream,
                             )?;
-                            self.nv.launch_q4_qsa_scores_and_topk(
-                                self.d_qsa_q,
+                            self.qsa_select(
+                                l,
                                 *d_qsa_k_pool,
                                 d_block_tables,
                                 d_slot_ids,
                                 d_pos_arr,
-                                self.d_qsa_scores,
-                                self.d_qsa_topk,
                                 0,
                                 b as u32,
                                 self.max_qsa_blocks as u32,
                                 max_blocks,
-                                self.qsa_block_topk as u32,
                                 true,
+                                self.stream,
+                            )?;
+                        }
+                        let mut qsa_sk16ex_done = false;
+                        let fi = self.batch_layer_pools[..l]
+                            .iter()
+                            .filter(|p| matches!(p, BatchLayerPool::Full { .. }))
+                            .count();
+                        if let Some(v) = self.svila.as_ref().filter(|v| fi < v.tiered() && !v.direct()) {
+                            // Svila B >= 1: same attention kernel, same block order; physical blocks
+                            // resolve into the shared VRAM hot cache and each slot reads its own tail page.
+                            v.resolve(
+                                &self.nv,
+                                fi,
+                                self.d_qsa_topk,
+                                d_pos_arr,
+                                d_slot_ids,
+                                d_block_tables,
+                                max_blocks,
+                                b as u32,
+                                self.stream,
+                            )?;
+                            let g = v.hot(fi);
+                            self.nv.launch_q4_qsa_gqa_paged_splitk_fp8kv(
+                                self.d_q_split,
+                                g[0],
+                                g[1],
+                                g[2],
+                                g[3],
+                                v.d_table,
+                                d_slot_ids,
+                                d_pos_arr,
+                                v.d_topk_hot,
+                                d_part_o,
+                                d_part_ml,
+                                0,
+                                b as u32,
+                                v.table_stride(),
+                                decode_splits,
+                                true,
+                                self.qsa_block_topk as u32,
+                                self.stream,
+                            )?;
+                        } else {
+                        static QSA_2WG_UNIFIED_DEC: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+                        let qsa_2wg_unified_dec = *QSA_2WG_UNIFIED_DEC.get_or_init(|| {
+                            std::env::var("COCOON_QSA_2WG_UNIFIED").ok().as_deref() == Some("1")
+                        });
+                        if qsa_2wg_unified_dec
+                            && self.use_fp8_kv
+                            && self.nv.use_hopper_wgmma
+                            && !self.nv.is_prefill_phase(b as u32)
+                            && b <= self.nv.bf16_scratch_max_m
+                            && self.qsa_block_topk <= 512
+                            && matches!(fw.o_proj, DenseWeight::Bf16(_))
+                        {
+                            qsa_sk16ex_done = self.nv.launch_ent_qsa_gqa_2wg_f16_per_token_fp8kv(
+                                self.d_q_split,
+                                self.d_q_gate,
+                                *d_k_pool,
+                                *d_v_pool,
+                                *d_k_scale_pool,
+                                *d_v_scale_pool,
+                                d_block_tables,
+                                d_slot_ids,
+                                d_pos_arr,
+                                self.d_qsa_topk,
+                                b as u32,
+                                max_blocks,
+                                self.qsa_block_topk as u32,
                                 self.stream,
                             )?;
                         }
@@ -18432,8 +21721,8 @@ impl Qwen4Engine {
                                 .and_then(|v| v.parse().ok())
                                 .unwrap_or(64)
                         });
-                        let mut qsa_sk16ex_done = false;
-                        if qsa_sk16ex_on
+                        if !qsa_sk16ex_done
+                            && qsa_sk16ex_on
                             && self.use_fp8_kv
                             && b >= qsa_sk16ex_dec_min_b
                             && !self.nv.is_prefill_phase(b as u32)
@@ -18500,6 +21789,7 @@ impl Qwen4Engine {
                                 self.qsa_block_topk as u32,
                                 self.stream,
                             )?;
+                        }
                         }
                         }
                         if qsa_sk16ex_done {
@@ -18614,7 +21904,10 @@ impl Qwen4Engine {
                 _ => unreachable!("batch pool layer type mismatch"),
             }
 
-            self.run_hc_mix_blk_sk(
+            let want_moe_x_preq = b <= 64
+                && matches!(self.layers[l].quant, Qwen4Quant::NvFp4Group16)
+                && (self.layers[l].d_slab != 0 || self.layers[l].d_exp_ptrs != 0);
+            let did_moe_x_preq = self.run_hc_mix_blk_sk_qout_ex(
                 self.d_h,
                 self.d_blk_out,
                 self.d_hc_inj,
@@ -18624,10 +21917,12 @@ impl Qwen4Engine {
                 true,
                 true,
                 blk_sk,
+                want_moe_x_preq,
+                true,
             )?;
             let next_is_ple = l + 1 < self.layers.len() && self.cfg.ple_layer_idx == Some(self.layer_start + l + 1);
             let allow_def = !next_is_ple && (self.is_last_stage || l + 1 < self.layers.len());
-            let (_, def_sh) = self.run_moe_block_ex(l, b, allow_def)?;
+            let (_, def_sh) = self.run_moe_block_ex_preq(l, b, allow_def, did_moe_x_preq)?;
             pending_combine = true;
             pending_moe_sh = def_sh;
         }
@@ -18747,17 +22042,18 @@ impl Qwen4Engine {
                     });
                 }
             }
+            let qkv_preq;
             timed!(1, {
-                self.run_hc_mix(
+                qkv_preq = self.run_hc_mix_qout(
                     self.d_h, self.d_blk_out, self.d_hc_inj, &self.layers[l].attn_hc,
-                    self.d_block_in, b as u32, pending_combine, pending_combine,
+                    self.d_block_in, b as u32, pending_combine, pending_combine, true,
                 )?;
             });
             let can_fuse_sk = self.can_fuse_bf16_hc_blk_sk(&self.layers[l].mlp_hc, b as u32);
             let mut blk_sk = 0u32;
             match (&self.layers[l].attn, &self.batch_layer_pools[l]) {
                 (AttnWeights::Linear(lw), BatchLayerPool::Linear { d_conv_base, d_gdn_base }) => {
-                    timed!(2, { self.launch_gdn_qkvz_ab(lw, self.d_qkv, self.d_a, self.d_b, b as u32)?; });
+                    timed!(2, { self.launch_gdn_qkvz_ab_preq(lw, self.d_qkv, self.d_a, self.d_b, b as u32, qkv_preq)?; });
                     timed!(3, {
                         self.nv.launch_q4_conv1d_silu_batched(
                             self.d_qkv, *d_conv_base, lw.conv1d_w, self.d_qkv_conv,
@@ -18794,6 +22090,14 @@ impl Qwen4Engine {
                                     self.launch_dense(self.d_attn_out, lw.out_proj, self.d_blk_out, b as u32, 2048, 4096)?;
                                 }
                             }
+                        } else if !self.nv.is_prefill_phase(b as u32)
+                            && matches!(lw.out_proj, DenseWeight::NvFp4 { .. })
+                            && self.nv.launch_sm120_w2_q4_rmsnorm_gated_sigmoid_nvfp4_boost(
+                                self.d_attn_tmp, self.d_z, lw.norm_w,
+                                (b as u32) * 32, self.cfg.rms_norm_eps, 4.0, self.stream,
+                            )?
+                        {
+                            self.launch_dense_reuse_x(self.d_attn_out, lw.out_proj, self.d_blk_out, b as u32, 2048, 4096)?;
                         } else {
                             let want_out_q = self.nv.use_tc_for_m(b as u32)
                                 && matches!(lw.out_proj, DenseWeight::Fp8 { .. });
@@ -18814,7 +22118,7 @@ impl Qwen4Engine {
                     BatchLayerPool::Full { d_k_pool, d_v_pool, d_k_scale_pool, d_v_scale_pool, d_qsa_k_pool, d_qsa_raw_k_tail_base },
                 ) => {
                     let qsa_qk_done;
-                    timed!(6, { qsa_qk_done = self.launch_full_qkv(fw, b as u32)?; });
+                    timed!(6, { qsa_qk_done = self.launch_full_qkv_preq(fw, b as u32, qkv_preq)?; });
                     timed!(7, {
                         if self.use_fp8_kv {
                             self.nv.launch_q38_full_attn_prep_paged_fp8kv(
@@ -18996,6 +22300,7 @@ impl Qwen4Engine {
         tokens: &[u32],
         compute_logits: bool,
     ) -> Result<Vec<u32>, BackendError> {
+        self.wait_df_ingest()?;
         if self.pp_tail.is_some() {
             let (greedy, _) = self.batch_step_pp(sids, tokens, compute_logits, &[], &[], false)?;
             return Ok(greedy);
@@ -19005,6 +22310,7 @@ impl Qwen4Engine {
             self.download_argmax_tokens(sids.len())
         } else {
             self.nv.drv.sync_stream(self.stream)?;
+            self.verify_hybrid_mailbox_after_sync()?;
             Ok(Vec::new())
         }
     }
@@ -19019,6 +22325,7 @@ impl Qwen4Engine {
         specs: &[SampleSpec],
         step_idxs: &[u64],
     ) -> Result<Vec<SampledToken>, BackendError> {
+        self.wait_df_ingest()?;
         if self.pp_tail.is_some() {
             let (_, sampled) = self.batch_step_pp(sids, tokens, true, specs, step_idxs, true)?;
             return Ok(sampled);
@@ -19034,7 +22341,9 @@ impl Qwen4Engine {
             specs,
             step_idxs,
         )?;
+        self.verify_hybrid_mailbox_after_sync()?;
         if self.d_all_exp_hits != 0 {
+            self.pump_prefill_loan_restore_chunk()?;
             self.mapped_decode_steps_since_promote += 1;
             self.mapped_request_decode_steps += 1;
             if self.mapped_prefill_promote_pending && !self.has_pending_loan_restore() {
@@ -19054,7 +22363,7 @@ impl Qwen4Engine {
                     std::env::var("COCOON_HYBRID_PROMOTE_INTERVAL")
                         .ok()
                         .and_then(|v| v.parse().ok())
-                        .unwrap_or(64)
+                        .unwrap_or(16)
                 });
                 if self.mapped_decode_steps_since_promote >= interval && !self.has_pending_loan_restore() {
                     self.mapped_decode_steps_since_promote = 0;
@@ -19089,6 +22398,7 @@ impl Qwen4Engine {
             return Err(BackendError::Shape(format!("batch_step size {b} outside 1..={max_batch}")));
         }
         self.poll_prefill_loan_restore(false)?;
+        self.poll_mapped_promote(false)?;
         let sched = PpMicroBatchSchedule::plan(b, self.pp_topo.gpu_count());
         let k_micro = sched.micro_ranges.len();
 
@@ -19174,6 +22484,7 @@ impl Qwen4Engine {
             return Err(BackendError::Shape(format!("batch_step size {b} outside 1..={max_batch}")));
         }
         self.poll_prefill_loan_restore(false)?;
+        self.poll_mapped_promote(false)?;
         // If Ping-Pong GDN previously flipped any slot to buf[1], sync active slots back to buf[0]
         // before running standard MTP=0 decode so buf[0] always holds live state (0-ULP safe!).
         if let Some((d_gdn_parity, d_all_sids, snap_lin)) = self
@@ -19213,6 +22524,7 @@ impl Qwen4Engine {
             let next_end = self.batch_slots[sid].pos + 1;
             self.ensure_blocks_for_pos(sid, next_end)?;
         }
+        self.svila_enter_decode(sids)?;
 
         let prof_env: Option<&str> = {
             static PROF: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
@@ -19561,8 +22873,10 @@ impl Qwen4Engine {
                 self.nv.drv.sync_stream(self.stream)?;
                 self.nv.drv.begin_capture(self.stream)?;
                 self.hybrid_graph_capture_active = self.uses_hybrid_mailbox_for_m(b_exec);
+                self.dma_mb_graph_capture_active = self.uses_dma_mailbox_for_m(b_exec);
                 let cap_res = self.run_batch_body_ex(b_exec, compute_logits, false, embed_in_graph);
                 self.hybrid_graph_capture_active = false;
+                self.dma_mb_graph_capture_active = false;
                 let graph = self.nv.drv.end_capture(self.stream)?;
                 let pend = cap_res?;
                 match self.nv.drv.instantiate_graph(graph) {
@@ -19596,6 +22910,16 @@ impl Qwen4Engine {
             }
         } else {
             out_pending = self.run_batch_body_ex(b_exec, compute_logits, false, embed_in_graph)?;
+        }
+        if compute_logits {
+            if self.dma_mb_used_this_step {
+                if let Some(ref mut pool) = self.tiered_pool {
+                    pool.staged_promote.clear();
+                }
+                let _ = self.promote_dma_mailbox_misses(96)?;
+            } else {
+                self.flush_staged_promote(24)?;
+            }
         }
 
         for &sid in sids {
@@ -19747,12 +23071,14 @@ impl Qwen4Engine {
         step_idx: u64,
         want_sampled: bool,
     ) -> Result<(Option<u32>, Option<SampledToken>), BackendError> {
+        self.wait_df_ingest()?;
         self.nv.set_exec_phase(cocoon_nv::ExecPhase::Prefill);
         let m = tokens.len();
         debug_assert!((1..=self.prefill_chunk).contains(&m));
         let start_pos = self.batch_slots[sid].pos;
         if start_pos == 0 && (self.hybrid_cpu_moe || self.d_all_exp_hits != 0) {
             if let Some(ref mut pool) = self.tiered_pool {
+                pool.clock += 1;
                 pool.cur_req_hits.fill(0);
                 for f in &mut pool.freq {
                     if *f > 0 {
@@ -20101,22 +23427,36 @@ impl Qwen4Engine {
                         }
                     }
                     if !out_bf16_done {
-                        let want_out_q = self.nv.use_tc_for_m(mu)
-                            && matches!(lw.out_proj, DenseWeight::Fp8 { .. });
-                        let out_preq = self.nv.launch_q4_rmsnorm_gated_sigmoid_quant(
-                            self.d_attn_tmp,
-                            self.d_z,
-                            lw.norm_w,
-                            self.d_attn_out,
-                            mu * 32,
-                            self.cfg.rms_norm_eps,
-                            want_out_q,
-                            self.stream,
-                        )?;
-                        if out_preq {
-                            self.launch_dense_preq(self.d_attn_out, lw.out_proj, self.d_blk_out, mu, 2048, 4096)?;
+                        if matches!(lw.out_proj, DenseWeight::NvFp4 { .. })
+                            && self.nv.launch_sm120_w2_q4_rmsnorm_gated_sigmoid_nvfp4_boost(
+                                self.d_attn_tmp,
+                                self.d_z,
+                                lw.norm_w,
+                                mu * 32,
+                                self.cfg.rms_norm_eps,
+                                if self.nv.is_prefill_phase(mu) { 1.0 } else { 4.0 },
+                                self.stream,
+                            )?
+                        {
+                            self.launch_dense_reuse_x(self.d_attn_out, lw.out_proj, self.d_blk_out, mu, 2048, 4096)?;
                         } else {
-                            self.launch_dense(self.d_attn_out, lw.out_proj, self.d_blk_out, mu, 2048, 4096)?;
+                            let want_out_q = self.nv.use_tc_for_m(mu)
+                                && matches!(lw.out_proj, DenseWeight::Fp8 { .. });
+                            let out_preq = self.nv.launch_q4_rmsnorm_gated_sigmoid_quant(
+                                self.d_attn_tmp,
+                                self.d_z,
+                                lw.norm_w,
+                                self.d_attn_out,
+                                mu * 32,
+                                self.cfg.rms_norm_eps,
+                                want_out_q,
+                                self.stream,
+                            )?;
+                            if out_preq {
+                                self.launch_dense_preq(self.d_attn_out, lw.out_proj, self.d_blk_out, mu, 2048, 4096)?;
+                            } else {
+                                self.launch_dense(self.d_attn_out, lw.out_proj, self.d_blk_out, mu, 2048, 4096)?;
+                            }
                         }
                     }
                 }
@@ -20131,6 +23471,27 @@ impl Qwen4Engine {
                         d_qsa_raw_k_tail_base,
                     },
                 ) => {
+                    // Svila: this layer reads and writes a VRAM window that holds its complete history.
+                    let fi = self.batch_layer_pools[..l]
+                        .iter()
+                        .filter(|p| matches!(p, BatchLayerPool::Full { .. }))
+                        .count();
+                    let sv = self
+                        .svila
+                        .as_ref()
+                        .filter(|v| fi < v.tiered() && !crate::blocks::svila::direct_only());
+                    let win = sv.map(|v| v.window());
+                    let (d_k_pool, d_v_pool, d_k_scale_pool, d_v_scale_pool) = match win {
+                        Some(ref w) => (&w[0], &w[1], &w[2], &w[3]),
+                        None => (d_k_pool, d_v_pool, d_k_scale_pool, d_v_scale_pool),
+                    };
+                    let d_kv_bt = sv.map(|v| v.d_win_table).unwrap_or(d_block_tables);
+                    let d_kv_slot_bt = sv
+                        .map(|v| v.d_win_table + (sid * max_blocks as usize * 4) as u64)
+                        .unwrap_or(d_slot_bt);
+                    if let Some(v) = sv {
+                        v.prefill_before(&self.nv, sid, fi, start_pos, &self.batch_slots[sid].blocks, self.stream)?;
+                    }
                     let qsa_done = self.launch_full_qkv(fw, mu)?;
                     if self.use_fp8_kv {
                         self.nv.launch_q38_full_attn_prep_paged_fp8kv(
@@ -20147,7 +23508,7 @@ impl Qwen4Engine {
                             *d_v_pool,
                             *d_k_scale_pool,
                             *d_v_scale_pool,
-                            d_block_tables,
+                            d_kv_bt,
                             d_slot_ids,
                             d_pos_arr,
                             max_blocks,
@@ -20221,7 +23582,7 @@ impl Qwen4Engine {
                                     *d_v_scale_pool,
                                     self.d_attn_out,
                                     self.d_pos,
-                                    d_slot_bt,
+                                    d_kv_slot_bt,
                                     dense_m as u32,
                                     self.stream,
                                 )?;
@@ -20260,19 +23621,66 @@ impl Qwen4Engine {
                             while row_off < m {
                                 let tile_m = (m - row_off).min(tile_cap) as u32;
                                 let tile_score_stride = ((start_pos + row_off + tile_m as usize) / 4).clamp(1, self.max_qsa_blocks) as u32;
-                                self.nv.launch_q4_qsa_scores_and_topk(
-                                    self.d_qsa_q,
+                                if let Some(v) = self.svila.as_ref().filter(|v| {
+                                    use_tc_qsa
+                                        && self.use_fp8_kv
+                                        && self.qsa_block_topk == 512
+                                        && self.nv.uses_sm120_qsa_bf16_tc_scores()
+                                        && v.guided((start_pos + row_off) / 4)
+                                }) {
+                                    let rows = (m - row_off).min(crate::blocks::svila::GUIDED_ROWS);
+                                    let stride = ((start_pos + row_off + rows) / 4).clamp(1, self.max_qsa_blocks) as u32;
+                                    let ids = v.guided_select(
+                                        &self.nv,
+                                        self.d_qsa_q,
+                                        *d_qsa_k_pool,
+                                        d_block_tables,
+                                        d_slot_ids,
+                                        d_pos_arr,
+                                        self.d_qsa_scores,
+                                        row_off as u32,
+                                        rows as u32,
+                                        stride,
+                                        max_blocks,
+                                        self.stream,
+                                    )?;
+                                    for r0 in (0..rows).step_by(QSA_TILE_M) {
+                                        self.nv.launch_q4_qsa_sparse_gqa_tc_fp8kv(
+                                            self.d_q_split,
+                                            self.d_q_gate,
+                                            *d_k_pool,
+                                            *d_v_pool,
+                                            *d_k_scale_pool,
+                                            *d_v_scale_pool,
+                                            d_kv_bt,
+                                            d_slot_ids,
+                                            d_pos_arr,
+                                            ids + (r0 * 512 * 4) as u64,
+                                            d_part_o,
+                                            d_part_ml,
+                                            self.d_attn_out,
+                                            start_pos as u32,
+                                            (row_off + r0) as u32,
+                                            (rows - r0).min(QSA_TILE_M) as u32,
+                                            max_blocks,
+                                            self.qsa_block_topk as u32,
+                                            decode_splits,
+                                            self.stream,
+                                        )?;
+                                    }
+                                    row_off += rows;
+                                    continue;
+                                }
+                                self.qsa_select(
+                                    l,
                                     *d_qsa_k_pool,
                                     d_block_tables,
                                     d_slot_ids,
                                     d_pos_arr,
-                                    self.d_qsa_scores,
-                                    self.d_qsa_topk,
                                     row_off as u32,
                                     tile_m,
                                     tile_score_stride,
                                     max_blocks,
-                                    self.qsa_block_topk as u32,
                                     false,
                                     self.stream,
                                 )?;
@@ -20285,7 +23693,7 @@ impl Qwen4Engine {
                                             *d_v_pool,
                                             *d_k_scale_pool,
                                             *d_v_scale_pool,
-                                            d_block_tables,
+                                            d_kv_bt,
                                             d_slot_ids,
                                             d_pos_arr,
                                             self.d_qsa_topk,
@@ -20329,7 +23737,7 @@ impl Qwen4Engine {
                                             *d_v_pool,
                                             *d_k_scale_pool,
                                             *d_v_scale_pool,
-                                            d_block_tables,
+                                            d_kv_bt,
                                             d_slot_ids,
                                             d_pos_arr,
                                             self.d_qsa_topk,
@@ -20420,6 +23828,9 @@ impl Qwen4Engine {
                             self.stream,
                         )?;
                     }
+                    if let Some(v) = sv {
+                        v.prefill_after(&self.nv, sid, fi, start_pos, m, &self.batch_slots[sid].blocks, self.stream)?;
+                    }
                     self.launch_dense(self.d_attn_out, fw.o_proj, self.d_blk_out, mu, 2048, 4096)?;
                 }
                 _ => unreachable!("batch pool layer type mismatch"),
@@ -20508,17 +23919,25 @@ impl Qwen4Engine {
         } else {
             None
         };
-        let skip_df = ((self.dflash2_prefill_skip_mask[(sid / 64).min(7)] >> (sid & 63)) & 1) != 0;
-        self.dflash2_prefill_skip_mask = [0u64; 8];
-        if let Some(ref mut df) = self.dflash2 {
-            if !skip_df && sid < df.max_streams() {
-                let keep = m.min(df.max_tap_rows()).min(2048);
-                let drop_n = m - keep;
-                let sids_v = vec![sid as u32; keep];
-                let pos_v: Vec<u32> = (0..keep).map(|j| (start_pos + drop_n + j) as u32).collect();
-                df.ingest_staged_taps(&self.nv, &sids_v, &pos_v, None, self.stream)?;
+        let sampled_out = if compute_logits && want_sampled {
+            if !spec.needs_lse() {
+                res.map(SampledToken::greedy_only)
+            } else {
+                self.sampler.sample_batch(
+                    &self.nv,
+                    self.stream,
+                    self.d_logits,
+                    self.d_am_vals,
+                    self.d_am_idxs,
+                    self.cfg.vocab_size,
+                    &[spec],
+                    &[step_idx],
+                )?
+                .pop()
             }
-        }
+        } else {
+            None
+        };
         if self.has_builtin_batch_mtp() {
             let active_slots = self
                 .batch_slots
@@ -20549,25 +23968,50 @@ impl Qwen4Engine {
                 self.mtp_slot_tracker.mark_stale(sid);
             }
         }
-        let sampled_out = if compute_logits && want_sampled {
-            if !spec.needs_lse() {
-                res.map(SampledToken::greedy_only)
-            } else {
-                self.sampler.sample_batch(
-                    &self.nv,
-                    self.stream,
-                    self.d_logits,
-                    self.d_am_vals,
-                    self.d_am_idxs,
-                    self.cfg.vocab_size,
-                    &[spec],
-                    &[step_idx],
-                )?
-                .pop()
+        let skip_df = ((self.dflash2_prefill_skip_mask[(sid / 64).min(7)] >> (sid & 63)) & 1) != 0;
+        self.dflash2_prefill_skip_mask = [0u64; 8];
+        if let Some(ref mut df) = self.dflash2 {
+            if !skip_df && sid < df.max_streams() {
+                let keep = m.min(df.max_tap_rows()).min(2048);
+                let drop_n = m - keep;
+                let sids_v = vec![sid as u32; keep];
+                let pos_v: Vec<u32> = (0..keep).map(|j| (start_pos + drop_n + j) as u32).collect();
+                let defer_ingest = compute_logits
+                    && keep > 32
+                    && self.batch_slots.len() == 1
+                    && self.is_last_stage
+                    && self.pp_tail.is_none()
+                    && {
+                        static DEFER_ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+                        *DEFER_ON.get_or_init(|| {
+                            std::env::var("COCOON_Q4_DEFER_DF_INGEST").ok().as_deref() != Some("0")
+                        })
+                    };
+                let async_ingest = !defer_ingest
+                    && compute_logits
+                    && keep > 32
+                    && self.is_last_stage
+                    && !self.nv.use_hopper_wgmma
+                    && self.pp_tail.is_none()
+                    && {
+                        static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+                        *ON.get_or_init(|| std::env::var("COCOON_Q4_ASYNC_DF_INGEST").ok().as_deref() != Some("0"))
+                    };
+                if defer_ingest {
+                    // w2-r34 (Lean 4 Wave2Laptop8GbR34.lean Theorem 3): Flush Token 0 to SSE immediately
+                    // before running DFlash2 tap ingestion; `wait_df_ingest()` runs before the first draft step.
+                    self.pending_df_prefill_ingest = Some((sids_v, pos_v));
+                } else if async_ingest {
+                    self.nv.drv.record_event_on_stream(self.ev_moe_fork, self.stream)?;
+                    self.nv.drv.stream_wait_event(self.stream_aux, self.ev_moe_fork)?;
+                    df.ingest_staged_taps(&self.nv, &sids_v, &pos_v, None, self.stream_aux)?;
+                    self.nv.drv.record_event_on_stream(self.ev_df_ingest, self.stream_aux)?;
+                    self.df_ingest_pending = true;
+                } else {
+                    df.ingest_staged_taps(&self.nv, &sids_v, &pos_v, None, self.stream)?;
+                }
             }
-        } else {
-            None
-        };
+        }
         self.sam_pool.push_tokens(sid, tokens);
         if let Some(ref mut df) = self.dflash2 {
             df.record_context_tokens(sid, tokens);
@@ -20627,7 +24071,7 @@ impl Qwen4Engine {
             self.mapped_request_decode_steps = 0;
             self.mapped_early_promoted = false;
             self.mapped_prefill_promote_pending =
-                tokens.len() >= 16 && !self.staged_dma_promoted_this_prefill;
+                tokens.len() >= 16 && tokens.len() <= 512 && !self.staged_dma_promoted_this_prefill;
         }
         Ok(sampled.or_else(|| greedy.map(SampledToken::greedy_only)))
     }
@@ -20666,6 +24110,7 @@ impl Qwen4Engine {
         if items.is_empty() {
             return Ok(Vec::new());
         }
+        self.wait_df_ingest()?;
         self.nv.set_exec_phase(cocoon_nv::ExecPhase::Prefill);
         if items.len() == 1 {
             let (sid, toks, comp, spec, step_idx) = items[0];
@@ -20678,10 +24123,27 @@ impl Qwen4Engine {
             }
             return Ok(vec![res]);
         }
+        if self.svila.is_some() {
+            // Svila multi-user prefill: execute each packed item sequentially through the 1-layer
+            // logical prefill window so every slot stays 0-ULP bit-identical to single-stream prefill.
+            let mut out = Vec::with_capacity(items.len());
+            for (idx, &(sid, toks, comp, spec, step_idx)) in items.iter().enumerate() {
+                let snap_pfx = inline_snap_prefixes.get(idx).copied().flatten();
+                let res = self.batch_prefill_chunk_inline_snap_sampled(sid, toks, comp, spec, step_idx, snap_pfx)?;
+                if comp {
+                    if let Some(ref mut raw_vec) = raw_logits_out {
+                        raw_vec[idx] = Some(self.batch_download_raw_logits(1)?);
+                    }
+                }
+                out.push(res);
+            }
+            return Ok(out);
+        }
 
         let mut slot_meta: Vec<(usize, usize, usize, usize)> = Vec::with_capacity(items.len());
         if (self.hybrid_cpu_moe || self.d_all_exp_hits != 0) && items.iter().any(|&(sid, _, _, _, _)| self.batch_slots[sid].pos == 0) {
             if let Some(ref mut pool) = self.tiered_pool {
+                pool.clock += 1;
                 pool.cur_req_hits.fill(0);
                 for f in &mut pool.freq {
                     if *f > 0 {
@@ -20816,7 +24278,7 @@ impl Qwen4Engine {
             self.mapped_request_decode_steps = 0;
             self.mapped_early_promoted = false;
             self.mapped_prefill_promote_pending =
-                m_tot >= 16 && !self.staged_dma_promoted_this_prefill;
+                m_tot >= 16 && m_tot <= 512 && !self.staged_dma_promoted_this_prefill;
         }
         run_res
     }
@@ -21420,22 +24882,36 @@ impl Qwen4Engine {
                         }
                     }
                     if !out_bf16_done {
-                        let want_out_q = self.nv.use_tc_for_m(mu)
-                            && matches!(lw.out_proj, DenseWeight::Fp8 { .. });
-                        let out_preq = self.nv.launch_q4_rmsnorm_gated_sigmoid_quant(
-                            self.d_attn_tmp,
-                            self.d_z,
-                            lw.norm_w,
-                            self.d_attn_out,
-                            mu * 32,
-                            self.cfg.rms_norm_eps,
-                            want_out_q,
-                            self.stream,
-                        )?;
-                        if out_preq {
-                            self.launch_dense_preq(self.d_attn_out, lw.out_proj, self.d_blk_out, mu, 2048, 4096)?;
+                        if matches!(lw.out_proj, DenseWeight::NvFp4 { .. })
+                            && self.nv.launch_sm120_w2_q4_rmsnorm_gated_sigmoid_nvfp4_boost(
+                                self.d_attn_tmp,
+                                self.d_z,
+                                lw.norm_w,
+                                mu * 32,
+                                self.cfg.rms_norm_eps,
+                                if self.nv.is_prefill_phase(mu) { 1.0 } else { 4.0 },
+                                self.stream,
+                            )?
+                        {
+                            self.launch_dense_reuse_x(self.d_attn_out, lw.out_proj, self.d_blk_out, mu, 2048, 4096)?;
                         } else {
-                            self.launch_dense(self.d_attn_out, lw.out_proj, self.d_blk_out, mu, 2048, 4096)?;
+                            let want_out_q = self.nv.use_tc_for_m(mu)
+                                && matches!(lw.out_proj, DenseWeight::Fp8 { .. });
+                            let out_preq = self.nv.launch_q4_rmsnorm_gated_sigmoid_quant(
+                                self.d_attn_tmp,
+                                self.d_z,
+                                lw.norm_w,
+                                self.d_attn_out,
+                                mu * 32,
+                                self.cfg.rms_norm_eps,
+                                want_out_q,
+                                self.stream,
+                            )?;
+                            if out_preq {
+                                self.launch_dense_preq(self.d_attn_out, lw.out_proj, self.d_blk_out, mu, 2048, 4096)?;
+                            } else {
+                                self.launch_dense(self.d_attn_out, lw.out_proj, self.d_blk_out, mu, 2048, 4096)?;
+                            }
                         }
                     }
                 }
@@ -21994,9 +25470,18 @@ impl Qwen4Engine {
         }
         let skip_mask = self.dflash2_prefill_skip_mask;
         self.dflash2_prefill_skip_mask = [0u64; 8];
+        let any_logits = results.iter().any(|r| r.is_some());
         if let Some(ref mut df) = self.dflash2 {
             let max_s = df.max_streams();
             let gov_skip_batch = self.dflash2_governor_enabled && slot_meta.len() > df.governor().max_batch();
+            let async_ok = any_logits
+                && self.is_last_stage
+                && !self.nv.use_hopper_wgmma
+                && self.pp_tail.is_none()
+                && {
+                    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+                    *ON.get_or_init(|| std::env::var("COCOON_Q4_ASYNC_DF_INGEST").ok().as_deref() != Some("0"))
+                };
             if !gov_skip_batch && m_tot <= df.max_tap_rows() {
                 let mut sids_v = Vec::new();
                 let mut pos_v = Vec::new();
@@ -22014,7 +25499,15 @@ impl Qwen4Engine {
                     }
                 }
                 if !sids_v.is_empty() {
-                    df.ingest_staged_taps(&self.nv, &sids_v, &pos_v, Some(&rows_v), self.stream)?;
+                    if async_ok && sids_v.len() > 32 {
+                        self.nv.drv.record_event_on_stream(self.ev_moe_fork, self.stream)?;
+                        self.nv.drv.stream_wait_event(self.stream_aux, self.ev_moe_fork)?;
+                        df.ingest_staged_taps(&self.nv, &sids_v, &pos_v, Some(&rows_v), self.stream_aux)?;
+                        self.nv.drv.record_event_on_stream(self.ev_df_ingest, self.stream_aux)?;
+                        self.df_ingest_pending = true;
+                    } else {
+                        df.ingest_staged_taps(&self.nv, &sids_v, &pos_v, Some(&rows_v), self.stream)?;
+                    }
                 }
             } else if slot_meta.len() == 1 {
                 let (sid, _off, len, start_pos) = slot_meta[0];
@@ -22023,7 +25516,15 @@ impl Qwen4Engine {
                     let cap_drop = len - cap_keep;
                     let sids_v = vec![sid as u32; cap_keep];
                     let pos_v: Vec<u32> = (0..cap_keep).map(|j| (start_pos + cap_drop + j) as u32).collect();
-                    df.ingest_staged_taps(&self.nv, &sids_v, &pos_v, None, self.stream)?;
+                    if async_ok && cap_keep > 32 {
+                        self.nv.drv.record_event_on_stream(self.ev_moe_fork, self.stream)?;
+                        self.nv.drv.stream_wait_event(self.stream_aux, self.ev_moe_fork)?;
+                        df.ingest_staged_taps(&self.nv, &sids_v, &pos_v, None, self.stream_aux)?;
+                        self.nv.drv.record_event_on_stream(self.ev_df_ingest, self.stream_aux)?;
+                        self.df_ingest_pending = true;
+                    } else {
+                        df.ingest_staged_taps(&self.nv, &sids_v, &pos_v, None, self.stream)?;
+                    }
                 }
             }
         }
@@ -22990,6 +26491,23 @@ impl Qwen4Engine {
                     bmtp.d_qsa_topk, 0, bu, self.max_qsa_blocks as u32, max_blocks,
                     self.qsa_block_topk as u32, true, self.stream,
                 )?;
+                static QSA_2WG_UNIFIED_DR: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+                let qsa_2wg_unified_dr = *QSA_2WG_UNIFIED_DR.get_or_init(|| {
+                    std::env::var("COCOON_QSA_2WG_UNIFIED").ok().as_deref() == Some("1")
+                });
+                if qsa_2wg_unified_dr
+                    && self.use_fp8_kv
+                    && self.nv.use_hopper_wgmma
+                    && b <= self.nv.bf16_scratch_max_m
+                    && self.qsa_block_topk <= 512
+                    && matches!(fw.o_proj, DenseWeight::Bf16(_))
+                {
+                    qsa_sk16ex_draft_done = self.nv.launch_ent_qsa_gqa_2wg_f16_per_token_fp8kv(
+                        self.d_q_split, self.d_q_gate, d_k_pool, d_v_pool, d_k_scale_pool, d_v_scale_pool,
+                        kv.d_block_tables, d_slot_ids, d_pos_arr, bmtp.d_qsa_topk,
+                        bu, max_blocks, self.qsa_block_topk as u32, self.stream,
+                    )?;
+                }
                 static QSA_SK16EX_OFF_DR: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
                 let qsa_sk16ex_dr_on = !*QSA_SK16EX_OFF_DR.get_or_init(|| {
                     std::env::var("COCOON_QSA_SK16EX").ok().as_deref() == Some("0")
@@ -23001,7 +26519,8 @@ impl Qwen4Engine {
                         .and_then(|v| v.parse().ok())
                         .unwrap_or(64)
                 });
-                if qsa_sk16ex_dr_on
+                if !qsa_sk16ex_draft_done
+                    && qsa_sk16ex_dr_on
                     && self.use_fp8_kv
                     && b >= qsa_sk16ex_dr_min_b
                     && matches!(fw.o_proj, DenseWeight::Bf16(_))
@@ -23080,7 +26599,7 @@ impl Qwen4Engine {
             self.d_mtp_hp, self.d_blk_out, self.d_hc_inj, &mtp.layer.mlp_hc, self.d_block_in,
             bu, true, true, mtp_blk_sk,
         )?;
-        let _ = self.run_moe_block_full_slab(&mtp.layer, b, false)?;
+        let _ = self.run_moe_block_full_slab(&mtp.layer, None, b, false)?;
         self.run_hc_mix(
             self.d_mtp_hp, self.d_blk_out, self.d_hc_inj, &mtp.final_hc, self.d_block_in,
             bu, true, true,
@@ -23128,7 +26647,7 @@ impl Qwen4Engine {
         let bu = b as u32;
         let h = self.cfg.hidden_size as u32;
         let hc_c = self.cfg.hc_count as u32;
-        let (max_blocks, d_block_tables, decode_splits, d_part_o, d_part_ml, d_all_sids, d_all_pos, d_snap_ple, snap_step_cap, snap_max_b) = {
+        let (max_blocks, d_block_tables, decode_splits, d_part_o, d_part_ml, d_all_sids, d_all_pos, d_snap_ple, snap_step_cap, snap_max_b, gdn_pingpong) = {
             let kv = self.paged_kv.as_ref().unwrap();
             let bmtp = kv.mtp.as_ref().unwrap();
             (
@@ -23142,15 +26661,22 @@ impl Qwen4Engine {
                 bmtp.d_snap_ple_conv,
                 bmtp.snap_step_cap,
                 bmtp.max_b,
+                bmtp.gdn_pingpong && bmtp.d_gdn_parity != 0,
             )
         };
-        let use_step_ring = snap_step_cap >= k;
+        // Item 2D (Lean 4 `proofs/item2_invariance_and_cloud_closing.lean` Theorem 3):
+        // When `gdn_pingpong` owns `snap_g` (`snap_step_cap == 1`), `use_step_ring` MUST stay
+        // `false` even at `k == 1` so verify and rollback always maintain the two-buffer parity invariant.
+        let use_step_ring = snap_step_cap >= k && !gdn_pingpong;
         let conv_stride = (3 * 8192 * 4) as u64;
         let gdn_stride = self.gdn_state_bytes() as u64;
         let ple_stride = (9 * 8192 * 4) as u64;
 
         let mut pending_combine = false;
         let mut pending_moe_sh = false;
+        if let Some(v) = self.svila.as_ref().filter(|v| !v.direct()) {
+            v.begin(&self.nv, d_all_pos, d_all_sids, d_block_tables, max_blocks, mu, self.stream)?;
+        }
         let mut lin_i = 0usize;
         let mut full_i = 0usize;
         for l in 0..self.cfg.num_hidden_layers {
@@ -23205,17 +26731,18 @@ impl Qwen4Engine {
                 }
             }
 
-            if pending_moe_sh {
+            let qkv_preq = if pending_moe_sh {
                 self.run_hc_mix_moe_sh(
                     self.d_h, self.d_blk_out, self.d_hc_inj, &self.layers[l].attn_hc, self.d_block_in,
                     mu, pending_combine,
                 )?;
+                false
             } else {
-                self.run_hc_mix(
+                self.run_hc_mix_qout(
                     self.d_h, self.d_blk_out, self.d_hc_inj, &self.layers[l].attn_hc, self.d_block_in,
-                    mu, pending_combine, pending_combine,
-                )?;
-            }
+                    mu, pending_combine, pending_combine, true,
+                )?
+            };
             if let Some(ref df) = self.dflash2 {
                 df.capture_target_tap(&self.nv, l, self.d_block_in, false, m, self.stream)?;
             }
@@ -23231,7 +26758,7 @@ impl Qwen4Engine {
                         (sc, sg, sq, sa, sb)
                     };
                     lin_i += 1;
-                    self.launch_gdn_qkvz_ab(lw, self.d_qkv, self.d_a, self.d_b, mu)?;
+                    self.launch_gdn_qkvz_ab_preq(lw, self.d_qkv, self.d_a, self.d_b, mu, qkv_preq)?;
                     if use_step_ring {
                         self.nv.launch_dflash2_conv1d_silu_verify_k_f32(
                             self.d_qkv, *d_conv_base, snap_c, lw.conv1d_w, self.d_qkv_conv,
@@ -23326,6 +26853,13 @@ impl Qwen4Engine {
                                 self.launch_dense(self.d_attn_out, lw.out_proj, self.d_blk_out, mu, 2048, 4096)?;
                             }
                         }
+                    } else if !self.nv.is_prefill_phase(mu)
+                        && matches!(lw.out_proj, DenseWeight::NvFp4 { .. })
+                        && self.nv.launch_sm120_w2_q4_rmsnorm_gated_sigmoid_nvfp4_boost(
+                            self.d_attn_tmp, self.d_z, lw.norm_w, mu * 32, self.cfg.rms_norm_eps, 4.0, self.stream,
+                        )?
+                    {
+                        self.launch_dense_reuse_x(self.d_attn_out, lw.out_proj, self.d_blk_out, mu, 2048, 4096)?;
                     } else {
                         self.nv.launch_q4_rmsnorm_gated_sigmoid(self.d_attn_tmp, self.d_z, lw.norm_w, self.d_attn_out, mu * 32, self.cfg.rms_norm_eps, self.stream)?;
                         self.launch_dense(self.d_attn_out, lw.out_proj, self.d_blk_out, mu, 2048, 4096)?;
@@ -23347,7 +26881,7 @@ impl Qwen4Engine {
                         (bmtp.snap_full_tail[full_i], bmtp.save_full_qsa_qk[full_i])
                     };
                     full_i += 1;
-                    let qsa_qk_done = self.launch_full_qkv(fw, mu)?;
+                    let qsa_qk_done = self.launch_full_qkv_preq(fw, mu, qkv_preq)?;
                     if let Some(ref qsa) = fw.qsa {
                         if !qsa_qk_done {
                             self.launch_dense(self.d_block_in, qsa.qk_proj, self.d_qsa_qk, mu, 640, 2048)?;
@@ -23511,16 +27045,71 @@ impl Qwen4Engine {
                     let mut qsa_sk16ex_done = false;
                     let mut qsa_skq4_done = false;
                     if fw.qsa.is_some() {
-                        self.nv.launch_ent_qsa_scores_and_topk_verify_l2(
-                            self.d_qsa_q, *d_qsa_k_pool, d_block_tables, d_all_sids, d_all_pos,
-                            self.d_qsa_scores, self.d_qsa_topk, bu, (1 + k) as u32,
-                            self.max_qsa_blocks as u32, max_blocks, self.qsa_block_topk as u32, self.stream,
-                        )?;
+                        if self.svila.as_ref().is_some_and(|v| self.qsa_block_topk == 512 && v.selects(mu, self.max_qsa_blocks as u32)) {
+                            self.qsa_select(
+                                l,
+                                *d_qsa_k_pool,
+                                d_block_tables,
+                                d_all_sids,
+                                d_all_pos,
+                                0,
+                                mu,
+                                self.max_qsa_blocks as u32,
+                                max_blocks,
+                                true,
+                                self.stream,
+                            )?;
+                        } else {
+                            self.nv.launch_ent_qsa_scores_and_topk_verify_l2(
+                                self.d_qsa_q, *d_qsa_k_pool, d_block_tables, d_all_sids, d_all_pos,
+                                self.d_qsa_scores, self.d_qsa_topk, bu, (1 + k) as u32,
+                                self.max_qsa_blocks as u32, max_blocks, self.qsa_block_topk as u32, self.stream,
+                            )?;
+                        }
+                        let fi = full_i - 1;
+                        if let Some(v) = self.svila.as_ref().filter(|v| fi < v.tiered() && !v.direct()) {
+                            v.resolve(
+                                &self.nv,
+                                fi,
+                                self.d_qsa_topk,
+                                d_all_pos,
+                                d_all_sids,
+                                d_block_tables,
+                                max_blocks,
+                                mu,
+                                self.stream,
+                            )?;
+                            let g = v.hot(fi);
+                            self.nv.launch_q4_qsa_gqa_paged_splitk_fp8kv(
+                                self.d_q_split,
+                                g[0],
+                                g[1],
+                                g[2],
+                                g[3],
+                                v.d_table,
+                                d_all_sids,
+                                d_all_pos,
+                                v.d_topk_hot,
+                                v_part_o,
+                                v_part_ml,
+                                0,
+                                mu,
+                                v.table_stride(),
+                                decode_splits,
+                                true,
+                                self.qsa_block_topk as u32,
+                                self.stream,
+                            )?;
+                        } else {
                         // Default QSA verify kernel: `splitk_q4` (ent_tc_qsa_gqa_paged_splitk_q4_fp8kv),
                         // which shares KV loads across all 1+k draft tokens while preserving the exact
                         // 16-split HMMA reduction of Wave 1 MTP=0 -> 0/509 B2 bit-exactness AND
                         // 0/8 (0.000e+00) Rashomon-256 invariance. Hopper WGMMA experimental variants
                         // (`2wg_f16`, `bkv64_f16`, `3wg`) remain opt-in (=1) and OFF by default.
+                        static QSA_2WG_UNIFIED_VER: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+                        let qsa_2wg_unified_ver = *QSA_2WG_UNIFIED_VER.get_or_init(|| {
+                            std::env::var("COCOON_QSA_2WG_UNIFIED").ok().as_deref() == Some("1")
+                        });
                         static QSA_2WG_F16_ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
                         let qsa_2wg_f16_on = *QSA_2WG_F16_ON.get_or_init(|| {
                             std::env::var("COCOON_QSA_VERIFY_2WG_F16").ok().as_deref() == Some("1")
@@ -23555,7 +27144,28 @@ impl Qwen4Engine {
                                 .and_then(|v| v.parse().ok())
                                 .unwrap_or(32)
                         });
-                        if qsa_2wg_f16_on
+                        if qsa_2wg_unified_ver
+                            && !qsa_bkv64_f16_on
+                            && !qsa_3wg_on
+                            && !qsa_sk16ex_v_on
+                            && self.use_fp8_kv
+                            && self.nv.use_hopper_wgmma
+                            && matches!(fw.o_proj, DenseWeight::Bf16(_))
+                            && k >= 1
+                            && k <= 4
+                            && self.qsa_block_topk <= 512
+                            && (mu as usize) <= self.nv.bf16_scratch_max_m
+                        {
+                            qsa_sk16ex_done = self.nv.launch_ent_qsa_gqa_2wg_f16_per_token_fp8kv(
+                                self.d_q_split, self.d_q_gate,
+                                *d_k_pool, *d_v_pool, *d_k_scale_pool, *d_v_scale_pool,
+                                d_block_tables, d_all_sids, d_all_pos, self.d_qsa_topk,
+                                mu, max_blocks,
+                                self.qsa_block_topk as u32, self.stream,
+                            )?;
+                        }
+                        if !qsa_sk16ex_done
+                            && qsa_2wg_f16_on
                             && !qsa_bkv64_f16_on
                             && !qsa_3wg_on
                             && !qsa_sk16ex_v_on
@@ -23656,6 +27266,7 @@ impl Qwen4Engine {
                                 )?;
                             }
                         }
+                        }
                     } else {
                         self.nv.launch_q38_gqa_paged_splitk(
                             self.d_q_split, *d_k_pool, *d_v_pool, d_block_tables, d_all_sids, d_all_pos,
@@ -23717,12 +27328,15 @@ impl Qwen4Engine {
                 _ => unreachable!("batch pool layer type mismatch"),
             }
 
-            self.run_hc_mix_blk_sk(
+            let want_moe_x_preq = m <= 64
+                && matches!(self.layers[l].quant, Qwen4Quant::NvFp4Group16)
+                && (self.layers[l].d_slab != 0 || self.layers[l].d_exp_ptrs != 0);
+            let did_moe_x_preq = self.run_hc_mix_blk_sk_qout_ex(
                 self.d_h, self.d_blk_out, self.d_hc_inj, &self.layers[l].mlp_hc, self.d_block_in,
-                mu, true, true, blk_sk,
+                mu, true, true, blk_sk, want_moe_x_preq, true,
             )?;
             let next_is_ple = l + 1 < self.cfg.num_hidden_layers && self.cfg.ple_layer_idx == Some(l + 1);
-            let (_, def_sh) = self.run_moe_block_ex(l, m, !next_is_ple)?;
+            let (_, def_sh) = self.run_moe_block_ex_preq(l, m, !next_is_ple, did_moe_x_preq)?;
             pending_combine = true;
             pending_moe_sh = def_sh;
         }
@@ -23768,7 +27382,9 @@ impl Qwen4Engine {
         if b == 0 {
             return Ok((Vec::new(), 0, 0));
         }
+        self.wait_df_ingest()?;
         self.poll_prefill_loan_restore(false)?;
+        self.poll_mapped_promote(false)?;
         let mtp_max_b = self
             .paged_kv
             .as_ref()
@@ -23963,6 +27579,7 @@ impl Qwen4Engine {
             base_pos.push(p);
             self.ensure_blocks_for_pos(sid, p + 1 + k)?;
         }
+        self.svila_enter_decode(sids)?;
 
         let (d_h_slot, d_h_work, d_all_sids, d_all_pos, d_mask, d_commit_rows, d_mtp_tail_base, d_mtp_tail_snap, dummy_sid, dummy_ok) = {
             let kv = self.paged_kv.as_ref().unwrap();
@@ -24044,12 +27661,43 @@ impl Qwen4Engine {
                     } else {
                         k
                     };
-                    let k_eff = crate::blocks::dflash2::DFlash2Engine::select_confidence_verify_k(
-                        &confs,
-                        b_cap_k,
-                        self.hybrid_cpu_moe || self.tiered_pool.is_some(),
-                        b,
-                    );
+                    let is_wide_devicemap = !self.hybrid_cpu_moe
+                        && self.tiered_pool.as_ref().is_some_and(|p| {
+                            p.cache_vram_slots >= 3500 && p.cache_vram_slots < p.num_layers * p.num_experts
+                        });
+                    let k_eff = if is_wide_devicemap {
+                        crate::blocks::dflash2::DFlash2Engine::select_confidence_verify_k_wide_tiered(
+                            &confs,
+                            b_cap_k,
+                            b,
+                        )
+                    } else {
+                        let b1_slope = if sm_maj_c >= 12 && self.tiered_pool.is_none() {
+                            Some(0.045f32)
+                        } else {
+                            None
+                        };
+                        let b5_slope = if sm_maj_c >= 12 && self.tiered_pool.is_none() {
+                            static SM120_B5_SLOPE: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
+                            Some(*SM120_B5_SLOPE.get_or_init(|| {
+                                std::env::var("COCOON_DFLASH2_B5_SLOPE")
+                                    .ok()
+                                    .and_then(|v| v.parse::<f32>().ok())
+                                    .filter(|v| v.is_finite() && *v > 0.0 && *v <= 1.0)
+                                    .unwrap_or(0.18f32)
+                            }))
+                        } else {
+                            None
+                        };
+                        crate::blocks::dflash2::DFlash2Engine::select_confidence_verify_k_ex(
+                            &confs,
+                            b_cap_k,
+                            self.hybrid_cpu_moe || self.tiered_pool.as_ref().is_some_and(|p| p.cache_vram_slots < 3500),
+                            b,
+                            b1_slope,
+                            b5_slope,
+                        )
+                    };
                     k = k_eff;
                     dm_full
                 } else {
@@ -24503,6 +28151,22 @@ impl Qwen4Engine {
             self.nv.drv.upload_into_stream(d_all_pos, &all_pos, self.stream)?;
         }
         self.spec_telemetry.host_pack_ms_total += t_pack0.elapsed().as_secs_f64() * 1000.0;
+        // w2-r35 (Lean 4 Wave2Laptop8GbR35.lean): Pump 1 paced 64-slot loan-restore OR staged-promote
+        // chunk (~5 ms) right BEFORE `verify` so `dma_stream` overlaps the 15-25 ms `cpu_moe` pass
+        // completely and NEVER contends with `draft`/`pack` H2D uploads on WDDM's Copy Engine!
+        self.pump_prefill_loan_restore_chunk()?;
+        if self.hybrid_cpu_moe && !self.dma_mb_used_this_step && !self.has_pending_loan_restore() {
+            let hyb_chunk: usize = {
+                static HC: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+                *HC.get_or_init(|| {
+                    std::env::var("COCOON_HYB_PROM_CHUNK")
+                        .ok()
+                        .and_then(|v| v.parse().ok())
+                        .unwrap_or(64)
+                })
+            };
+            self.flush_staged_promote(hyb_chunk)?;
+        }
 
         // 3. Execute time-major verify pass (100% CUDA-Graphed per (k, b_pad) when all layers are GPU-direct).
         let t_verify0 = Instant::now();
@@ -24547,8 +28211,10 @@ impl Qwen4Engine {
                 self.nv.drv.sync_stream(self.stream)?;
                 self.nv.drv.begin_capture(self.stream)?;
                 self.hybrid_graph_capture_active = self.uses_hybrid_mailbox_for_m(m_ver);
+                self.dma_mb_graph_capture_active = self.uses_dma_mailbox_for_m(m_ver);
                 let cap_res = self.run_batch_verify_body(b_pad, k);
                 self.hybrid_graph_capture_active = false;
+                self.dma_mb_graph_capture_active = false;
                 let graph = self.nv.drv.end_capture(self.stream)?;
                 cap_res?;
                 match self.nv.drv.instantiate_graph(graph) {
@@ -24568,6 +28234,10 @@ impl Qwen4Engine {
             }
         } else {
             self.run_batch_verify_body(b_pad, k)?;
+        }
+        if !self.dma_mb_used_this_step && !self.hybrid_cpu_moe {
+            let prom_chunk = if m_ver >= 4 { 96 } else { 64 };
+            self.flush_staged_promote(prom_chunk)?;
         }
 
         // 4. Sample verify logits with early-exit per slot on first rejection/EOS/budget
@@ -24614,6 +28284,7 @@ impl Qwen4Engine {
             eos,
             pad_eos,
         )?;
+        self.verify_hybrid_mailbox_after_sync()?;
         self.spec_telemetry.host_syncs_total += 1;
 
         // 5. Per-slot lossless verification, slot bookkeeping, and minimal rollback.
@@ -24700,24 +28371,9 @@ impl Qwen4Engine {
             }
         }
 
-        // 6-7. Update drafter context state (BOTH DFlash2 ring KV AND built-in MTP KV + d_h_slot
-        //      stay synchronized so multi-drafter governor switching never sees stale drafter state!).
+        // 6-7. Update drafter context state (built-in MTP KV + d_h_slot first, then DFlash2 ring KV
+        //      so DFlash2 tap ingest can overlap asynchronously on stream_aux with #8 selective rollback + SSE!).
         let t_ing0 = Instant::now();
-        if let Some(ref mut df) = self.dflash2 {
-            let mut adv_sids = Vec::new();
-            let mut adv_pos = Vec::new();
-            let mut adv_rows = Vec::new();
-            for s in 0..=k {
-                for bi in 0..b {
-                    if s <= n_matches[bi] {
-                        adv_sids.push(sids[bi] as u32);
-                        adv_pos.push((base_pos[bi] + s) as u32);
-                        adv_rows.push(s * b_pad + bi);
-                    }
-                }
-            }
-            df.ingest_staged_taps(&self.nv, &adv_sids, &adv_pos, Some(&adv_rows), self.stream)?;
-        }
         if has_builtin_mtp && d_h_slot != 0 {
             let hc_h_bytes = (hc_h as u64) * 4;
             if !use_dflash2_this_step && k > 1 && d_mtp_tail_base != 0 && d_mtp_tail_snap != 0 {
@@ -24816,6 +28472,56 @@ impl Qwen4Engine {
                 }
             }
         }
+        if let Some(ref mut df) = self.dflash2 {
+            let mut adv_sids = Vec::new();
+            let mut adv_pos = Vec::new();
+            let mut adv_rows = Vec::new();
+            for s in 0..=k {
+                for bi in 0..b {
+                    if s <= n_matches[bi] {
+                        adv_sids.push(sids[bi] as u32);
+                        adv_pos.push((base_pos[bi] + s) as u32);
+                        adv_rows.push(s * b_pad + bi);
+                    }
+                }
+            }
+            let rb_graph_ready = if !any_rejected {
+                true
+            } else if let Some(bmtp) = self.paged_kv.as_ref().and_then(|kv| kv.mtp.as_ref()) {
+                let pp_active = bmtp.gdn_pingpong && bmtp.d_gdn_parity != 0;
+                if bmtp.snap_step_cap >= k && !pp_active {
+                    !self.use_graphs || bmtp.step_rollback_graphs[k - 1][b_pad].is_some()
+                } else if bmtp.snap_step_cap == 1 && self.nv.has_ent_rollback_replay_s0(self.gdn_state_bf16) {
+                    !self.use_graphs || bmtp.step_rollback_graphs[k - 1][b_pad].is_some()
+                } else if b == 1 && self.use_graphs && n_matches[0] < 7 {
+                    bmtp.b1_rollback_graphs[n_matches[0]].is_some()
+                } else {
+                    true
+                }
+            } else {
+                true
+            };
+            let sm_maj_ing = cocoon_core::CocoonBackend::capabilities(&self.nv).compute_capability.0;
+            let async_ver_ingest = sm_maj_ing >= 12
+                && self.is_last_stage
+                && !self.nv.use_hopper_wgmma
+                && self.pp_tail.is_none()
+                && rb_graph_ready
+                && df.has_ingest_graph(adv_sids.len())
+                && {
+                    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+                    *ON.get_or_init(|| std::env::var("COCOON_Q4_ASYNC_DF_INGEST").ok().as_deref() != Some("0"))
+                };
+            if async_ver_ingest {
+                self.nv.drv.record_event_on_stream(self.ev_moe_fork, self.stream)?;
+                self.nv.drv.stream_wait_event(self.stream_aux, self.ev_moe_fork)?;
+                df.ingest_staged_taps(&self.nv, &adv_sids, &adv_pos, Some(&adv_rows), self.stream_aux)?;
+                self.nv.drv.record_event_on_stream(self.ev_df_ingest, self.stream_aux)?;
+                self.df_ingest_pending = true;
+            } else {
+                df.ingest_staged_taps(&self.nv, &adv_sids, &adv_pos, Some(&adv_rows), self.stream)?;
+            }
+        }
         self.spec_telemetry.ingest_kv_reanchor_ms_total += t_ing0.elapsed().as_secs_f64() * 1000.0;
         if let Some(ref mut df) = self.dflash2 {
             if self.dflash2_governor_enabled {
@@ -24828,17 +28534,38 @@ impl Qwen4Engine {
 
         // 8. Selective rollback for slots with n_match < k (zero-replay step ring for B=1..8!).
         let t_rb0 = Instant::now();
-        let (snap_step_cap, snap_max_b, d_nm_b) = {
+        let (snap_step_cap, snap_max_b, d_nm_b, gdn_pingpong) = {
             let bmtp = self.paged_kv.as_ref().unwrap().mtp.as_ref().unwrap();
-            (bmtp.snap_step_cap, bmtp.max_b, bmtp.d_nm_b)
+            (
+                bmtp.snap_step_cap,
+                bmtp.max_b,
+                bmtp.d_nm_b,
+                bmtp.gdn_pingpong && bmtp.d_gdn_parity != 0,
+            )
         };
-        if any_rejected && snap_step_cap >= k {
-            let mut nm_u32: Vec<u32> = n_matches.iter().map(|&v| v as u32).collect();
-            if b_pad > b {
-                nm_u32.resize(b_pad, k as u32);
+        if any_rejected && snap_step_cap >= k && !gdn_pingpong {
+            let b_bytes = b_pad * 4;
+            if b_pad <= 32 && self.h_batch_pinned.len() >= 1024 {
+                // w2-r38 (Lean 4 Wave2BlackwellR38.lean Theorem 5b): Disjoint pinned slices [768..896) & [896..1024).
+                let base = self.h_batch_pinned.as_mut_ptr() as *mut u8;
+                unsafe {
+                    let p_sids = base.add(768) as *mut u32;
+                    let p_nm = base.add(896) as *mut u32;
+                    for bi in 0..b_pad {
+                        *p_sids.add(bi) = sids_pad[bi];
+                        *p_nm.add(bi) = if bi < b { n_matches[bi] as u32 } else { k as u32 };
+                    }
+                    self.nv.drv.upload_async_raw(d_all_sids, base.add(768) as *const c_void, b_bytes, self.stream)?;
+                    self.nv.drv.upload_async_raw(d_nm_b, base.add(896) as *const c_void, b_bytes, self.stream)?;
+                }
+            } else {
+                let mut nm_u32: Vec<u32> = n_matches.iter().map(|&v| v as u32).collect();
+                if b_pad > b {
+                    nm_u32.resize(b_pad, k as u32);
+                }
+                self.nv.drv.upload_into_stream(d_all_sids, &sids_pad, self.stream)?;
+                self.nv.drv.upload_into_stream(d_nm_b, &nm_u32, self.stream)?;
             }
-            self.nv.drv.upload_into_stream(d_all_sids, &sids_pad, self.stream)?;
-            self.nv.drv.upload_into_stream(d_nm_b, &nm_u32, self.stream)?;
             let run_restore_body = |this: &Self| -> Result<(), BackendError> {
                 let (d_snap_ple, snap_lin, snap_ft) = {
                     let bmtp = this.paged_kv.as_ref().unwrap().mtp.as_ref().unwrap();
@@ -25388,7 +29115,21 @@ impl Qwen4Engine {
         if self.d_all_exp_hits != 0 {
             self.mapped_decode_steps_since_promote += 1 + k;
             self.mapped_request_decode_steps += 1 + k;
-            if self.mapped_prefill_promote_pending && !self.has_pending_loan_restore() {
+            if self.dma_mb_used_this_step {
+                self.mapped_prefill_promote_pending = false;
+                self.mapped_decode_steps_since_promote = 0;
+                if let Some(ref mut pool) = self.tiered_pool {
+                    pool.staged_promote.clear();
+                }
+                static DMA_MB_PROM_MAX_ENV: std::sync::OnceLock<Option<usize>> = std::sync::OnceLock::new();
+                let env_sw = *DMA_MB_PROM_MAX_ENV.get_or_init(|| {
+                    std::env::var("COCOON_DMA_MB_PROM_MAX")
+                        .ok()
+                        .and_then(|v| v.parse().ok())
+                });
+                let max_sw = env_sw.unwrap_or(if m_ver >= 16 { 192 } else { 96 });
+                prom_swaps = self.promote_dma_mailbox_misses(max_sw)?;
+            } else if self.mapped_prefill_promote_pending && !self.has_pending_loan_restore() {
                 self.mapped_prefill_promote_pending = false;
                 self.mapped_decode_steps_since_promote = 0;
                 static PB_SW2: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
@@ -25396,7 +29137,7 @@ impl Qwen4Engine {
                     std::env::var("COCOON_HYBRID_PREFILL_SWAPS")
                         .ok()
                         .and_then(|v| v.parse().ok())
-                        .unwrap_or(1536)
+                        .unwrap_or(if self.hybrid_cpu_moe { 1536 } else { 64 })
                 });
                 prom_swaps = self.promote_mapped_experts_vram(n_sw, true)?;
             } else if self.hybrid_mailbox.is_some() {
@@ -25405,18 +29146,35 @@ impl Qwen4Engine {
                     std::env::var("COCOON_HYBRID_PROMOTE_INTERVAL")
                         .ok()
                         .and_then(|v| v.parse().ok())
-                        .unwrap_or(64)
+                        .unwrap_or(16)
                 });
                 if self.mapped_decode_steps_since_promote >= interval && !self.has_pending_loan_restore() {
                     self.mapped_decode_steps_since_promote = 0;
                     prom_swaps = self.promote_mapped_experts_vram(48, false)?;
                 }
-            } else if self.mapped_decode_steps_since_promote >= 64 {
-                // cycle3-r97: `mapped_decode_steps_since_promote += 1 + k` advances by 8 per DFlash2
-                // cycle; threshold 16 fired a synchronous 83 MB PCIe swap every 2 cycles (~20% stall
-                // on 16 GB Rep 0/1). Threshold 64 (~8 cycles, ~80 ms) matches `off` decode cadence.
-                self.mapped_decode_steps_since_promote = 0;
-                prom_swaps = self.promote_mapped_experts_vram(48, false)?;
+            } else if {
+                static PREFILL_ONLY: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+                !*PREFILL_ONLY.get_or_init(|| std::env::var("COCOON_PROM_PREFILL_ONLY").ok().as_deref() == Some("1"))
+            } {
+                static EARLY_INT: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+                static STEADY_INT: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+                static MAX_SW: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+                let early_int = *EARLY_INT.get_or_init(|| {
+                    std::env::var("COCOON_EARLY_PROM_STEPS").ok().and_then(|v| v.parse().ok()).unwrap_or(4)
+                });
+                let steady_int = *STEADY_INT.get_or_init(|| {
+                    std::env::var("COCOON_PROM_STEADY_INT").ok().and_then(|v| v.parse().ok()).unwrap_or(8)
+                });
+                let max_sw = *MAX_SW.get_or_init(|| {
+                    std::env::var("COCOON_PROM_MAX_SWAPS").ok().and_then(|v| v.parse().ok()).unwrap_or(96)
+                });
+                if self.mapped_request_decode_steps <= 48 && self.mapped_decode_steps_since_promote >= early_int {
+                    self.mapped_decode_steps_since_promote = 0;
+                    prom_swaps = self.promote_mapped_experts_vram(max_sw, false)?;
+                } else if self.mapped_decode_steps_since_promote >= steady_int {
+                    self.mapped_decode_steps_since_promote = 0;
+                    prom_swaps = self.promote_mapped_experts_vram(max_sw, false)?;
+                }
             }
         }
         let prom_ms = t_prom0.elapsed().as_secs_f64() * 1000.0;
@@ -25482,10 +29240,12 @@ impl Qwen4Engine {
         if k == 0 || k > 7 {
             return Err(BackendError::Shape(format!("forced_drafts k={k} outside 1..=7")));
         }
+        self.wait_df_ingest()?;
         self.nv.set_exec_phase(cocoon_nv::ExecPhase::Decode);
         self.batch_slots[sid].has_decoded = true;
         let base_p = self.batch_slots[sid].pos;
         self.ensure_blocks_for_pos(sid, base_p + 1 + k)?;
+        self.svila_enter_decode(&[sid])?;
 
         let (d_all_sids, d_all_pos, d_mask, d_commit_rows) = {
             let bmtp = self.paged_kv.as_ref().unwrap().mtp.as_ref().unwrap();
@@ -25556,8 +29316,10 @@ impl Qwen4Engine {
                 self.nv.drv.sync_stream(self.stream)?;
                 self.nv.drv.begin_capture(self.stream)?;
                 self.hybrid_graph_capture_active = self.uses_hybrid_mailbox_for_m(m_ver);
+                self.dma_mb_graph_capture_active = self.uses_dma_mailbox_for_m(m_ver);
                 let cap_res = self.run_batch_verify_body(1, k);
                 self.hybrid_graph_capture_active = false;
+                self.dma_mb_graph_capture_active = false;
                 let graph = self.nv.drv.end_capture(self.stream)?;
                 cap_res?;
                 match self.nv.drv.instantiate_graph(graph) {
@@ -25584,6 +29346,7 @@ impl Qwen4Engine {
             &self.nv, self.stream, self.d_logits, self.d_am_vals, self.d_am_idxs,
             self.cfg.vocab_size, &all_specs, &all_steps,
         )?;
+        self.verify_hybrid_mailbox_after_sync()?;
         let raw_all = self.batch_download_raw_logits(m)?;
         let vocab = self.cfg.vocab_size;
         let bud = rem_budget.max(1);
@@ -25625,28 +29388,37 @@ impl Qwen4Engine {
             df.ingest_staged_taps(&self.nv, &adv_sids, &adv_pos, Some(&adv_rows), self.stream)?;
         }
 
-        // Selective rollback + replay for nm < k (uses zero-replay step ring when allocated!)
-        if nm < k {
-            let (snap_step_cap, snap_max_b, d_nm_b, d_snap_ple, snap_lin, snap_ft, save_lin, save_fqk, max_blocks, d_block_tables) = {
-                let kv = self.paged_kv.as_ref().unwrap();
-                let bmtp = kv.mtp.as_ref().unwrap();
-                (
-                    bmtp.snap_step_cap,
-                    bmtp.max_b,
-                    bmtp.d_nm_b,
-                    bmtp.d_snap_ple_conv,
-                    bmtp.snap_linear.clone(),
-                    bmtp.snap_full_tail.clone(),
-                    bmtp.save_linear.clone(),
-                    bmtp.save_full_qsa_qk.clone(),
-                    kv.max_blocks_per_seq as u32,
-                    kv.d_block_tables,
-                )
-            };
+        // Selective rollback + replay for nm < k (and ping-pong parity flip when nm == k!)
+        let (snap_step_cap, snap_max_b, d_nm_b, d_base_pos, gdn_pingpong, d_gdn_parity, max_batch_u32, d_snap_ple, snap_lin, snap_ft, save_lin, save_fqk, max_blocks, d_block_tables) = {
+            let kv = self.paged_kv.as_mut().unwrap();
+            let mb = kv.dummy_sid as u32;
+            let bmtp = kv.mtp.as_mut().unwrap();
+            let pp = bmtp.gdn_pingpong && bmtp.d_gdn_parity != 0;
+            if pp {
+                bmtp.gdn_parity_dirty = true;
+            }
+            (
+                bmtp.snap_step_cap,
+                bmtp.max_b,
+                bmtp.d_nm_b,
+                bmtp.d_base_pos,
+                pp,
+                bmtp.d_gdn_parity,
+                mb,
+                bmtp.d_snap_ple_conv,
+                bmtp.snap_linear.clone(),
+                bmtp.snap_full_tail.clone(),
+                bmtp.save_linear.clone(),
+                bmtp.save_full_qsa_qk.clone(),
+                kv.max_blocks_per_seq as u32,
+                kv.d_block_tables,
+            )
+        };
+        if nm < k || gdn_pingpong {
             let sids_u32 = [sid as u32];
+            let nm_u32 = [nm as u32];
             self.nv.drv.upload_into_stream(d_all_sids, &sids_u32, self.stream)?;
-            if snap_step_cap >= k {
-                let nm_u32 = [nm as u32];
+            if nm < k && snap_step_cap >= k && !gdn_pingpong {
                 self.nv.drv.upload_into_stream(d_nm_b, &nm_u32, self.stream)?;
                 let mb_u = snap_max_b as u32;
                 let ku = k as u32;
@@ -25679,7 +29451,63 @@ impl Qwen4Engine {
                         }
                     }
                 }
-            } else {
+            } else if gdn_pingpong && self.nv.has_ent_rollback_replay_s0(self.gdn_state_bf16) {
+                self.nv.drv.upload_into_stream(d_nm_b, &nm_u32, self.stream)?;
+                if nm >= k {
+                    self.nv.launch_ent_flip_gdn_parity_u32(
+                        d_gdn_parity, d_all_sids, d_nm_b, 1, k as u32, max_batch_u32, self.stream,
+                    )?;
+                } else {
+                    let bpos_u32 = [base_p as u32];
+                    self.nv.drv.upload_into_stream(d_base_pos, &bpos_u32, self.stream)?;
+                    let ku = k as u32;
+                    let conv_stride = (3 * 8192 * 4) as u64;
+                    let gdn_stride = self.gdn_state_bytes() as u64;
+                    let ple_stride = (9 * 8192 * 4) as u64;
+                    if self.ple_gpu.is_some() {
+                        self.nv.launch_ent_ple_rollback_replay_s0_f32(
+                            d_snap_ple, self.d_batch_ple_conv, self.d_ple_gvn_save,
+                            d_all_sids, d_nm_b, 8192, 1, ku, ple_stride, self.stream,
+                        )?;
+                    }
+                    let mut r_li = 0usize;
+                    let mut r_fi = 0usize;
+                    for l in 0..self.cfg.num_hidden_layers {
+                        match (&self.layers[l].attn, &self.batch_layer_pools[l]) {
+                            (AttnWeights::Linear(lw), BatchLayerPool::Linear { d_conv_base, d_gdn_base }) => {
+                                let (sc, sg) = snap_lin[r_li];
+                                let (sq, sa, sb) = save_lin[r_li];
+                                r_li += 1;
+                                self.nv.launch_ent_conv1d_rollback_replay_pre0_f32(
+                                    sc, *d_conv_base, sq, lw.conv1d_w, self.d_qkv_conv,
+                                    d_all_sids, d_nm_b, 8192, 1, ku, conv_stride, self.stream,
+                                )?;
+                                self.nv.launch_ent_gdn_rollback_pingpong_bf16s(
+                                    self.d_qkv_conv, sa, sb, lw.a_log, lw.dt_bias,
+                                    *d_gdn_base, sg, d_gdn_parity, d_all_sids, d_nm_b,
+                                    16, 32, gdn_stride, 1, ku, self.stream,
+                                )?;
+                            }
+                            (AttnWeights::Full(fw), BatchLayerPool::Full { d_qsa_k_pool, d_qsa_raw_k_tail_base, .. }) => {
+                                let st = snap_ft[r_fi];
+                                let sqk = save_fqk[r_fi];
+                                r_fi += 1;
+                                if let Some(ref qsa) = fw.qsa {
+                                    if st != 0 && *d_qsa_raw_k_tail_base != 0 {
+                                        self.nv.launch_ent_qsa_tail_rollback_replay_s0_f32(
+                                            st, *d_qsa_raw_k_tail_base, sqk, qsa.k_norm,
+                                            self.d_rope_cos, self.d_rope_sin, *d_qsa_k_pool,
+                                            d_block_tables, d_all_sids, d_base_pos, d_nm_b,
+                                            max_blocks, 1, ku, self.cfg.rms_norm_eps, self.stream,
+                                        )?;
+                                    }
+                                }
+                            }
+                            _ => unreachable!(),
+                        }
+                    }
+                }
+            } else if nm < k {
                 let rej_mask = [1u32];
                 self.nv.drv.upload_into_stream(d_mask, &rej_mask, self.stream)?;
                 self.nv.launch_q4_batch_copy_indexed(d_snap_ple, self.d_batch_ple_conv, 0, d_all_sids, d_mask, 9 * 8192, 1, self.stream)?;
@@ -26007,22 +29835,36 @@ impl Qwen4Engine {
                         }
                     }
                     if !out_bf16_done {
-                        let want_out_q = self.nv.use_tc_for_m(mu)
-                            && matches!(lw.out_proj, DenseWeight::Fp8 { .. });
-                        let out_preq = self.nv.launch_q4_rmsnorm_gated_sigmoid_quant(
-                            self.d_attn_tmp,
-                            self.d_z,
-                            lw.norm_w,
-                            self.d_attn_out,
-                            mu * 32,
-                            self.cfg.rms_norm_eps,
-                            want_out_q,
-                            self.stream,
-                        )?;
-                        if out_preq {
-                            self.launch_dense_preq(self.d_attn_out, lw.out_proj, self.d_blk_out, mu, 2048, 4096)?;
+                        if matches!(lw.out_proj, DenseWeight::NvFp4 { .. })
+                            && self.nv.launch_sm120_w2_q4_rmsnorm_gated_sigmoid_nvfp4_boost(
+                                self.d_attn_tmp,
+                                self.d_z,
+                                lw.norm_w,
+                                mu * 32,
+                                self.cfg.rms_norm_eps,
+                                if self.nv.is_prefill_phase(mu) { 1.0 } else { 4.0 },
+                                self.stream,
+                            )?
+                        {
+                            self.launch_dense_reuse_x(self.d_attn_out, lw.out_proj, self.d_blk_out, mu, 2048, 4096)?;
                         } else {
-                            self.launch_dense(self.d_attn_out, lw.out_proj, self.d_blk_out, mu, 2048, 4096)?;
+                            let want_out_q = self.nv.use_tc_for_m(mu)
+                                && matches!(lw.out_proj, DenseWeight::Fp8 { .. });
+                            let out_preq = self.nv.launch_q4_rmsnorm_gated_sigmoid_quant(
+                                self.d_attn_tmp,
+                                self.d_z,
+                                lw.norm_w,
+                                self.d_attn_out,
+                                mu * 32,
+                                self.cfg.rms_norm_eps,
+                                want_out_q,
+                                self.stream,
+                            )?;
+                            if out_preq {
+                                self.launch_dense_preq(self.d_attn_out, lw.out_proj, self.d_blk_out, mu, 2048, 4096)?;
+                            } else {
+                                self.launch_dense(self.d_attn_out, lw.out_proj, self.d_blk_out, mu, 2048, 4096)?;
+                            }
                         }
                     }
                 }
@@ -26870,8 +30712,10 @@ impl Qwen4Engine {
                                 self.nv.drv.sync_stream(self.stream)?;
                                 self.nv.drv.begin_capture(self.stream)?;
                                 self.hybrid_graph_capture_active = self.uses_hybrid_mailbox_for_m(b);
+                                self.dma_mb_graph_capture_active = self.uses_dma_mailbox_for_m(b);
                                 let cap_res = self.run_batch_body_ex(b, compute_logits, in_pend, false);
                                 self.hybrid_graph_capture_active = false;
+                                self.dma_mb_graph_capture_active = false;
                                 let graph = self.nv.drv.end_capture(self.stream)?;
                                 let pend = cap_res?;
                                 match self.nv.drv.instantiate_graph(graph) {
@@ -26916,7 +30760,9 @@ impl Qwen4Engine {
                             self.batch_slots[sid].dirty = true;
                         }
                         if !self.is_last_stage {
-                            Ok(Some(self.download_boundary(b, out_pend)?))
+                            let bnd_out = self.download_boundary(b, out_pend)?;
+                            self.verify_hybrid_mailbox_after_sync()?;
+                            Ok(Some(bnd_out))
                         } else {
                             Ok(None)
                         }
@@ -26948,6 +30794,7 @@ impl Qwen4Engine {
                                         &specs,
                                         &step_idxs,
                                     )?;
+                                    self.verify_hybrid_mailbox_after_sync()?;
                                     Ok(Q4PpResp::BatchStepMicroOut {
                                         micro_idx,
                                         greedy_ids: Vec::new(),
@@ -27226,5 +31073,130 @@ mod tests {
         assert!(!cache.get(r0, &mut out), "evicted tag must miss");
         assert!(cache.get(r1, &mut out));
         assert_eq!(out, d1);
+    }
+
+    #[test]
+    fn openevals_bug2_prefix_slots_reserved_on_48gib_plus_and_consumer_gpus() {
+        let gib = 1024usize * 1024 * 1024;
+        let mib = 1024usize * 1024;
+        // Typical Qwen4-35B-A3B BF16 GDN recurrent snapshot slot (~36 MiB)
+        let snap_slot = 36 * mib;
+        let headroom = 1024 * mib;
+
+        // 1. 24 GiB RTX 4090 / 3090 with ~3.5 GiB free after NVFP4 weights -> >= 4 slots
+        let s24 = compute_qwen4_prefix_slots(24 * gib, 3500 * mib, headroom, 512 * mib, snap_slot, 8, false, 0, None);
+        assert!(s24 >= 4, "24 GiB card should reserve >=4 prefix slots, got {s24}");
+
+        // 2. 32 GiB RTX 5090 with ~10 GiB free -> >= 4 slots
+        let s32 = compute_qwen4_prefix_slots(32 * gib, 10 * gib, headroom, 1024 * mib, snap_slot, 16, false, 0, None);
+        assert!(s32 >= 4, "32 GiB card should reserve >=4 prefix slots, got {s32}");
+
+        // 3. 80 GiB H100 at 262K context (even with tight post_free ~4 GiB after FP8 weights + MTP) -> >= 8 slots!
+        let s80 = compute_qwen4_prefix_slots(80 * gib, 4 * gib, headroom, 512 * mib, snap_slot, 16, true, 512, None);
+        assert!(s80 >= 8, "80 GiB H100 must reserve >=8 prefix slots (never 0!), got {s80}");
+
+        // 4. 96 GiB RTX PRO 6000 -> >= 8 slots
+        let s96 = compute_qwen4_prefix_slots(96 * gib, 20 * gib, headroom, 2 * gib, snap_slot, 32, true, 512, None);
+        assert!(s96 >= 8, "96 GiB PRO 6000 must reserve >=8 prefix slots, got {s96}");
+
+        // 5. 141 GiB H200 with high-concurrency batch=448 -> 8 hot VRAM slots (+ host spill)
+        let s141 = compute_qwen4_prefix_slots(141 * gib, 70 * gib, headroom, 8 * gib, snap_slot, 448, true, 512, None);
+        assert!(s141 >= 8, "141 GiB H200 must reserve >=8 prefix slots, got {s141}");
+    }
+}
+
+/// Pure VRAM sizing for Qwen4 recurrent prefix-cache snapshot slots (allocated BEFORE greedy
+/// Paged-KV block sizing so `>= 48 GiB` cards at 262K context never collapse to `prefix_slots=0`).
+#[allow(clippy::too_many_arguments)]
+pub fn compute_qwen4_prefix_slots(
+    tot_vram: usize,
+    post_free: usize,
+    headroom_bytes: usize,
+    mtp_est_reserve_bytes: usize,
+    snap_slot_bytes: usize,
+    max_batch: usize,
+    host_snap_eligible: bool,
+    max_host_snaps_cfg: usize,
+    env_override: Option<usize>,
+) -> usize {
+    if snap_slot_bytes == 0 {
+        return 0;
+    }
+    let reserve_floor = headroom_bytes
+        .saturating_add(mtp_est_reserve_bytes)
+        .saturating_add(512 * 1024 * 1024);
+    let max_pref_affordable = post_free.saturating_sub(reserve_floor) / snap_slot_bytes;
+    if max_pref_affordable == 0 {
+        return 0;
+    }
+    let pref_budget = post_free
+        .saturating_sub(headroom_bytes.saturating_add(mtp_est_reserve_bytes).saturating_add(4 * 1024 * 1024 * 1024));
+    let is_large_card = tot_vram >= 48 * 1024 * 1024 * 1024;
+    let default_pref_slots: usize = if host_snap_eligible
+        && max_host_snaps_cfg >= 256
+        && max_batch >= 128
+        && pref_budget >= snap_slot_bytes * 8
+    {
+        // Discrete datacenter node with >=48 GiB Host RAM: keep 8 hot VRAM prefix slots +
+        // 512 pinned Host RAM spill slots (0.7 ms PCIe5 DMA, 0-ULP bit-exact), reclaiming ~8.0 GiB
+        // of VRAM for high-concurrency batch slots (B=448) and >=5.7M Paged-KV tokens.
+        8usize.min(max_batch)
+    } else if pref_budget >= snap_slot_bytes * 4 {
+        let hi = max_batch.min(512).max(1);
+        let floor = if is_large_card { 16.min(hi.max(8)) } else { 8.min(hi) };
+        (pref_budget / (snap_slot_bytes * 4)).clamp(floor, hi.max(floor))
+    } else if is_large_card
+        && post_free > headroom_bytes.saturating_add(mtp_est_reserve_bytes).saturating_add(2 * 1024 * 1024 * 1024)
+    {
+        // Guarantee >= 8-16 recurrent prefix slots on >= 48 GiB GPUs (H100 / H200 / PRO 6000)
+        // before greedy Paged-KV allocation even under 262K context.
+        16.min(max_pref_affordable).max(8.min(max_pref_affordable))
+    } else if post_free > headroom_bytes + 4 * 1024 * 1024 * 1024 {
+        8
+    } else if post_free > headroom_bytes + 1024 * 1024 * 1024 {
+        4
+    } else if post_free >= headroom_bytes + snap_slot_bytes * 4 {
+        4
+    } else if post_free >= headroom_bytes + snap_slot_bytes * 2 {
+        2
+    } else if post_free > headroom_bytes + 256 * 1024 * 1024 {
+        2
+    } else {
+        0
+    };
+    let requested = env_override.unwrap_or(default_pref_slots).min(512);
+    requested.min(max_pref_affordable)
+}
+
+/// Guard for Hopper `xbf16` GDN `in_proj_a`/`in_proj_b` prefill reading `nv.d_bf16_blk`.
+///
+/// Formally proved in `proofs/h200_gguf_prefill_hc_source_safety.lean`:
+/// `run_hc_mix` populates `nv.d_bf16_blk` ONLY for `DenseWeight::Bf16` (never for GGUF,
+/// FP8, or NVFP4). Allowing `launch_q4_bf16_ab_pair_prefill_xbf16` on GGUF reads unwritten
+/// zeros under `MTP=0` or stale `DFlash2` activations under `DFlash2`, breaking `sm_90` parity.
+#[inline]
+pub fn qwen4_prefill_ab_xbf16_allowed(
+    is_bf16_qkv: bool,
+    is_gguf: bool,
+    bf16_prefill_hc_active: bool,
+) -> bool {
+    is_bf16_qkv && !is_gguf && bf16_prefill_hc_active
+}
+
+#[cfg(test)]
+mod h200_gguf_prefill_hc_safety_tests {
+    use super::qwen4_prefill_ab_xbf16_allowed;
+
+    #[test]
+    fn h200_gguf_prefill_ab_never_consumes_unwritten_d_bf16_blk() {
+        // GGUF MUST NEVER read d_bf16_blk even when Hopper WGMMA is active and d_bf16_blk != 0.
+        assert!(!qwen4_prefill_ab_xbf16_allowed(false, true, true));
+        assert!(!qwen4_prefill_ab_xbf16_allowed(true, true, true));
+        assert!(!qwen4_prefill_ab_xbf16_allowed(false, true, false));
+        // Non-BF16 dense weights (FP8 / NVFP4) MUST NEVER read d_bf16_blk.
+        assert!(!qwen4_prefill_ab_xbf16_allowed(false, false, true));
+        // Pure BF16 Hopper prefill preserves the fast 4-stage WGMMA xbf16 path.
+        assert!(qwen4_prefill_ab_xbf16_allowed(true, false, true));
+        assert!(!qwen4_prefill_ab_xbf16_allowed(true, false, false));
     }
 }

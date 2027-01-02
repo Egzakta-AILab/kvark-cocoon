@@ -1,0 +1,14 @@
+[package]
+name = "cocoon-ep"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+build = "build.rs"
+
+[features]
+default = []
+# Technical opt-in for Linux libibverbs RoCE v2 RDMA C FFI (`csrc/cocoon_rdma.c`).
+# Without this feature, single-node `/dev/shm` PCIe rings and TCP transport still build cleanly.
+rdma = []
+
+[dependencies]

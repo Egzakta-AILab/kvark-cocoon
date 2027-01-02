@@ -1,0 +1,2118 @@
+{
+  "schema": "cocoon-evidence/v3",
+  "experiment": "wave2_rtx5090_qwen38_vs_basalt_v011_w2r4",
+  "hardware_source": "rented",
+  "generated_utc": "2026-12-23T18:42:22Z",
+  "utc_timestamp": "2026-12-23T18:31:30Z",
+  "gate_file": "benchmarks/gates_arena_b_v3.toml",
+  "bands_gate_file": "benchmarks/gates_bands_v2.toml",
+  "quality_gate_file": "benchmarks/gates_equal_bits_quality.toml",
+  "model_name": "Qwen3.8-27B",
+  "quantization_class": "4-bit NVFP4-g16",
+  "edition": "core_b1_enterprise_b8",
+  "cargo_features": [
+    "cuda",
+    "enterprise"
+  ],
+  "git_commit": "4ecc27ed138f1a718273508ce40ac811654cd1fc",
+  "build_tag": "w2-r4",
+  "engine_build_id": "41221f5b30dd152cd1fb6f061b57bea0101759a341d959b498e7fe355397d8a4",
+  "dirty": false,
+  "numeric_profile_sha256": "fb5bdc9748a50b1aa97fbb294c59a07f47d350e53c58885a8cabe694682eb6c2",
+  "batch_invariant": true,
+  "manifest_verified": false,
+  "gpu_model": "NVIDIA GeForce RTX 5090",
+  "driver_version": "610.57.04",
+  "gpu_pcie_link_gen": 1,
+  "gpu_pcie_link_width": 16,
+  "gpu_power_limit_w": 575.0,
+  "gpu_default_power_limit_w": 575.0,
+  "power_limited": false,
+  "x1_link": false,
+  "other_gpu_processes": [],
+  "d2_machine_record": {
+    "hardware_source": "rented",
+    "datacenter": false,
+    "verified": true,
+    "gpu_frac": 1.0,
+    "gpu_count": 1,
+    "gpus": [
+      {
+        "index": 0,
+        "name": "NVIDIA GeForce RTX 5090",
+        "driver_version": "610.57.04",
+        "pcie_gen": 1,
+        "pcie_gen_max": 5,
+        "pcie_width": 16,
+        "pcie_width_max": 16,
+        "power_limit_w": 575.0,
+        "default_power_limit_w": 575.0,
+        "vram_mib": 32607
+      }
+    ],
+    "gpu_model": "NVIDIA GeForce RTX 5090",
+    "driver_version": "610.57.04",
+    "gpu_pcie_link_gen": 1,
+    "gpu_pcie_link_width": 16,
+    "gpu_power_limit_w": 575.0,
+    "gpu_default_power_limit_w": 575.0,
+    "power_limited": false,
+    "x1_link": false,
+    "pcie_topology_type": "nvlink_present",
+    "gpu_compute_apps_before": [],
+    "other_gpu_processes": [],
+    "nvlink_status": "GPU 0: NVIDIA GeForce RTX 5090 (UUID: GPU-243dc5ad-1b03-5762-a3c4-b95099c3060d)\nDevice does not have or support Nvlink",
+    "pcie_topology_matrix": "\u001b[4mGPU0\tCPU Affinity\tNUMA Affinity\tGPU NUMA ID\u001b[0m\nGPU0\t X \t0-11\t0\t\tN/A\n\nLegend:\n\n  X    = Self\n  SYS  = Connection traversing PCIe as well as the SMP interconnect between NUMA nodes (e.g., QPI/UPI)\n  NODE = Connection traversing PCIe as well as the interconnect between PCIe Host Bridges within a NUMA node\n  PHB  = Connection traversing PCIe as well as a PCIe Host Bridge (typically the CPU)\n  PXB  = Connection traversing multiple PCIe bridges (without traversing the PCIe Host Bridge)\n  PIX  = Connection traversing at most a single PCIe bridge\n  NV#  = Connection traversing a bonded set of # NVLinks",
+    "cpu_model": "AMD Ryzen 5 7600X 6-Core Processor",
+    "vcpus": 12,
+    "ram_gib": 62.41,
+    "disk_lsblk": "NAME    MODEL                                    TRAN   ROTA   SIZE\nnvme0n1 CT1000P510SSD8                           nvme      0 931.5G",
+    "disk_read_mb_s_cached_probe": 17517.4,
+    "kernel": "Linux-7.0.0-42-generic-x86_64-with-glibc2.39",
+    "recorded_utc": "2026-12-23T12:59:34Z"
+  },
+  "d3_session_drift_check": {
+    "start_tpot_ms": 10.444,
+    "end_tpot_ms": 10.448,
+    "drift_pct": 0.038,
+    "pass_le_3pct": true
+  },
+  "eligibility_labels": [],
+  "scoreboard_eligible": true,
+  "active_engines": [
+    "cocoon_off",
+    "cocoon_best",
+    "cocoon_off_b8",
+    "cocoon_best_b8",
+    "basalt_off",
+    "basalt_best"
+  ],
+  "engine_records": {
+    "cocoon_off": {
+      "engine": "cocoon",
+      "mode": "off",
+      "edition": "core",
+      "cargo_features": [],
+      "version": "0.9.0-beta",
+      "commit": "4ecc27ed138f1a718273508ce40ac811654cd1fc",
+      "binary_path": "/tmp/work/infer-bin-core-w2r4",
+      "binary_sha256": "db0dd15004aa9a8b614e15768beec2bf87e5cdab2aff9318894c765b7de39e87",
+      "launch_command": "/tmp/work/infer-bin-core-w2r4 --model /tmp/models/qwen38-27b-nvfp4 --profile attested --max-seq 4096 --host 127.0.0.1 --port 18201 --no-ledger",
+      "launch_env_overrides": {},
+      "quant": "NVFP4-g16",
+      "weights_path": "/tmp/models/qwen38-27b-nvfp4",
+      "weights_bytes": 21921697280,
+      "bits_per_weight": 6.495,
+      "vram_used_mib_after_load": 21676,
+      "load_report": "[kvark-cocoon] Kvark Cocoon v0.9.0-beta Core (Apache-2.0)\n[cocoon-qwen38] Booted Qwen3.8/Sparkle-1.x Dense (NVFP4-g16, prefill=4096, graphs=ON) in 27.22s | VRAM: 19.75 GiB | L=64 (48 GDN + 16 QSA) H=5120 I=17408 | Weights: 409 NVFP4, 0 FP8, 0 BF16 | Spec: OFF\n[kvark-cocoon] Resolved NumericProfile: profile=attested | batch_invariant=true | sha256=fb5bdc9748a50b1aa97fbb294c59a07f47d350e53c58885a8cabe694682eb6c2 | engine_build_id=41221f5b30dd152cd1fb6f061b57bea0101759a341d959b498e7fe355397d8a4 | git_commit=4ecc27ed138f1a718273508ce40ac811654cd1fc | dirty=false | arch=qwen38 | quant=nvfp4_g16/W4A4_mxf4_decode | kv=bf16 | indexer=none | gdn=wy64_fixed (C=64) | prefill_chunk=4096 (canonical_64) | mtp=0 | pdl=true | gpu=NVIDIA GeForce RTX 5090 (sm_120) | driver=610.57.04 | cuda=cuda-13.3-sm_120\n[kvark-cocoon] Listening on http://127.0.0.1:18201 | Kvark Cocoon v0.9.0-beta Core (Apache-2.0) | model=qwen38-27b-nvfp4 | mode=SpeculativeK8 | auth=off | admin_key=disabled | cors=disabled\n",
+      "gpu_util_pct": 100.0
+    },
+    "cocoon_best": {
+      "engine": "cocoon",
+      "mode": "best",
+      "edition": "core",
+      "cargo_features": [],
+      "version": "0.9.0-beta",
+      "commit": "4ecc27ed138f1a718273508ce40ac811654cd1fc",
+      "binary_path": "/tmp/work/infer-bin-core-w2r4",
+      "binary_sha256": "db0dd15004aa9a8b614e15768beec2bf87e5cdab2aff9318894c765b7de39e87",
+      "launch_command": "/tmp/work/infer-bin-core-w2r4 --model /tmp/models/qwen38-27b-nvfp4 --profile attested --max-seq 4096 --host 127.0.0.1 --port 18201 --no-ledger",
+      "launch_env_overrides": {
+        "COCOON_DFLASH2_DIR": "/tmp/models/qwen38-dflash2",
+        "COCOON_DFLASH2_GOVERNOR": "1"
+      },
+      "quant": "NVFP4-g16+DFlash2-nvfp4",
+      "weights_path": "/tmp/models/qwen38-27b-nvfp4",
+      "weights_bytes": 21921697280,
+      "bits_per_weight": 6.495,
+      "vram_used_mib_after_load": 23962,
+      "load_report": "[kvark-cocoon] Kvark Cocoon v0.9.0-beta Core (Apache-2.0)\n[cocoon-dflash2] Loaded qwen38-dflash2 (prec=nvfp4, L=5, K=15, taps=[5, 19, 33, 47, 61], sw=2048, draft_vocab=98304+1024) | VRAM: 2213.0 MiB (weights=1209.0, kv=640.0, scratch=364.0) | sha256=67fc76d68dc5a941\n[cocoon-qwen38] Booted Qwen3.8/Sparkle-1.x Dense (NVFP4-g16, prefill=4096, graphs=ON) in 33.42s | VRAM: 21.91 GiB | L=64 (48 GDN + 16 QSA) H=5120 I=17408 | Weights: 409 NVFP4, 0 FP8, 0 BF16 | Spec: DFlash2(block=16, prec=nvfp4, gov=ON)\n[kvark-cocoon] Resolved NumericProfile: profile=attested | batch_invariant=false | sha256=4d6b35f68fad5fafb505ff599cede4724ab568e72b5f72802e3340be6595166b | engine_build_id=41221f5b30dd152cd1fb6f061b57bea0101759a341d959b498e7fe355397d8a4 | git_commit=4ecc27ed138f1a718273508ce40ac811654cd1fc | dirty=false | arch=qwen38 | quant=nvfp4_g16/W4A4_mxf4_decode | kv=bf16 | indexer=none | gdn=wy64_fixed (C=64) | prefill_chunk=4096 (canonical_64) | mtp=0 | pdl=true | gpu=NVIDIA GeForce RTX 5090 (sm_120) | driver=610.57.04 | cuda=cuda-13.3-sm_120\n[kvark-cocoon] Listening on http://127.0.0.1:18201 | Kvark Cocoon v0.9.0-beta Core (Apache-2.0) | model=qwen38-27b-nvfp4 | mode=SpeculativeK8 | auth=off | admin_key=disabled | cors=disabled\n",
+      "gpu_util_pct": 100.0
+    },
+    "cocoon_off_b8": {
+      "engine": "cocoon",
+      "mode": "off",
+      "edition": "enterprise",
+      "cargo_features": [
+        "enterprise"
+      ],
+      "version": "0.9.0-beta",
+      "commit": "4ecc27ed138f1a718273508ce40ac811654cd1fc",
+      "binary_path": "/tmp/work/infer-bin-ent-w2r4",
+      "binary_sha256": "bbb167864d95ecd027877cbc624d8298d0e14bb96c4633ef8f21be4bda15a511",
+      "launch_command": "/tmp/work/infer-bin-ent-w2r4 --model /tmp/models/qwen38-27b-nvfp4 --profile attested --max-batch 8 --max-seq 3072 --host 127.0.0.1 --port 18201 --no-ledger",
+      "launch_env_overrides": {},
+      "quant": "NVFP4-g16",
+      "weights_path": "/tmp/models/qwen38-27b-nvfp4",
+      "weights_bytes": 21921697280,
+      "bits_per_weight": 6.495,
+      "vram_used_mib_after_load": 24346,
+      "load_report": "[kvark-cocoon] Kvark Cocoon v0.9.0-beta Enterprise (Commercial)\n[cocoon-qwen38] Booted Qwen3.8/Sparkle-1.x Dense (NVFP4-g16, prefill=4096, graphs=ON) in 27.37s | VRAM: 19.68 GiB | L=64 (48 GDN + 16 QSA) H=5120 I=17408 | Weights: 409 NVFP4, 0 FP8, 0 BF16 | Spec: OFF\n[kvark-cocoon] Resolved NumericProfile: profile=attested | batch_invariant=true | sha256=fb5bdc9748a50b1aa97fbb294c59a07f47d350e53c58885a8cabe694682eb6c2 | engine_build_id=41221f5b30dd152cd1fb6f061b57bea0101759a341d959b498e7fe355397d8a4 | git_commit=4ecc27ed138f1a718273508ce40ac811654cd1fc | dirty=false | arch=qwen38 | quant=nvfp4_g16/W4A4_mxf4_decode | kv=bf16 | indexer=none | gdn=wy64_fixed (C=64) | prefill_chunk=4096 (canonical_64) | mtp=0 | pdl=true | gpu=NVIDIA GeForce RTX 5090 (sm_120) | driver=610.57.04 | cuda=cuda-13.3-sm_120\n[kvark-cocoon] Listening on http://127.0.0.1:18201 | Kvark Cocoon v0.9.0-beta Enterprise (Commercial) | model=qwen38-27b-nvfp4 | mode=SpeculativeK8 | auth=off | admin_key=disabled | cors=disabled\n[cocoon-qwen38] Block-library Paged Batch Pool ready (stage layers 0..64, B=1..=8, max_seq=3072, gdn_state=f32, phys_blocks=384, cap_toks=24576): +2.67 GiB VRAM (total 22.35 GiB)\n[cocoon-serve] Continuous HTTP/SSE scheduler active (profile=attested, batch_invariant=true, numeric_profile_sha256=fb5bdc9748a50b1aa97fbb294c59a07f47d350e53c58885a8cabe694682eb6c2, driver=610.57.04, cuda=cuda-13.3-sm_120, quant=nvfp4_g16/W4A4_mxf4_decode, kv=bf16, indexer=none, segmentation=canonical_64, max_batch=8, max_seq=3072, prefill_chunk=4096, kv_blocks=384, wait=1ms)\n",
+      "gpu_util_pct": 100.0
+    },
+    "cocoon_best_b8": {
+      "engine": "cocoon",
+      "mode": "best",
+      "edition": "enterprise",
+      "cargo_features": [
+        "enterprise"
+      ],
+      "version": "0.9.0-beta",
+      "commit": "4ecc27ed138f1a718273508ce40ac811654cd1fc",
+      "binary_path": "/tmp/work/infer-bin-ent-w2r4",
+      "binary_sha256": "bbb167864d95ecd027877cbc624d8298d0e14bb96c4633ef8f21be4bda15a511",
+      "launch_command": "/tmp/work/infer-bin-ent-w2r4 --model /tmp/models/qwen38-27b-nvfp4 --profile attested --max-batch 8 --max-seq 3072 --host 127.0.0.1 --port 18201 --no-ledger",
+      "launch_env_overrides": {
+        "COCOON_DFLASH2_DIR": "/tmp/models/qwen38-dflash2",
+        "COCOON_DFLASH2_GOVERNOR": "1"
+      },
+      "quant": "NVFP4-g16+DFlash2-nvfp4",
+      "weights_path": "/tmp/models/qwen38-27b-nvfp4",
+      "weights_bytes": 21921697280,
+      "bits_per_weight": 6.495,
+      "vram_used_mib_after_load": 27940,
+      "load_report": "(weights=1209.0, kv=640.0, scratch=364.0) | sha256=67fc76d68dc5a941\n[cocoon-qwen38] Booted Qwen3.8/Sparkle-1.x Dense (NVFP4-g16, prefill=4096, graphs=ON) in 33.57s | VRAM: 21.84 GiB | L=64 (48 GDN + 16 QSA) H=5120 I=17408 | Weights: 409 NVFP4, 0 FP8, 0 BF16 | Spec: DFlash2(block=16, prec=nvfp4, gov=ON)\n[kvark-cocoon] Resolved NumericProfile: profile=attested | batch_invariant=false | sha256=4d6b35f68fad5fafb505ff599cede4724ab568e72b5f72802e3340be6595166b | engine_build_id=41221f5b30dd152cd1fb6f061b57bea0101759a341d959b498e7fe355397d8a4 | git_commit=4ecc27ed138f1a718273508ce40ac811654cd1fc | dirty=false | arch=qwen38 | quant=nvfp4_g16/W4A4_mxf4_decode | kv=bf16 | indexer=none | gdn=wy64_fixed (C=64) | prefill_chunk=4096 (canonical_64) | mtp=0 | pdl=true | gpu=NVIDIA GeForce RTX 5090 (sm_120) | driver=610.57.04 | cuda=cuda-13.3-sm_120\n[kvark-cocoon] Listening on http://127.0.0.1:18201 | Kvark Cocoon v0.9.0-beta Enterprise (Commercial) | model=qwen38-27b-nvfp4 | mode=SpeculativeK8 | auth=off | admin_key=disabled | cors=disabled\n[cocoon-qwen38] Block-library Paged Batch Pool ready (stage layers 0..64, B=1..=8, max_seq=3072, gdn_state=f32, phys_blocks=384, cap_toks=24576): +2.67 GiB VRAM (total 25.78 GiB)\n[cocoon-serve] Continuous HTTP/SSE scheduler active (profile=attested, batch_invariant=false, numeric_profile_sha256=4d6b35f68fad5fafb505ff599cede4724ab568e72b5f72802e3340be6595166b, driver=610.57.04, cuda=cuda-13.3-sm_120, quant=nvfp4_g16/W4A4_mxf4_decode, kv=bf16, indexer=none, segmentation=canonical_64, max_batch=8, max_seq=3072, prefill_chunk=4096, kv_blocks=384, wait=1ms)\n",
+      "gpu_util_pct": 100.0
+    },
+    "basalt_off": {
+      "engine": "basalt",
+      "mode": "off",
+      "edition": "shipped",
+      "cargo_features": [],
+      "version": "v0.11.0 (14a54d7236)",
+      "commit": "",
+      "binary_path": "/tmp/opp/basalt/basalt-v0.11.0-linux-x64/bin/basalt",
+      "binary_sha256": "a800521d84f2d1353120210d5892ebb39d31cfc3e5059e9d5976f3b122c44eb7",
+      "launch_command": "/tmp/opp/basalt/basalt-v0.11.0-linux-x64/bin/basalt serve --python /tmp/opp/basalt-venv/bin/python --model /tmp/models/basalt/Qwen3.8-27B-QUASAR-NVFP4.basalt --alias qwen38 --host 127.0.0.1 --port 18201 --max-running 8 --reasoning-effort none --health-loading 503 --max-context 4096 --spec 0 --suffix-draft 0",
+      "launch_env_overrides": {
+        "LD_LIBRARY_PATH": "/tmp/opp/cu13lib:/usr/local/nvidia/lib:/usr/local/nvidia/lib64:/usr/local/cuda/lib64"
+      },
+      "quant": "Basalt-NVFP4",
+      "weights_path": "/tmp/models/basalt/Qwen3.8-27B-QUASAR-NVFP4.basalt",
+      "weights_bytes": 21149505930,
+      "bits_per_weight": 6.267,
+      "vram_used_mib_after_load": 21,
+      "load_report": "[server] legend   pp=prompt read  tg=generation  c=cached  acc=drafts accepted  dl=tokens per window  hit=expert cache  pcie=routed experts over PCIe\n[server] ready    http://127.0.0.1:18201/v1  openai+anthropic  stats http://127.0.0.1:18201/\n[server] qwen38  ctx=4096 suffix-draft=0 max-running=8 verify-window=0 temp=1.0 top_p=0.95 top_k=20\n[server] engine log: /root/.cache/basalt/fbbdb0077e8dd328/engine.log\n",
+      "gpu_util_pct": 99.0
+    },
+    "basalt_best": {
+      "engine": "basalt",
+      "mode": "best",
+      "edition": "shipped",
+      "cargo_features": [],
+      "version": "v0.11.0 (14a54d7236)",
+      "commit": "",
+      "binary_path": "/tmp/opp/basalt/basalt-v0.11.0-linux-x64/bin/basalt",
+      "binary_sha256": "a800521d84f2d1353120210d5892ebb39d31cfc3e5059e9d5976f3b122c44eb7",
+      "launch_command": "/tmp/opp/basalt/basalt-v0.11.0-linux-x64/bin/basalt serve --python /tmp/opp/basalt-venv/bin/python --model /tmp/models/basalt/Qwen3.8-27B-QUASAR-NVFP4.basalt --alias qwen38 --host 127.0.0.1 --port 18201 --max-running 8 --reasoning-effort none --health-loading 503 --max-context 4096",
+      "launch_env_overrides": {
+        "LD_LIBRARY_PATH": "/tmp/opp/cu13lib:/usr/local/nvidia/lib:/usr/local/nvidia/lib64:/usr/local/cuda/lib64"
+      },
+      "quant": "Basalt-NVFP4+DFlash2",
+      "weights_path": "/tmp/models/basalt/Qwen3.8-27B-QUASAR-NVFP4.basalt",
+      "weights_bytes": 21149505930,
+      "bits_per_weight": 6.267,
+      "vram_used_mib_after_load": 1,
+      "load_report": "[server] legend   pp=prompt read  tg=generation  c=cached  acc=drafts accepted  dl=tokens per window  hit=expert cache  pcie=routed experts over PCIe\n[server] ready    http://127.0.0.1:18201/v1  openai+anthropic  stats http://127.0.0.1:18201/\n[server] qwen38  ctx=4096 max-running=8 verify-window=16 temp=1.0 top_p=0.95 top_k=20\n[server] engine log: /root/.cache/basalt/fbbdb0077e8dd328/engine.log\n",
+      "gpu_util_pct": 99.0
+    }
+  },
+  "competitor_install_log": {
+    "utc": "2026-12-23T12:59:34Z",
+    "opponents": {
+      "flyx": {
+        "status": "installed",
+        "tag": "v0.4.2",
+        "asset": "flyx-0.4.2-linux-x86_64-cuda13.tar.gz",
+        "bin": "/tmp/opp/flyx/flyx-0.4.2-linux-x86_64-cuda13/bin/flyx",
+        "version": "flyx 0.4.2"
+      },
+      "basalt": {
+        "status": "installed",
+        "tag": "v0.11.0",
+        "asset": "basalt-v0.11.0-linux-x64.tar.gz",
+        "bin": "/tmp/opp/basalt/basalt-v0.11.0-linux-x64/bin/basalt",
+        "version": "v0.11.0 (14a54d7236)"
+      },
+      "hyperflare": {
+        "status": "installed",
+        "tag": "v0.7.10",
+        "asset": "flare-linux-amd64.tgz",
+        "bin": "/tmp/opp/flare/flare/flare",
+        "version": "flare 0.7.10"
+      },
+      "llama_cpp": {
+        "status": "installed",
+        "tag": "b13171",
+        "asset": "llama-b13171-bin-ubuntu-cuda-12.8-x64.tar.gz",
+        "bin": "/tmp/opp/llama/llama-b13171/llama-server",
+        "version": "version: 1.1.1-dev (build 13171, commit 88405c1af)\nbuilt with GNU 13.3.0 for Linux x86_64"
+      }
+    }
+  },
+  "metrics_by_engine": {
+    "cocoon_off": {
+      "workloads": {
+        "prose": {
+          "B=1": {
+            "tpot_median_ms": 10.444,
+            "tpot_range_ms": [
+              10.441,
+              10.447
+            ],
+            "per_user_tok_s_median": 95.75,
+            "agg_tok_s_median": 94.74,
+            "agg_tok_s_range": [
+              94.71,
+              94.76
+            ],
+            "tpot_rounds_ms": [
+              10.447,
+              10.442,
+              10.444,
+              10.441,
+              10.445,
+              10.443,
+              10.444,
+              10.446,
+              10.445
+            ],
+            "agg_rounds_tok_s": [
+              94.71,
+              94.75,
+              94.74,
+              94.76,
+              94.73,
+              94.76,
+              94.73,
+              94.72,
+              94.74
+            ]
+          }
+        },
+        "code": {
+          "B=1": {
+            "tpot_median_ms": 10.444,
+            "tpot_range_ms": [
+              10.441,
+              10.448
+            ],
+            "per_user_tok_s_median": 95.75,
+            "agg_tok_s_median": 94.74,
+            "agg_tok_s_range": [
+              94.69,
+              94.76
+            ],
+            "tpot_rounds_ms": [
+              10.448,
+              10.443,
+              10.444,
+              10.441,
+              10.446,
+              10.442,
+              10.445,
+              10.444,
+              10.446
+            ],
+            "agg_rounds_tok_s": [
+              94.69,
+              94.74,
+              94.74,
+              94.76,
+              94.72,
+              94.76,
+              94.74,
+              94.73,
+              94.72
+            ]
+          }
+        },
+        "structured": {
+          "B=1": {
+            "tpot_median_ms": 10.449,
+            "tpot_range_ms": [
+              10.446,
+              10.451
+            ],
+            "per_user_tok_s_median": 95.7,
+            "agg_tok_s_median": 94.67,
+            "agg_tok_s_range": [
+              94.65,
+              94.69
+            ],
+            "tpot_rounds_ms": [
+              10.449,
+              10.447,
+              10.449,
+              10.446,
+              10.451,
+              10.447,
+              10.449,
+              10.449,
+              10.446
+            ],
+            "agg_rounds_tok_s": [
+              94.67,
+              94.68,
+              94.66,
+              94.68,
+              94.65,
+              94.68,
+              94.65,
+              94.67,
+              94.69
+            ]
+          }
+        }
+      },
+      "ttft_2k": {
+        "ttft_median_ms": 165.4,
+        "ttft_range_ms": [
+          165.28,
+          165.84
+        ],
+        "runs_ms": [
+          165.84,
+          165.4,
+          165.39,
+          165.51,
+          165.44,
+          165.39,
+          165.42,
+          165.4,
+          165.28
+        ]
+      }
+    },
+    "cocoon_best": {
+      "workloads": {
+        "prose": {
+          "B=1": {
+            "tpot_median_ms": 4.273,
+            "tpot_range_ms": [
+              4.269,
+              4.274
+            ],
+            "per_user_tok_s_median": 234.03,
+            "agg_tok_s_median": 225.44,
+            "agg_tok_s_range": [
+              225.36,
+              225.64
+            ],
+            "tpot_rounds_ms": [
+              4.273,
+              4.274,
+              4.272,
+              4.274,
+              4.273,
+              4.274,
+              4.272,
+              4.274,
+              4.269
+            ],
+            "agg_rounds_tok_s": [
+              225.44,
+              225.38,
+              225.5,
+              225.36,
+              225.45,
+              225.38,
+              225.52,
+              225.38,
+              225.64
+            ]
+          }
+        },
+        "code": {
+          "B=1": {
+            "tpot_median_ms": 4.016,
+            "tpot_range_ms": [
+              4.013,
+              4.016
+            ],
+            "per_user_tok_s_median": 249.0,
+            "agg_tok_s_median": 239.19,
+            "agg_tok_s_range": [
+              239.17,
+              239.35
+            ],
+            "tpot_rounds_ms": [
+              4.016,
+              4.016,
+              4.016,
+              4.016,
+              4.016,
+              4.016,
+              4.016,
+              4.016,
+              4.013
+            ],
+            "agg_rounds_tok_s": [
+              239.17,
+              239.19,
+              239.19,
+              239.18,
+              239.21,
+              239.18,
+              239.21,
+              239.19,
+              239.35
+            ]
+          }
+        },
+        "structured": {
+          "B=1": {
+            "tpot_median_ms": 2.007,
+            "tpot_range_ms": [
+              2.006,
+              2.007
+            ],
+            "per_user_tok_s_median": 498.26,
+            "agg_tok_s_median": 456.29,
+            "agg_tok_s_range": [
+              456.14,
+              456.48
+            ],
+            "tpot_rounds_ms": [
+              2.007,
+              2.007,
+              2.007,
+              2.007,
+              2.007,
+              2.007,
+              2.007,
+              2.007,
+              2.006
+            ],
+            "agg_rounds_tok_s": [
+              456.42,
+              456.19,
+              456.35,
+              456.28,
+              456.29,
+              456.24,
+              456.33,
+              456.14,
+              456.48
+            ]
+          }
+        }
+      },
+      "ttft_2k": {
+        "ttft_median_ms": 167.07,
+        "ttft_range_ms": [
+          166.75,
+          167.55
+        ],
+        "runs_ms": [
+          167.07,
+          167.55,
+          166.8,
+          167.41,
+          166.78,
+          167.4,
+          166.75,
+          167.48,
+          166.8
+        ]
+      }
+    },
+    "cocoon_off_b8": {
+      "workloads": {
+        "prose": {
+          "B=8": {
+            "tpot_median_ms": 12.006,
+            "tpot_range_ms": [
+              12.0,
+              12.012
+            ],
+            "per_user_tok_s_median": 83.29,
+            "agg_tok_s_median": 650.64,
+            "agg_tok_s_range": [
+              650.1,
+              650.96
+            ],
+            "tpot_rounds_ms": [
+              12.004,
+              12.009,
+              12.005,
+              12.006,
+              12.006,
+              12.012,
+              12.0,
+              12.008,
+              12.003
+            ],
+            "agg_rounds_tok_s": [
+              650.64,
+              650.42,
+              650.7,
+              650.38,
+              650.64,
+              650.1,
+              650.96,
+              650.44,
+              650.71
+            ]
+          }
+        },
+        "code": {
+          "B=8": {
+            "tpot_median_ms": 12.004,
+            "tpot_range_ms": [
+              12.0,
+              12.009
+            ],
+            "per_user_tok_s_median": 83.31,
+            "agg_tok_s_median": 650.5,
+            "agg_tok_s_range": [
+              650.2,
+              650.81
+            ],
+            "tpot_rounds_ms": [
+              12.004,
+              12.009,
+              12.003,
+              12.009,
+              12.003,
+              12.005,
+              12.0,
+              12.005,
+              12.003
+            ],
+            "agg_rounds_tok_s": [
+              650.6,
+              650.28,
+              650.6,
+              650.2,
+              650.55,
+              650.47,
+              650.81,
+              650.45,
+              650.5
+            ]
+          }
+        },
+        "structured": {
+          "B=8": {
+            "tpot_median_ms": 12.009,
+            "tpot_range_ms": [
+              12.006,
+              12.014
+            ],
+            "per_user_tok_s_median": 83.27,
+            "agg_tok_s_median": 647.25,
+            "agg_tok_s_range": [
+              647.06,
+              647.55
+            ],
+            "tpot_rounds_ms": [
+              12.006,
+              12.011,
+              12.008,
+              12.014,
+              12.01,
+              12.009,
+              12.006,
+              12.009,
+              12.008
+            ],
+            "agg_rounds_tok_s": [
+              647.43,
+              647.13,
+              647.2,
+              647.06,
+              647.25,
+              647.26,
+              647.55,
+              647.23,
+              647.43
+            ]
+          }
+        }
+      },
+      "ttft_2k": {
+        "ttft_median_ms": 166.32,
+        "ttft_range_ms": [
+          166.1,
+          167.04
+        ],
+        "runs_ms": [
+          166.32,
+          167.04,
+          166.18,
+          167.01,
+          166.24,
+          167.04,
+          166.1,
+          166.95,
+          166.13
+        ]
+      }
+    },
+    "cocoon_best_b8": {
+      "workloads": {
+        "prose": {
+          "B=8": {
+            "tpot_median_ms": 7.951,
+            "tpot_range_ms": [
+              7.944,
+              8.075
+            ],
+            "per_user_tok_s_median": 125.77,
+            "agg_tok_s_median": 796.58,
+            "agg_tok_s_range": [
+              794.23,
+              798.58
+            ],
+            "tpot_rounds_ms": [
+              7.984,
+              7.984,
+              7.944,
+              7.949,
+              8.072,
+              7.951,
+              7.947,
+              7.95,
+              8.075
+            ],
+            "agg_rounds_tok_s": [
+              798.58,
+              794.23,
+              797.08,
+              796.58,
+              796.79,
+              796.31,
+              796.82,
+              796.35,
+              795.71
+            ]
+          }
+        },
+        "code": {
+          "B=8": {
+            "tpot_median_ms": 7.612,
+            "tpot_range_ms": [
+              7.598,
+              7.709
+            ],
+            "per_user_tok_s_median": 131.37,
+            "agg_tok_s_median": 831.76,
+            "agg_tok_s_range": [
+              829.39,
+              833.0
+            ],
+            "tpot_rounds_ms": [
+              7.607,
+              7.709,
+              7.612,
+              7.616,
+              7.598,
+              7.614,
+              7.611,
+              7.617,
+              7.601
+            ],
+            "agg_rounds_tok_s": [
+              831.88,
+              829.39,
+              831.76,
+              831.18,
+              833.0,
+              831.64,
+              831.93,
+              831.18,
+              832.46
+            ]
+          }
+        },
+        "structured": {
+          "B=8": {
+            "tpot_median_ms": 5.408,
+            "tpot_range_ms": [
+              5.402,
+              5.421
+            ],
+            "per_user_tok_s_median": 184.91,
+            "agg_tok_s_median": 1116.41,
+            "agg_tok_s_range": [
+              1104.94,
+              1122.57
+            ],
+            "tpot_rounds_ms": [
+              5.403,
+              5.421,
+              5.403,
+              5.407,
+              5.417,
+              5.408,
+              5.402,
+              5.408,
+              5.418
+            ],
+            "agg_rounds_tok_s": [
+              1117.43,
+              1104.94,
+              1117.43,
+              1115.95,
+              1122.57,
+              1116.41,
+              1117.52,
+              1115.69,
+              1105.66
+            ]
+          }
+        }
+      },
+      "ttft_2k": {
+        "ttft_median_ms": 168.55,
+        "ttft_range_ms": [
+          167.3,
+          169.42
+        ],
+        "runs_ms": [
+          168.7,
+          168.41,
+          168.45,
+          169.33,
+          167.34,
+          169.37,
+          168.55,
+          169.42,
+          167.3
+        ]
+      }
+    },
+    "basalt_off": {
+      "workloads": {
+        "prose": {
+          "B=1": {
+            "tpot_median_ms": 10.024,
+            "tpot_range_ms": [
+              10.018,
+              10.031
+            ],
+            "per_user_tok_s_median": 99.76,
+            "agg_tok_s_median": 95.26,
+            "agg_tok_s_range": [
+              95.19,
+              95.32
+            ],
+            "tpot_rounds_ms": [
+              10.019,
+              10.031,
+              10.019,
+              10.025,
+              10.018,
+              10.024,
+              10.025,
+              10.024,
+              10.022
+            ],
+            "agg_rounds_tok_s": [
+              95.29,
+              95.19,
+              95.29,
+              95.24,
+              95.32,
+              95.26,
+              95.25,
+              95.25,
+              95.29
+            ]
+          },
+          "B=8": {
+            "tpot_median_ms": 11.489,
+            "tpot_range_ms": [
+              11.484,
+              11.502
+            ],
+            "per_user_tok_s_median": 87.04,
+            "agg_tok_s_median": 525.93,
+            "agg_tok_s_range": [
+              522.69,
+              527.76
+            ],
+            "tpot_rounds_ms": [
+              11.486,
+              11.494,
+              11.484,
+              11.502,
+              11.489,
+              11.49,
+              11.488,
+              11.491,
+              11.489
+            ],
+            "agg_rounds_tok_s": [
+              525.93,
+              526.57,
+              525.85,
+              527.28,
+              527.76,
+              525.59,
+              522.69,
+              526.62,
+              525.49
+            ]
+          }
+        },
+        "code": {
+          "B=1": {
+            "tpot_median_ms": 10.023,
+            "tpot_range_ms": [
+              10.009,
+              10.031
+            ],
+            "per_user_tok_s_median": 99.77,
+            "agg_tok_s_median": 95.18,
+            "agg_tok_s_range": [
+              95.09,
+              95.32
+            ],
+            "tpot_rounds_ms": [
+              10.024,
+              10.026,
+              10.014,
+              10.023,
+              10.009,
+              10.023,
+              10.018,
+              10.031,
+              10.017
+            ],
+            "agg_rounds_tok_s": [
+              95.18,
+              95.14,
+              95.27,
+              95.17,
+              95.32,
+              95.17,
+              95.23,
+              95.09,
+              95.23
+            ]
+          },
+          "B=8": {
+            "tpot_median_ms": 11.492,
+            "tpot_range_ms": [
+              11.482,
+              11.5
+            ],
+            "per_user_tok_s_median": 87.02,
+            "agg_tok_s_median": 527.01,
+            "agg_tok_s_range": [
+              523.18,
+              528.64
+            ],
+            "tpot_rounds_ms": [
+              11.489,
+              11.497,
+              11.482,
+              11.482,
+              11.492,
+              11.5,
+              11.49,
+              11.499,
+              11.492
+            ],
+            "agg_rounds_tok_s": [
+              528.08,
+              526.07,
+              528.64,
+              526.78,
+              523.18,
+              526.34,
+              527.01,
+              527.73,
+              528.21
+            ]
+          }
+        },
+        "structured": {
+          "B=1": {
+            "tpot_median_ms": 10.029,
+            "tpot_range_ms": [
+              10.011,
+              10.037
+            ],
+            "per_user_tok_s_median": 99.71,
+            "agg_tok_s_median": 95.72,
+            "agg_tok_s_range": [
+              95.66,
+              95.89
+            ],
+            "tpot_rounds_ms": [
+              10.015,
+              10.037,
+              10.025,
+              10.035,
+              10.011,
+              10.029,
+              10.031,
+              10.026,
+              10.029
+            ],
+            "agg_rounds_tok_s": [
+              95.87,
+              95.66,
+              95.77,
+              95.66,
+              95.89,
+              95.72,
+              95.7,
+              95.74,
+              95.72
+            ]
+          },
+          "B=8": {
+            "tpot_median_ms": 11.493,
+            "tpot_range_ms": [
+              11.488,
+              11.5
+            ],
+            "per_user_tok_s_median": 87.01,
+            "agg_tok_s_median": 545.48,
+            "agg_tok_s_range": [
+              539.77,
+              546.19
+            ],
+            "tpot_rounds_ms": [
+              11.497,
+              11.493,
+              11.491,
+              11.493,
+              11.497,
+              11.5,
+              11.488,
+              11.492,
+              11.494
+            ],
+            "agg_rounds_tok_s": [
+              545.48,
+              539.77,
+              546.11,
+              545.45,
+              545.27,
+              545.35,
+              546.19,
+              545.73,
+              545.71
+            ]
+          }
+        }
+      },
+      "ttft_2k": {
+        "ttft_median_ms": 165.73,
+        "ttft_range_ms": [
+          165.29,
+          166.47
+        ],
+        "runs_ms": [
+          165.53,
+          166.16,
+          165.46,
+          166.47,
+          165.73,
+          166.07,
+          165.29,
+          166.1,
+          165.35
+        ]
+      }
+    },
+    "basalt_best": {
+      "workloads": {
+        "prose": {
+          "B=1": {
+            "tpot_median_ms": 3.406,
+            "tpot_range_ms": [
+              3.405,
+              3.408
+            ],
+            "per_user_tok_s_median": 293.6,
+            "agg_tok_s_median": 253.72,
+            "agg_tok_s_range": [
+              253.38,
+              253.75
+            ],
+            "tpot_rounds_ms": [
+              3.406,
+              3.407,
+              3.406,
+              3.407,
+              3.405,
+              3.408,
+              3.406,
+              3.406,
+              3.405
+            ],
+            "agg_rounds_tok_s": [
+              253.75,
+              253.66,
+              253.72,
+              253.51,
+              253.73,
+              253.38,
+              253.74,
+              253.73,
+              253.6
+            ]
+          },
+          "B=8": {
+            "tpot_median_ms": 7.949,
+            "tpot_range_ms": [
+              7.888,
+              7.971
+            ],
+            "per_user_tok_s_median": 125.8,
+            "agg_tok_s_median": 659.98,
+            "agg_tok_s_range": [
+              654.44,
+              664.09
+            ],
+            "tpot_rounds_ms": [
+              7.903,
+              7.956,
+              7.9,
+              7.912,
+              7.971,
+              7.888,
+              7.95,
+              7.949,
+              7.95
+            ],
+            "agg_rounds_tok_s": [
+              660.54,
+              664.09,
+              662.56,
+              659.98,
+              656.18,
+              654.44,
+              655.09,
+              655.2,
+              660.7
+            ]
+          }
+        },
+        "code": {
+          "B=1": {
+            "tpot_median_ms": 3.82,
+            "tpot_range_ms": [
+              3.808,
+              3.826
+            ],
+            "per_user_tok_s_median": 261.78,
+            "agg_tok_s_median": 229.37,
+            "agg_tok_s_range": [
+              228.94,
+              229.99
+            ],
+            "tpot_rounds_ms": [
+              3.824,
+              3.82,
+              3.824,
+              3.811,
+              3.813,
+              3.808,
+              3.826,
+              3.816,
+              3.821
+            ],
+            "agg_rounds_tok_s": [
+              229.37,
+              229.1,
+              228.94,
+              229.89,
+              229.76,
+              229.99,
+              229.11,
+              229.55,
+              229.32
+            ]
+          },
+          "B=8": {
+            "tpot_median_ms": 8.681,
+            "tpot_range_ms": [
+              8.445,
+              8.755
+            ],
+            "per_user_tok_s_median": 115.19,
+            "agg_tok_s_median": 629.48,
+            "agg_tok_s_range": [
+              618.64,
+              635.62
+            ],
+            "tpot_rounds_ms": [
+              8.681,
+              8.75,
+              8.755,
+              8.445,
+              8.716,
+              8.71,
+              8.585,
+              8.617,
+              8.52
+            ],
+            "agg_rounds_tok_s": [
+              629.48,
+              619.06,
+              618.64,
+              635.19,
+              627.66,
+              628.39,
+              635.62,
+              632.35,
+              635.2
+            ]
+          }
+        },
+        "structured": {
+          "B=1": {
+            "tpot_median_ms": 1.662,
+            "tpot_range_ms": [
+              1.657,
+              1.675
+            ],
+            "per_user_tok_s_median": 601.68,
+            "agg_tok_s_median": 465.55,
+            "agg_tok_s_range": [
+              465.1,
+              467.88
+            ],
+            "tpot_rounds_ms": [
+              1.668,
+              1.659,
+              1.662,
+              1.667,
+              1.658,
+              1.657,
+              1.661,
+              1.675,
+              1.67
+            ],
+            "agg_rounds_tok_s": [
+              467.88,
+              465.51,
+              465.61,
+              465.44,
+              465.55,
+              466.56,
+              465.99,
+              465.1,
+              465.28
+            ]
+          },
+          "B=8": {
+            "tpot_median_ms": 6.434,
+            "tpot_range_ms": [
+              6.389,
+              6.457
+            ],
+            "per_user_tok_s_median": 155.42,
+            "agg_tok_s_median": 819.18,
+            "agg_tok_s_range": [
+              812.47,
+              824.28
+            ],
+            "tpot_rounds_ms": [
+              6.457,
+              6.438,
+              6.389,
+              6.433,
+              6.446,
+              6.438,
+              6.434,
+              6.434,
+              6.431
+            ],
+            "agg_rounds_tok_s": [
+              812.47,
+              818.34,
+              824.28,
+              818.55,
+              819.51,
+              819.18,
+              819.72,
+              817.62,
+              820.02
+            ]
+          }
+        }
+      },
+      "ttft_2k": {
+        "ttft_median_ms": 170.0,
+        "ttft_range_ms": [
+          169.5,
+          170.57
+        ],
+        "runs_ms": [
+          170.0,
+          170.06,
+          169.76,
+          170.05,
+          169.91,
+          170.07,
+          169.5,
+          170.57,
+          169.72
+        ]
+      }
+    }
+  },
+  "banded_comparisons": {
+    "off_vs_off": {
+      "basalt_off": {
+        "ttft_2k_ms": {
+          "schema": "cocoon-gates/bands-2",
+          "rounds": 9,
+          "ours_median": 165.4,
+          "ours_max_over_min": 1.0034,
+          "theirs_median": 165.73,
+          "theirs_max_over_min": 1.0071,
+          "paired_ratios": [
+            1.0019,
+            0.9954,
+            0.9996,
+            0.9942,
+            0.9983,
+            0.9959,
+            1.0008,
+            0.9958,
+            0.9996
+          ],
+          "ratio": 0.9983,
+          "interval": [
+            0.9954,
+            1.0008
+          ],
+          "margin": 0.02,
+          "unstable": false,
+          "state": "tie"
+        },
+        "prose": {
+          "B=1": {
+            "tpot_ms": {
+              "schema": "cocoon-gates/bands-2",
+              "rounds": 9,
+              "ours_median": 10.444,
+              "ours_max_over_min": 1.0006,
+              "theirs_median": 10.024,
+              "theirs_max_over_min": 1.0013,
+              "paired_ratios": [
+                1.0427,
+                1.041,
+                1.0424,
+                1.0415,
+                1.0426,
+                1.0418,
+                1.0418,
+                1.0421,
+                1.0422
+              ],
+              "ratio": 1.0421,
+              "interval": [
+                1.0415,
+                1.0426
+              ],
+              "margin": 0.02,
+              "unstable": false,
+              "state": "behind"
+            },
+            "agg_tok_s": {
+              "schema": "cocoon-gates/bands-2",
+              "rounds": 9,
+              "ours_median": 94.74,
+              "ours_max_over_min": 1.0005,
+              "theirs_median": 95.26,
+              "theirs_max_over_min": 1.0014,
+              "paired_ratios": [
+                1.0061,
+                1.0046,
+                1.0058,
+                1.0051,
+                1.0062,
+                1.0053,
+                1.0055,
+                1.0056,
+                1.0058
+              ],
+              "ratio": 1.0056,
+              "interval": [
+                1.0051,
+                1.0061
+              ],
+              "margin": 0.02,
+              "unstable": false,
+              "state": "tie"
+            }
+          },
+          "B=8": {
+            "tpot_ms": {
+              "schema": "cocoon-gates/bands-2",
+              "rounds": 9,
+              "ours_median": 12.006,
+              "ours_max_over_min": 1.001,
+              "theirs_median": 11.489,
+              "theirs_max_over_min": 1.0016,
+              "paired_ratios": [
+                1.0451,
+                1.0448,
+                1.0454,
+                1.0438,
+                1.045,
+                1.0454,
+                1.0446,
+                1.045,
+                1.0447
+              ],
+              "ratio": 1.045,
+              "interval": [
+                1.0446,
+                1.0454
+              ],
+              "margin": 0.02,
+              "unstable": false,
+              "state": "behind"
+            },
+            "agg_tok_s": {
+              "schema": "cocoon-gates/bands-2",
+              "rounds": 9,
+              "ours_median": 650.64,
+              "ours_max_over_min": 1.0013,
+              "theirs_median": 525.93,
+              "theirs_max_over_min": 1.0097,
+              "paired_ratios": [
+                0.8083,
+                0.8096,
+                0.8081,
+                0.8107,
+                0.8111,
+                0.8085,
+                0.803,
+                0.8096,
+                0.8076
+              ],
+              "ratio": 0.8085,
+              "interval": [
+                0.8076,
+                0.8107
+              ],
+              "margin": 0.02,
+              "unstable": false,
+              "state": "ahead"
+            }
+          }
+        },
+        "code": {
+          "B=1": {
+            "tpot_ms": {
+              "schema": "cocoon-gates/bands-2",
+              "rounds": 9,
+              "ours_median": 10.444,
+              "ours_max_over_min": 1.0007,
+              "theirs_median": 10.023,
+              "theirs_max_over_min": 1.0022,
+              "paired_ratios": [
+                1.0423,
+                1.0416,
+                1.0429,
+                1.0417,
+                1.0437,
+                1.0418,
+                1.0426,
+                1.0412,
+                1.0428
+              ],
+              "ratio": 1.0423,
+              "interval": [
+                1.0416,
+                1.0429
+              ],
+              "margin": 0.02,
+              "unstable": false,
+              "state": "behind"
+            },
+            "agg_tok_s": {
+              "schema": "cocoon-gates/bands-2",
+              "rounds": 9,
+              "ours_median": 94.74,
+              "ours_max_over_min": 1.0007,
+              "theirs_median": 95.18,
+              "theirs_max_over_min": 1.0024,
+              "paired_ratios": [
+                1.0052,
+                1.0042,
+                1.0056,
+                1.0043,
+                1.0063,
+                1.0043,
+                1.0052,
+                1.0038,
+                1.0054
+              ],
+              "ratio": 1.0052,
+              "interval": [
+                1.0042,
+                1.0056
+              ],
+              "margin": 0.02,
+              "unstable": false,
+              "state": "tie"
+            }
+          },
+          "B=8": {
+            "tpot_ms": {
+              "schema": "cocoon-gates/bands-2",
+              "rounds": 9,
+              "ours_median": 12.004,
+              "ours_max_over_min": 1.0008,
+              "theirs_median": 11.492,
+              "theirs_max_over_min": 1.0016,
+              "paired_ratios": [
+                1.0448,
+                1.0445,
+                1.0454,
+                1.0459,
+                1.0445,
+                1.0439,
+                1.0444,
+                1.044,
+                1.0445
+              ],
+              "ratio": 1.0445,
+              "interval": [
+                1.044,
+                1.0454
+              ],
+              "margin": 0.02,
+              "unstable": false,
+              "state": "behind"
+            },
+            "agg_tok_s": {
+              "schema": "cocoon-gates/bands-2",
+              "rounds": 9,
+              "ours_median": 650.5,
+              "ours_max_over_min": 1.0009,
+              "theirs_median": 527.01,
+              "theirs_max_over_min": 1.0104,
+              "paired_ratios": [
+                0.8117,
+                0.809,
+                0.8125,
+                0.8102,
+                0.8042,
+                0.8092,
+                0.8098,
+                0.8113,
+                0.812
+              ],
+              "ratio": 0.8102,
+              "interval": [
+                0.809,
+                0.812
+              ],
+              "margin": 0.02,
+              "unstable": false,
+              "state": "ahead"
+            }
+          }
+        },
+        "structured": {
+          "B=1": {
+            "tpot_ms": {
+              "schema": "cocoon-gates/bands-2",
+              "rounds": 9,
+              "ours_median": 10.449,
+              "ours_max_over_min": 1.0005,
+              "theirs_median": 10.029,
+              "theirs_max_over_min": 1.0026,
+              "paired_ratios": [
+                1.0433,
+                1.0408,
+                1.0423,
+                1.041,
+                1.044,
+                1.0417,
+                1.0417,
+                1.0422,
+                1.0416
+              ],
+              "ratio": 1.0417,
+              "interval": [
+                1.041,
+                1.0433
+              ],
+              "margin": 0.02,
+              "unstable": false,
+              "state": "behind"
+            },
+            "agg_tok_s": {
+              "schema": "cocoon-gates/bands-2",
+              "rounds": 9,
+              "ours_median": 94.67,
+              "ours_max_over_min": 1.0004,
+              "theirs_median": 95.72,
+              "theirs_max_over_min": 1.0024,
+              "paired_ratios": [
+                1.0127,
+                1.0104,
+                1.0117,
+                1.0104,
+                1.0131,
+                1.011,
+                1.0111,
+                1.0113,
+                1.0109
+              ],
+              "ratio": 1.0111,
+              "interval": [
+                1.0104,
+                1.0127
+              ],
+              "margin": 0.02,
+              "unstable": false,
+              "state": "tie"
+            }
+          },
+          "B=8": {
+            "tpot_ms": {
+              "schema": "cocoon-gates/bands-2",
+              "rounds": 9,
+              "ours_median": 12.009,
+              "ours_max_over_min": 1.0007,
+              "theirs_median": 11.493,
+              "theirs_max_over_min": 1.001,
+              "paired_ratios": [
+                1.0443,
+                1.0451,
+                1.045,
+                1.0453,
+                1.0446,
+                1.0443,
+                1.0451,
+                1.045,
+                1.0447
+              ],
+              "ratio": 1.045,
+              "interval": [
+                1.0443,
+                1.0451
+              ],
+              "margin": 0.02,
+              "unstable": false,
+              "state": "behind"
+            },
+            "agg_tok_s": {
+              "schema": "cocoon-gates/bands-2",
+              "rounds": 9,
+              "ours_median": 647.25,
+              "ours_max_over_min": 1.0008,
+              "theirs_median": 545.48,
+              "theirs_max_over_min": 1.0119,
+              "paired_ratios": [
+                0.8425,
+                0.8341,
+                0.8438,
+                0.843,
+                0.8424,
+                0.8426,
+                0.8435,
+                0.8432,
+                0.8429
+              ],
+              "ratio": 0.8429,
+              "interval": [
+                0.8424,
+                0.8435
+              ],
+              "margin": 0.02,
+              "unstable": false,
+              "state": "ahead"
+            }
+          }
+        }
+      }
+    },
+    "best_vs_best": {
+      "basalt_best": {
+        "ttft_2k_ms": {
+          "schema": "cocoon-gates/bands-2",
+          "rounds": 9,
+          "ours_median": 167.07,
+          "ours_max_over_min": 1.0048,
+          "theirs_median": 170.0,
+          "theirs_max_over_min": 1.0063,
+          "paired_ratios": [
+            0.9828,
+            0.9852,
+            0.9826,
+            0.9845,
+            0.9816,
+            0.9843,
+            0.9838,
+            0.9819,
+            0.9828
+          ],
+          "ratio": 0.9828,
+          "interval": [
+            0.9819,
+            0.9845
+          ],
+          "margin": 0.02,
+          "unstable": false,
+          "state": "ahead"
+        },
+        "prose": {
+          "B=1": {
+            "tpot_ms": {
+              "schema": "cocoon-gates/bands-2",
+              "rounds": 9,
+              "ours_median": 4.273,
+              "ours_max_over_min": 1.0012,
+              "theirs_median": 3.406,
+              "theirs_max_over_min": 1.0009,
+              "paired_ratios": [
+                1.2546,
+                1.2545,
+                1.2543,
+                1.2545,
+                1.2549,
+                1.2541,
+                1.2543,
+                1.2548,
+                1.2537
+              ],
+              "ratio": 1.2545,
+              "interval": [
+                1.2541,
+                1.2548
+              ],
+              "margin": 0.02,
+              "unstable": false,
+              "state": "behind"
+            },
+            "agg_tok_s": {
+              "schema": "cocoon-gates/bands-2",
+              "rounds": 9,
+              "ours_median": 225.44,
+              "ours_max_over_min": 1.0012,
+              "theirs_median": 253.72,
+              "theirs_max_over_min": 1.0015,
+              "paired_ratios": [
+                1.1256,
+                1.1255,
+                1.1251,
+                1.1249,
+                1.1254,
+                1.1242,
+                1.1251,
+                1.1258,
+                1.1239
+              ],
+              "ratio": 1.1251,
+              "interval": [
+                1.1242,
+                1.1256
+              ],
+              "margin": 0.02,
+              "unstable": false,
+              "state": "behind"
+            }
+          },
+          "B=8": {
+            "tpot_ms": {
+              "schema": "cocoon-gates/bands-2",
+              "rounds": 9,
+              "ours_median": 7.951,
+              "ours_max_over_min": 1.0165,
+              "theirs_median": 7.949,
+              "theirs_max_over_min": 1.0105,
+              "paired_ratios": [
+                1.0102,
+                1.0035,
+                1.0056,
+                1.0047,
+                1.0127,
+                1.008,
+                0.9996,
+                1.0001,
+                1.0157
+              ],
+              "ratio": 1.0056,
+              "interval": [
+                1.0001,
+                1.0127
+              ],
+              "margin": 0.02,
+              "unstable": false,
+              "state": "tie"
+            },
+            "agg_tok_s": {
+              "schema": "cocoon-gates/bands-2",
+              "rounds": 9,
+              "ours_median": 796.58,
+              "ours_max_over_min": 1.0055,
+              "theirs_median": 659.98,
+              "theirs_max_over_min": 1.0147,
+              "paired_ratios": [
+                0.8271,
+                0.8361,
+                0.8312,
+                0.8285,
+                0.8235,
+                0.8218,
+                0.8221,
+                0.8228,
+                0.8303
+              ],
+              "ratio": 0.8271,
+              "interval": [
+                0.8221,
+                0.8312
+              ],
+              "margin": 0.02,
+              "unstable": false,
+              "state": "ahead"
+            }
+          }
+        },
+        "code": {
+          "B=1": {
+            "tpot_ms": {
+              "schema": "cocoon-gates/bands-2",
+              "rounds": 9,
+              "ours_median": 4.016,
+              "ours_max_over_min": 1.0007,
+              "theirs_median": 3.82,
+              "theirs_max_over_min": 1.0047,
+              "paired_ratios": [
+                1.0502,
+                1.0513,
+                1.0502,
+                1.0538,
+                1.0532,
+                1.0546,
+                1.0497,
+                1.0524,
+                1.0502
+              ],
+              "ratio": 1.0513,
+              "interval": [
+                1.0502,
+                1.0538
+              ],
+              "margin": 0.02,
+              "unstable": false,
+              "state": "behind"
+            },
+            "agg_tok_s": {
+              "schema": "cocoon-gates/bands-2",
+              "rounds": 9,
+              "ours_median": 239.19,
+              "ours_max_over_min": 1.0008,
+              "theirs_median": 229.37,
+              "theirs_max_over_min": 1.0046,
+              "paired_ratios": [
+                0.959,
+                0.9578,
+                0.9571,
+                0.9612,
+                0.9605,
+                0.9616,
+                0.9578,
+                0.9597,
+                0.9581
+              ],
+              "ratio": 0.959,
+              "interval": [
+                0.9578,
+                0.9612
+              ],
+              "margin": 0.02,
+              "unstable": false,
+              "state": "ahead"
+            }
+          },
+          "B=8": {
+            "tpot_ms": {
+              "schema": "cocoon-gates/bands-2",
+              "rounds": 9,
+              "ours_median": 7.612,
+              "ours_max_over_min": 1.0146,
+              "theirs_median": 8.681,
+              "theirs_max_over_min": 1.0367,
+              "paired_ratios": [
+                0.8763,
+                0.881,
+                0.8694,
+                0.9018,
+                0.8717,
+                0.8742,
+                0.8865,
+                0.884,
+                0.8921
+              ],
+              "ratio": 0.881,
+              "interval": [
+                0.8717,
+                0.8921
+              ],
+              "margin": 0.02,
+              "unstable": false,
+              "state": "ahead"
+            },
+            "agg_tok_s": {
+              "schema": "cocoon-gates/bands-2",
+              "rounds": 9,
+              "ours_median": 831.76,
+              "ours_max_over_min": 1.0044,
+              "theirs_median": 629.48,
+              "theirs_max_over_min": 1.0274,
+              "paired_ratios": [
+                0.7567,
+                0.7464,
+                0.7438,
+                0.7642,
+                0.7535,
+                0.7556,
+                0.764,
+                0.7608,
+                0.763
+              ],
+              "ratio": 0.7567,
+              "interval": [
+                0.7464,
+                0.764
+              ],
+              "margin": 0.02,
+              "unstable": false,
+              "state": "ahead"
+            }
+          }
+        },
+        "structured": {
+          "B=1": {
+            "tpot_ms": {
+              "schema": "cocoon-gates/bands-2",
+              "rounds": 9,
+              "ours_median": 2.007,
+              "ours_max_over_min": 1.0005,
+              "theirs_median": 1.662,
+              "theirs_max_over_min": 1.0109,
+              "paired_ratios": [
+                1.2032,
+                1.2098,
+                1.2076,
+                1.204,
+                1.2105,
+                1.2112,
+                1.2083,
+                1.1982,
+                1.2012
+              ],
+              "ratio": 1.2076,
+              "interval": [
+                1.2012,
+                1.2105
+              ],
+              "margin": 0.02,
+              "unstable": false,
+              "state": "behind"
+            },
+            "agg_tok_s": {
+              "schema": "cocoon-gates/bands-2",
+              "rounds": 9,
+              "ours_median": 456.29,
+              "ours_max_over_min": 1.0007,
+              "theirs_median": 465.55,
+              "theirs_max_over_min": 1.006,
+              "paired_ratios": [
+                1.0251,
+                1.0204,
+                1.0203,
+                1.0201,
+                1.0203,
+                1.0226,
+                1.0212,
+                1.0196,
+                1.0193
+              ],
+              "ratio": 1.0203,
+              "interval": [
+                1.0196,
+                1.0226
+              ],
+              "margin": 0.02,
+              "unstable": false,
+              "state": "behind"
+            }
+          },
+          "B=8": {
+            "tpot_ms": {
+              "schema": "cocoon-gates/bands-2",
+              "rounds": 9,
+              "ours_median": 5.408,
+              "ours_max_over_min": 1.0035,
+              "theirs_median": 6.434,
+              "theirs_max_over_min": 1.0106,
+              "paired_ratios": [
+                0.8368,
+                0.842,
+                0.8457,
+                0.8405,
+                0.8404,
+                0.84,
+                0.8396,
+                0.8405,
+                0.8425
+              ],
+              "ratio": 0.8405,
+              "interval": [
+                0.8396,
+                0.8425
+              ],
+              "margin": 0.02,
+              "unstable": false,
+              "state": "ahead"
+            },
+            "agg_tok_s": {
+              "schema": "cocoon-gates/bands-2",
+              "rounds": 9,
+              "ours_median": 1116.41,
+              "ours_max_over_min": 1.016,
+              "theirs_median": 819.18,
+              "theirs_max_over_min": 1.0145,
+              "paired_ratios": [
+                0.7271,
+                0.7406,
+                0.7377,
+                0.7335,
+                0.73,
+                0.7338,
+                0.7335,
+                0.7328,
+                0.7417
+              ],
+              "ratio": 0.7335,
+              "interval": [
+                0.73,
+                0.7406
+              ],
+              "margin": 0.02,
+              "unstable": false,
+              "state": "ahead"
+            }
+          }
+        }
+      }
+    }
+  },
+  "c2_equal_bits_quality_500": {
+    "gate_file": "benchmarks/gates_equal_bits_quality.toml",
+    "valid_zero_truncations": true,
+    "by_engine": {
+      "cocoon_off_b8": {
+        "passed": 455,
+        "total": 500,
+        "accuracy_pct": 91.0,
+        "truncations": 0,
+        "by_category": {
+          "code": {
+            "n": 100,
+            "correct": 92,
+            "accuracy_pct": 92.0,
+            "truncated_count": 0,
+            "truncated_pct": 0.0
+          },
+          "long_context_qa": {
+            "n": 100,
+            "correct": 79,
+            "accuracy_pct": 79.0,
+            "truncated_count": 0,
+            "truncated_pct": 0.0
+          },
+          "math": {
+            "n": 100,
+            "correct": 97,
+            "accuracy_pct": 97.0,
+            "truncated_count": 0,
+            "truncated_pct": 0.0
+          },
+          "multilingual": {
+            "n": 100,
+            "correct": 95,
+            "accuracy_pct": 95.0,
+            "truncated_count": 0,
+            "truncated_pct": 0.0
+          },
+          "tool_calling": {
+            "n": 100,
+            "correct": 92,
+            "accuracy_pct": 92.0,
+            "truncated_count": 0,
+            "truncated_pct": 0.0
+          }
+        }
+      }
+    }
+  },
+  "rashomon_k1_vs_k8": {
+    "basalt_off": {
+      "n_prompts": 8,
+      "max_tokens": 64,
+      "k1_vs_k8_mismatches": 1,
+      "k1_vs_k8_drift_pct": 12.5,
+      "k1_shas": [
+        "9fbe6737e083cddfcca962001200741a74c24664af7cc31bd18cd5657d0c02f5",
+        "f60b5f62bdd04fec770d22b38a8a13f328084e223f2c61bd7fc63a43e9e749ee",
+        "2cd696b8dfa557cc53d33107e55e3615cd81d29c439d87db7f1cf67257e62926",
+        "94a02b359fc51462174f748f6ea285cc1db5ed7a7215bf12f7290ba20b16c8f0",
+        "a9223bc0c096f30cfb419fb21279080542c54e45be86790f7e6f0309b8bde36a",
+        "8bafa2e78542b9247004f04bfdd811cde449e894eed34d7c5177af7f7eb1c540",
+        "115f06ae16868113e7cabb8e8ee0a9aa240964a23ee436af1d9ea6a307d24fe1",
+        "b4bd6caa8fd9db333aa527d7d45b5eee305e3e09f7bcb29791e958f63853ccaf"
+      ],
+      "k8_shas": [
+        "4468cfb7241a922b2d5589b8060c7b2c969afcc6898a5f94985b889f077b65ed",
+        "f60b5f62bdd04fec770d22b38a8a13f328084e223f2c61bd7fc63a43e9e749ee",
+        "2cd696b8dfa557cc53d33107e55e3615cd81d29c439d87db7f1cf67257e62926",
+        "94a02b359fc51462174f748f6ea285cc1db5ed7a7215bf12f7290ba20b16c8f0",
+        "a9223bc0c096f30cfb419fb21279080542c54e45be86790f7e6f0309b8bde36a",
+        "8bafa2e78542b9247004f04bfdd811cde449e894eed34d7c5177af7f7eb1c540",
+        "115f06ae16868113e7cabb8e8ee0a9aa240964a23ee436af1d9ea6a307d24fe1",
+        "b4bd6caa8fd9db333aa527d7d45b5eee305e3e09f7bcb29791e958f63853ccaf"
+      ]
+    },
+    "cocoon_off_b8": {
+      "n_prompts": 8,
+      "max_tokens": 64,
+      "k1_vs_k8_mismatches": 0,
+      "k1_vs_k8_drift_pct": 0.0,
+      "k1_shas": [
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "dc0012d4592fcf90c9c1c79266f4a64f3ef42cfbdb739e7007ed57a0ad5b98d4",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "k8_shas": [
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "dc0012d4592fcf90c9c1c79266f4a64f3ef42cfbdb739e7007ed57a0ad5b98d4",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ]
+    }
+  },
+  "rashomon_audit_note": "INVALID_EMPTY_CONTENT_SHA: certify_5090_w2r4.py read message.content without enable_thinking=False on Qwen4 (yielding empty-string SHA e3b0c442); must be re-measured with non-empty token SHAs on w2-r5.",
+  "placement_invariance": null,
+  "verdict": "Pending reviewer decision",
+  "evidence_signature": null
+}

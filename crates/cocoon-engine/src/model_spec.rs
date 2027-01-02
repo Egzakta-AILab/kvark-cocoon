@@ -19,6 +19,7 @@ pub enum QuantScheme {
     Fp8Block128,
     Bf16DenseFp8MoeBlock128,
     NvFp4Group16,
+    MxFp4,
     MxFp8,
     Exl3,
 }
@@ -30,25 +31,50 @@ pub enum TemplateFamily {
     Qwen38,
     Inkling2,
     Gemma4,
+    MuseGlimmer,
     DeepSeekV41,
+    Mistral,
 }
 
 /// Per-layer mixing operator in the layer graph.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LayerMixerKind {
+    None,
     DenseGqa,
     SlidingGqa { window: u32 },
+    SparseIndexedGqa { index_topk: u32 },
     SparseIndexedQsa { block_size: u32, top_k_blocks: u32 },
     GatedDeltaNet,
+    GatedDeltaProduct { num_householder: u32 },
+    KimiDeltaAttention,
+    LightningAttention,
+    Mamba2 {
+        num_heads: u32,
+        head_dim: u32,
+        ssm_state_size: u32,
+        n_groups: u32,
+        conv_kernel: u32,
+    },
     RelativeBiasSinkGqa { window: u32 },
+    LatentMla {
+        kv_lora_rank: u32,
+        qk_nope_head_dim: u32,
+        qk_rope_head_dim: u32,
+        v_head_dim: u32,
+        index_topk: u32,
+    },
     LatentMlaCsa2,
 }
 
 /// Per-layer feed-forward operator in the layer graph.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LayerFfnKind {
+    None,
     DenseSwiGlu { intermediate_size: u32 },
     DenseGeGlu { intermediate_size: u32 },
+    DenseSiTuGlu { intermediate_size: u32 },
+    DenseClampedRelu2 { intermediate_size: u32 },
+    DenseRelu2 { intermediate_size: u32 },
     RoutedMoe { num_experts: u32, top_k: u32, intermediate_size: u32, has_shared: bool },
 }
 

@@ -73,16 +73,29 @@ pub struct EngineFingerprint {
     pub manifest_verified: bool,
     pub manifest_sha256: String,
     pub horizon_budget: i64,
+    pub tokenizer_sha256: String,
+    pub chat_template_sha256: String,
 }
 
 impl EngineFingerprint {
     pub fn to_json_string(&self) -> String {
+        let chat_tpl_field = if self.chat_template_sha256.is_empty() {
+            String::new()
+        } else {
+            format!("\"chat_template_sha256\":{},", escape_json_str(&self.chat_template_sha256))
+        };
+        let tok_field = if self.tokenizer_sha256.is_empty() {
+            String::new()
+        } else {
+            format!("\"tokenizer_sha256\":{},", escape_json_str(&self.tokenizer_sha256))
+        };
         format!(
             concat!(
                 "{{",
                 "\"architecture\":{},",
                 "\"batch_invariant\":{},",
                 "\"binary_sha256\":{},",
+                "{}",
                 "\"cuda\":{},",
                 "\"driver\":{},",
                 "\"engine_build_id\":{},",
@@ -102,12 +115,14 @@ impl EngineFingerprint {
                 "\"prefill_chunk\":{},",
                 "\"quant_mode\":{},",
                 "\"spec_config\":{},",
+                "{}",
                 "\"tp_size\":{}",
                 "}}"
             ),
             escape_json_str(&self.architecture),
             self.batch_invariant,
             escape_json_str(&self.binary_sha256),
+            chat_tpl_field,
             escape_json_str(&self.cuda),
             escape_json_str(&self.driver),
             escape_json_str(&self.engine_build_id),
@@ -127,6 +142,7 @@ impl EngineFingerprint {
             self.prefill_chunk,
             escape_json_str(&self.quant_mode),
             escape_json_str(&self.spec_config),
+            tok_field,
             self.tp_size,
         )
     }
@@ -406,6 +422,65 @@ pub fn hash_model_identity_with_scope(model_path: &Path) -> (String, String) {
 
 pub fn hash_model_identity(model_path: &Path) -> String {
     hash_model_identity_with_scope(model_path).0
+}
+
+/// Compute canonical SHA-256 digests `(tokenizer_sha256, chat_template_sha256)` for the
+/// tokenizer and chat-template files alongside `model_path` so `cocoon-record/3` ledgers
+/// cryptographically bind prompt tokenization and chat formatting rules.
+/// Returns empty string for either component when no corresponding files exist.
+pub fn hash_tokenizer_and_template(model_path: &Path) -> (String, String) {
+    let dir = if model_path.is_dir() {
+        Some(model_path)
+    } else {
+        model_path.parent()
+    };
+    let Some(dir) = dir else {
+        return (String::new(), String::new());
+    };
+
+    let hash_group = |domain: &[u8], files: &[&str]| -> String {
+        let mut hasher = Sha256::new();
+        hasher.update(domain);
+        hasher.update(&[0u8]);
+        let mut found = false;
+        for &fname in files {
+            let p = dir.join(fname);
+            if let Ok(bytes) = fs::read(&p) {
+                found = true;
+                hasher.update(fname.as_bytes());
+                hasher.update(&[0u8]);
+                hasher.update(&(bytes.len() as u64).to_le_bytes());
+                hasher.update(&bytes);
+                hasher.update(&[0u8]);
+            }
+        }
+        if found {
+            hex_encode(&hasher.finalize())
+        } else {
+            String::new()
+        }
+    };
+
+    let tok_sha = hash_group(
+        b"cocoon-tok/1",
+        &[
+            "merges.txt",
+            "special_tokens_map.json",
+            "tiktoken.model",
+            "tokenizer.json",
+            "tokenizer.model",
+            "vocab.json",
+        ],
+    );
+    let tpl_sha = hash_group(
+        b"cocoon-chat-tpl/1",
+        &[
+            "chat_template.jinja",
+            "chat_template.json",
+            "tokenizer_config.json",
+        ],
+    );
+    (tok_sha, tpl_sha)
 }
 
 /// Compute SHA-256 of the running binary executable (`std::env::current_exe()`).
@@ -1731,6 +1806,8 @@ mod tests {
             manifest_verified: false,
             manifest_sha256: String::new(),
             horizon_budget: -1,
+            tokenizer_sha256: String::new(),
+            chat_template_sha256: String::new(),
         }
     }
 
@@ -2294,5 +2371,73 @@ mod tests {
         assert_eq!(ok.total_records, 3);
         assert!(ok.asymmetric_sig_verified && ok.external_anchor_verified);
         let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn tokenizer_and_chat_template_binding_and_backward_compat() {
+        // 1. Legacy empty fields omit keys cleanly so existing v3 fingerprints remain byte-identical.
+        let fp_empty = test_fp();
+        let j_empty = fp_empty.to_json_string();
+        assert!(!j_empty.contains("tokenizer_sha256"));
+        assert!(!j_empty.contains("chat_template_sha256"));
+
+        // 2. Populated directory produces deterministic 64-hex digests and binds both into fingerprint_sha256.
+        let dir = std::env::temp_dir().join(format!("cocoon_tok_bind_{}", new_ulid("")));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("tokenizer.json"), br#"{"version":"1.0","vocab":{"a":0}}"#).unwrap();
+        fs::write(dir.join("chat_template.jinja"), b"{% for m in messages %}{{ m.content }}{% endfor %}").unwrap();
+
+        let (tok_h1, tpl_h1) = hash_tokenizer_and_template(&dir);
+        assert_eq!(tok_h1.len(), 64);
+        assert_eq!(tpl_h1.len(), 64);
+
+        let mut fp_bound = test_fp();
+        fp_bound.tokenizer_sha256 = tok_h1.clone();
+        fp_bound.chat_template_sha256 = tpl_h1.clone();
+        let j_bound = fp_bound.to_json_string();
+        assert!(j_bound.contains(&format!("\"chat_template_sha256\":\"{tpl_h1}\"")));
+        assert!(j_bound.contains(&format!("\"tokenizer_sha256\":\"{tok_h1}\"")));
+        // Canonical alphabetical key ordering preserved: binary_sha256 < chat_template_sha256 < cuda,
+        // and spec_config < tokenizer_sha256 < tp_size.
+        assert!(j_bound.find("\"binary_sha256\"").unwrap() < j_bound.find("\"chat_template_sha256\"").unwrap());
+        assert!(j_bound.find("\"chat_template_sha256\"").unwrap() < j_bound.find("\"cuda\"").unwrap());
+        assert!(j_bound.find("\"spec_config\"").unwrap() < j_bound.find("\"tokenizer_sha256\"").unwrap());
+        assert!(j_bound.find("\"tokenizer_sha256\"").unwrap() < j_bound.find("\"tp_size\"").unwrap());
+        assert_ne!(fp_bound.fingerprint_sha256(), fp_empty.fingerprint_sha256());
+
+        // 3. Mutating chat_template.jinja by 1 byte changes chat_template_sha256 & fingerprint_sha256.
+        fs::write(dir.join("chat_template.jinja"), b"{% for m in messages %}{{ m.content }}!{% endfor %}").unwrap();
+        let (tok_h2, tpl_h2) = hash_tokenizer_and_template(&dir);
+        assert_eq!(tok_h1, tok_h2);
+        assert_ne!(tpl_h1, tpl_h2);
+        let mut fp_mut = fp_bound.clone();
+        fp_mut.chat_template_sha256 = tpl_h2;
+        assert_ne!(fp_mut.fingerprint_sha256(), fp_bound.fingerprint_sha256());
+
+        // 4. Ledger write + verify succeeds with bound fingerprint.
+        let ledger_dir = dir.join("ledger");
+        let mut ledger = RecordLedger::open(&ledger_dir, fp_bound).unwrap();
+        ledger
+            .append(&RecordDraft {
+                model: "Test".into(),
+                subject_id: "s1".into(),
+                temperature: 0.0,
+                top_p: 1.0,
+                top_k: 0,
+                seed: 1,
+                prompt_token_ids: vec![1],
+                output_token_ids: vec![2],
+                token_logprobs: vec![],
+                finish_reason: "stop".into(),
+                raw_request_json: "{}".into(),
+                response_text: "ok".into(),
+                reasoning_text: String::new(),
+                tool_calls_json: "[]".into(),
+            })
+            .unwrap();
+        let raw = fs::read_to_string(ledger.ledger_path()).unwrap();
+        let ver = verify_ledger_jsonl_unauthenticated(&raw, Some(ledger.keys_dir())).unwrap();
+        assert_eq!(ver.total_records, 1);
+        let _ = fs::remove_dir_all(&dir);
     }
 }

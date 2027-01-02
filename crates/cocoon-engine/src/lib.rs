@@ -24,10 +24,10 @@
 pub mod blocks;
 pub mod cpu_nvfp4_moe;
 pub mod dsv41;
-#[cfg(feature = "enterprise")]
-pub use cocoon_enterprise_ep as ep_rdma;
+pub use cocoon_ep as ep_rdma;
 pub mod gemma4;
 pub mod inkling2;
+pub mod model_registry;
 pub mod model_spec;
 pub mod olmoe;
 pub mod qwen38;

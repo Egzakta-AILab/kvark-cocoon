@@ -1,6 +1,6 @@
-//! Enterprise Single-Node Multi-GPU NVLink P2P Tensor Parallelism (`blocks::tp_nvlink`).
+//! Single-Node Multi-GPU NVLink P2P Tensor Parallelism (`blocks::tp_nvlink`).
 //!
-//! Layer 2 of Enterprise P2 (1–8 GPUs on a 2x4 NVLink island node):
+//! Layer 2 of Multi-GPU P2 (1–8 GPUs on a 2x4 NVLink island node):
 //! - Zero external crates, ZERO NCCL — uses CUDA Driver API P2P & IPC directly
 //!   (`cuDeviceCanAccessPeer`, `cuDeviceGetP2PAttribute`, `cuCtxEnablePeerAccess`,
 //!    `cuMemcpyPeerAsync`, `cuIpcGetMemHandle`, `cuIpcOpenMemHandle`, `cuIpcCloseMemHandle`).

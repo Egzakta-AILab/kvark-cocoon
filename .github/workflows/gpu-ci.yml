@@ -12,18 +12,20 @@ on:
         required: false
         default: "500"
   push:
-    branches: [main, "release/**", "cycle-*", enterprise-server]
+    branches: [main, "release/**", "cycle-*", "wave2-*", "brief-b-*"]
     paths:
       - "crates/cocoon-nv/**"
       - "crates/cocoon-engine/**"
-      - "crates/cocoon-enterprise/**"
+      - "crates/cocoon-batch/**"
+      - "crates/cocoon-ep/**"
       - "crates/cocoon-serve-core/**"
   pull_request:
-    branches: [main, "release/**", "cycle-*", enterprise-server]
+    branches: [main, "release/**", "cycle-*", "wave2-*", "brief-b-*"]
     paths:
       - "crates/cocoon-nv/**"
       - "crates/cocoon-engine/**"
-      - "crates/cocoon-enterprise/**"
+      - "crates/cocoon-batch/**"
+      - "crates/cocoon-ep/**"
       - "crates/cocoon-serve-core/**"
 
 concurrency:

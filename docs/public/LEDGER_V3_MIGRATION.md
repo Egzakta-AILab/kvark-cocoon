@@ -1,6 +1,6 @@
 # Audit log format migration: `cocoon-record/2` to `cocoon-record/3`
 
-`cocoon-record/3` replaces the older v2 plaintext hashing layout to support GDPR Art. 17 erasure requests and stricter offline replay checks. In Kvark Cocoon `0.9.0`, treat the audit log and `cocoon-verify` replay path as an experimental preview; see [KNOWN_ISSUES.md](../../KNOWN_ISSUES.md) for remaining hardening work.
+`cocoon-record/3` replaces the older v2 plaintext hashing layout to support GDPR Art. 17 erasure requests and stricter offline replay checks. In Kvark Cocoon `0.9.0+`, treat the audit log and `cocoon-verify` replay path as an experimental preview; see [KNOWN_ISSUES.md](../../KNOWN_ISSUES.md) for remaining hardening work.
 
 ## Key changes from v2 to v3
 
@@ -17,7 +17,7 @@
    `EngineFingerprint` records `numeric_profile_sha256`, `engine_build_id`, and `git_dirty` alongside batch-invariance mode, KV precision, quantization mode, driver version, and CUDA version.
 
 5. Asymmetric checkpoint signatures (ECDSA P-256):
-   `cocoon-verify keygen --out-priv /etc/cocoon/signing.key --out-pub /etc/cocoon/signing.pub.pem` creates a NIST P-256 keypair through the OS cryptographic library (Windows CNG `bcrypt.dll` or Linux OpenSSL `libcrypto.so.3`). Load the private key from a path strictly outside the ledger directory (`COCOON_CHECKPOINT_SIGNING_KEY=<path>`) to sign each checkpoint into `checkpoint.json`. Auditors verify signatures with only the public key: `cocoon-verify verify <dir> --pubkey /etc/cocoon/signing.pub.pem`.
+   `cocoon-verify keygen --out-priv /etc/hive/signing.key --out-pub /etc/hive/signing.pub.pem` creates a NIST P-256 keypair through the OS cryptographic library (Windows CNG `bcrypt.dll` or Linux OpenSSL `libcrypto.so.3`). Load the private key from a path strictly outside the ledger directory (`COCOON_CHECKPOINT_SIGNING_KEY=<path>`) to sign each checkpoint into `checkpoint.json`. Auditors verify signatures with only the public key: `cocoon-verify verify <dir> --pubkey /etc/hive/signing.pub.pem`.
 
 6. External checkpoint anchoring (`cocoon-anchor/3`):
    Setting `COCOON_EXTERNAL_ANCHOR_LOG=<path>` appends each checkpoint to an external JSONL stream strictly outside the ledger directory so you can forward it to a write-once store (WORM), an RFC 3161 timestamp authority (TSA), or an independent witness. `cocoon-verify verify <dir> --pubkey <pub.pem> --anchor-series <anchors.jsonl>` detects tail truncation or full ledger regeneration.
@@ -27,7 +27,7 @@
 
 ## Fixes added in `0.9.0`
 
-- The batched server (`cocoon-enterprise`) now appends audit-log entries on streaming OpenAI and Anthropic responses and on stop-string early breaks, and reports append failures explicitly instead of returning silent HTTP 200 or empty text.
+- The batched server (`cocoon-batch`) now appends audit-log entries on streaming OpenAI and Anthropic responses and on stop-string early breaks, and reports append failures explicitly instead of returning silent HTTP 200 or empty text.
 - `cocoon-verify replay` now restores the recorded `seed` into the replay request body, fails if expected log probabilities are missing from the replay response, and requires a matching `replay_fingerprint` by default (pass `--allow-fingerprint-mismatch` to opt out).
 
 External KMS/HSM key wrapping, OS-validated FIPS 140-3 crypto modules, and automated WORM/TSA forwarding remain on the roadmap.

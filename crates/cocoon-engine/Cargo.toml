@@ -5,8 +5,8 @@ edition.workspace = true
 license.workspace = true
 
 [features]
-default = ["enterprise"]
-enterprise = ["dep:cocoon-enterprise-ep"]
+default = []
+rdma = ["cocoon-ep/rdma"]
 
 [[bin]]
 name = "cocoon-moe-bench"
@@ -16,6 +16,7 @@ path = "src/main.rs"
 cocoon-actor.workspace = true
 cocoon-core.workspace = true
 cocoon-format.workspace = true
+cocoon-grammar.workspace = true
 cocoon-nv.workspace = true
 cocoon-spec.workspace = true
-cocoon-enterprise-ep = { workspace = true, optional = true }
+cocoon-ep.workspace = true

@@ -137,6 +137,7 @@ pub fn classify_cocoon_env(name: &str) -> EnvVarClass {
         | "COCOON_CORS_ORIGIN"
         | "COCOON_CUDA_GRAPHS"
         | "COCOON_DIRECT_IO"
+        | "COCOON_FORCE_SINGLE_SEQ"
         | "COCOON_CPU_MOE_SPIN_US"
         | "COCOON_CPU_MOE_THREADS"
         | "COCOON_DECODE_PROF"
@@ -157,6 +158,7 @@ pub fn classify_cocoon_env(name: &str) -> EnvVarClass {
         | "COCOON_MAX_BATCH"
         | "COCOON_MMAP_STANDBY"
         | "COCOON_NO_CPU_MOE"
+        | "COCOON_NO_CUDA_GRAPHS"
         | "COCOON_NO_GRAPH"
         | "COCOON_NO_HOT_PRIOR"
         | "COCOON_NO_HYBRID_MAILBOX"
@@ -180,6 +182,10 @@ pub fn classify_cocoon_env(name: &str) -> EnvVarClass {
         | "COCOON_PROFILE_DETAIL"
         | "COCOON_Q38_PROF"
         | "COCOON_RDMA_DEV"
+        | "COCOON_CHUNKED_ROPE"
+        | "HIVE_CHUNKED_ROPE"
+        | "COCOON_LOG_FORMAT"
+        | "HIVE_LOG_FORMAT"
         | "COCOON_RDMA_GID"
         | "COCOON_RECORD_HMAC_KEY"
         | "COCOON_SAM_DRAFT"
@@ -188,6 +194,16 @@ pub fn classify_cocoon_env(name: &str) -> EnvVarClass {
         | "COCOON_SAVE_CMAP"
         | "COCOON_STANDBY_MMAP"
         | "COCOON_STANDBY_SLOTS"
+        | "COCOON_SVILA_GUIDED"
+        | "COCOON_SVILA_HOT_MIB"
+        | "COCOON_SVILA_MAX_BATCH"
+        | "COCOON_SVILA_SELECT"
+        | "COCOON_SVILA_STATS"
+        | "HIVE_SVILA_GUIDED"
+        | "HIVE_SVILA_HOT_MIB"
+        | "HIVE_SVILA_MAX_BATCH"
+        | "HIVE_SVILA_SELECT"
+        | "HIVE_SVILA_STATS"
         | "COCOON_TEST_BB"
         | "COCOON_TP_GPUS"
         | "COCOON_UNIFIED"
@@ -222,6 +238,8 @@ pub fn classify_cocoon_env(name: &str) -> EnvVarClass {
         | "COCOON_NO_PDL"
         | "COCOON_PREFILL_CHUNK"
         | "COCOON_PROFILE_MODE"
+        | "COCOON_SVILA"
+        | "HIVE_SVILA"
         | "COCOON_Q4_DENSE"
         | "COCOON_QWEN38_DENSE"
         | "COCOON_QWEN38_MTP"
@@ -257,6 +275,7 @@ pub fn classify_cocoon_env(name: &str) -> EnvVarClass {
         | "COCOON_DSPARK_VRAM_ONLY"
         | "COCOON_DSPARK_VRAM_SLOTS"
         | "COCOON_EARLY_PRED_DMA"
+        | "COCOON_GDN_F32_V4"
         | "COCOON_GROUPED_MOE"
         | "COCOON_GROUPED_RAM"
         | "COCOON_HC_NO_64X128"
@@ -317,7 +336,11 @@ where
     let mut out = BTreeMap::new();
     for (k, v) in vars {
         let ks = k.into();
-        if !ks.starts_with("COCOON_") {
+        if !ks.starts_with("COCOON_")
+            && !ks.starts_with("HIVE_SVILA")
+            && ks != "HIVE_CHUNKED_ROPE"
+            && ks != "HIVE_LOG_FORMAT"
+        {
             continue;
         }
         match classify_cocoon_env(&ks) {
@@ -338,7 +361,11 @@ pub fn collect_numerics_env() -> BTreeMap<String, String> {
 pub fn collect_all_cocoon_env() -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     for (k, v) in std::env::vars() {
-        if !k.starts_with("COCOON_") {
+        if !k.starts_with("COCOON_")
+            && !k.starts_with("HIVE_SVILA")
+            && k != "HIVE_CHUNKED_ROPE"
+            && k != "HIVE_LOG_FORMAT"
+        {
             continue;
         }
         // Redact authentication secrets if ever serialized
@@ -365,7 +392,11 @@ where
     let mut rejected = Vec::new();
     for (k, _) in vars {
         let ks = k.into();
-        if !ks.starts_with("COCOON_") {
+        if !ks.starts_with("COCOON_")
+            && !ks.starts_with("HIVE_SVILA")
+            && ks != "HIVE_CHUNKED_ROPE"
+            && ks != "HIVE_LOG_FORMAT"
+        {
             continue;
         }
         match classify_cocoon_env(&ks) {
@@ -395,9 +426,7 @@ pub struct AttestedManifestEntry {
 }
 
 fn canonical_manifest_payload(issued_utc: &str, entries: &[AttestedManifestEntry]) -> String {
-    let mut out = format!(
-        "{{\"entries\":[",
-    );
+    let mut out = "{\"entries\":[".to_string();
     for (idx, e) in entries.iter().enumerate() {
         if idx > 0 {
             out.push(',');
@@ -626,6 +655,325 @@ fn serialize_string_map(map: &BTreeMap<String, String>) -> String {
     s
 }
 
+/// Single evidence-backed capability entry for [`NumericProfile::is_batch_invariant`] (Rule R2).
+///
+/// Every admitted architecture, dense kernel family, MoE kernel family, GDN algorithm,
+/// and drafter MUST cite a committed repository evidence artifact or test path.
+/// Patterns match exactly unless ending with `'*'`, which matches by prefix.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BatchInvariantCapability {
+    pub kind: &'static str,
+    pub pattern: &'static str,
+    pub evidence: &'static str,
+}
+
+/// Canonical Rule R2 evidence-backed capability matrix.
+/// Do not extend this table without a committed evidence artifact or live-GPU test path beside each entry.
+pub const BATCH_INVARIANT_CAPABILITIES: &[BatchInvariantCapability] = &[
+    // Architectures
+    BatchInvariantCapability {
+        kind: "architecture",
+        pattern: "qwen4",
+        evidence: "docs/public/invariance/sparkle2_i1_http_open_loop_v3.json",
+    },
+    BatchInvariantCapability {
+        kind: "architecture",
+        pattern: "qwen38",
+        evidence: "docs/public/benchmarks/cocoon_sparkle27b_fp8_invariance.json",
+    },
+    BatchInvariantCapability {
+        kind: "architecture",
+        pattern: "gemma4",
+        evidence: "docs/public/benchmarks/cocoon_gemma4_bf16_invariance.json",
+    },
+    BatchInvariantCapability {
+        kind: "architecture",
+        pattern: "inkling2_loop",
+        evidence: "docs/public/benchmarks/cocoon_inkling2_invariance.json",
+    },
+    BatchInvariantCapability {
+        kind: "architecture",
+        pattern: "dsv41",
+        evidence: "docs/public/conformance/dsv41_1214_exl3_2p9bpw_pro6000_s3_determinism_c2.json",
+    },
+    BatchInvariantCapability {
+        kind: "architecture",
+        pattern: "dsv41_mxfp4",
+        evidence: "docs/public/conformance/deepseek_v41_flash_h200_c3.json",
+    },
+    BatchInvariantCapability {
+        kind: "architecture",
+        pattern: "qwen4_exp_blocks",
+        evidence: "docs/public/conformance/qwen38_flash_next_h200_c3.json",
+    },
+    BatchInvariantCapability {
+        kind: "architecture",
+        pattern: "block_engine_*",
+        evidence: "crates/cocoon-engine/tests/f3_block_engine.rs::sprint2_b1_live_gpu_moe_bf16_fp8_rope_unit_offset_wy64_and_graphs",
+    },
+    // Drafters (Amendment 2 S4 / Rule R2: admit drafter only with committed evidence)
+    BatchInvariantCapability {
+        kind: "drafter",
+        pattern: "none",
+        evidence: "docs/public/invariance/sparkle2_i1_http_open_loop_v3.json",
+    },
+    BatchInvariantCapability {
+        kind: "drafter",
+        pattern: "mtp",
+        evidence: "docs/public/benchmarks/h200_phase_b_spec_t1_preempt_cache_0ulp_c3.json",
+    },
+    // Dense kernel families
+    BatchInvariantCapability {
+        kind: "dense",
+        pattern: "hopper_wgmma_fp8_sk",
+        evidence: "docs/public/invariance/sparkle2_wp5_v2_raw_logits.json",
+    },
+    BatchInvariantCapability {
+        kind: "dense",
+        pattern: "hopper_wgmma_bf16",
+        evidence: "docs/public/conformance/qwen38_flash_next_h200_c3.json",
+    },
+    BatchInvariantCapability {
+        kind: "dense",
+        pattern: "bf16_m8",
+        evidence: "crates/cocoon-nv/src/lib.rs::test_wp5_kernel_row_independence_fuzz",
+    },
+    BatchInvariantCapability {
+        kind: "dense",
+        pattern: "ada_fp8_hmma",
+        evidence: "crates/cocoon-nv/src/lib.rs::test_wp5_kernel_row_independence_fuzz",
+    },
+    BatchInvariantCapability {
+        kind: "dense",
+        pattern: "sm120_fp8_ktree",
+        evidence: "crates/cocoon-nv/src/lib.rs::test_sm120_tp_fp8_ktree_0ulp_and_bw",
+    },
+    BatchInvariantCapability {
+        kind: "dense",
+        pattern: "sm80_fp8_tc",
+        evidence: "docs/public/benchmarks/cocoon_sparkle27b_fp8_invariance.json",
+    },
+    BatchInvariantCapability {
+        kind: "dense",
+        pattern: "nvfp4_tc",
+        evidence: "docs/public/benchmarks/cocoon_inkling2_invariance.json",
+    },
+    BatchInvariantCapability {
+        kind: "dense",
+        pattern: "bf16_tc",
+        evidence: "docs/public/benchmarks/cocoon_gemma4_bf16_invariance.json",
+    },
+    BatchInvariantCapability {
+        kind: "dense",
+        pattern: "bf16_tc_hbf16",
+        evidence: "docs/public/invariance/sparkle2_i1_http_open_loop_v3.json",
+    },
+    BatchInvariantCapability {
+        kind: "dense",
+        pattern: "bf16_tc_hc_bf16xn",
+        evidence: "docs/public/invariance/sparkle2_i1_http_open_loop_v3.json",
+    },
+    BatchInvariantCapability {
+        kind: "dense",
+        pattern: "bf16_tc_hc_bf16xn_qbf16",
+        evidence: "docs/public/invariance/sparkle2_i1_http_open_loop_v3.json",
+    },
+    BatchInvariantCapability {
+        kind: "dense",
+        pattern: "bf16_tc_hc_bf16xn_hbf16",
+        evidence: "docs/public/invariance/sparkle2_i1_http_open_loop_v3.json",
+    },
+    BatchInvariantCapability {
+        kind: "dense",
+        pattern: "bf16_tc_hc_bf16xn_hbf16_qbf16",
+        evidence: "docs/public/invariance/sparkle2_i1_http_open_loop_v3.json",
+    },
+    BatchInvariantCapability {
+        kind: "dense",
+        pattern: "exl3_tc",
+        evidence: "docs/public/conformance/dsv41_1214_exl3_2p9bpw_pro6000_s3_determinism_c2.json",
+    },
+    BatchInvariantCapability {
+        kind: "dense",
+        pattern: "fp8_b32_ue8m0_sk4_tc",
+        evidence: "docs/public/conformance/deepseek_v41_flash_h200_c3.json",
+    },
+    BatchInvariantCapability {
+        kind: "dense",
+        pattern: "blocks_dense_bf16",
+        evidence: "crates/cocoon-engine/tests/f3_block_engine.rs::sprint2_b1_live_gpu_moe_bf16_fp8_rope_unit_offset_wy64_and_graphs",
+    },
+    BatchInvariantCapability {
+        kind: "dense",
+        pattern: "blocks_dense_fp8_b128",
+        evidence: "crates/cocoon-engine/tests/f3_block_engine.rs::sprint2_b1_live_gpu_moe_bf16_fp8_rope_unit_offset_wy64_and_graphs",
+    },
+    BatchInvariantCapability {
+        kind: "dense",
+        pattern: "blocks_dense_nvfp4_g16",
+        evidence: "crates/cocoon-nv/src/lib.rs::test_blocks_moe_fast_cpu_ref_and_invariance",
+    },
+    BatchInvariantCapability {
+        kind: "dense",
+        pattern: "portable_gguf_sm80",
+        evidence: "crates/cocoon-engine/src/qwen4_gguf.rs::tests::sparkle22_gguf_live_sm120_e2e_parity_tiers_mtp_dflash2_and_ple",
+    },
+    // MoE kernel families
+    BatchInvariantCapability {
+        kind: "moe",
+        pattern: "hopper_wgmma_moe_128",
+        evidence: "docs/public/invariance/sparkle2_wp5_v2_raw_logits.json",
+    },
+    BatchInvariantCapability {
+        kind: "moe",
+        pattern: "hopper_wgmma_moe_128_tmpbf16",
+        evidence: "docs/public/invariance/sparkle2_i1_http_open_loop_v3.json",
+    },
+    BatchInvariantCapability {
+        kind: "moe",
+        pattern: "hopper_wgmma_moe_128_tmpf32",
+        evidence: "docs/public/invariance/sparkle2_wp5_v2_raw_logits.json",
+    },
+    BatchInvariantCapability {
+        kind: "moe",
+        pattern: "hopper_wgmma_moe_b32",
+        evidence: "docs/public/capacity/qwen4_b32_i1_http_openloop_10k_c3.json",
+    },
+    BatchInvariantCapability {
+        kind: "moe",
+        pattern: "portable_gguf_moe_sm80",
+        evidence: "crates/cocoon-engine/src/qwen4_gguf.rs::tests::sparkle22_gguf_live_sm120_e2e_parity_tiers_mtp_dflash2_and_ple",
+    },
+    BatchInvariantCapability {
+        kind: "moe",
+        pattern: "mapped_gguf_sm80",
+        evidence: "crates/cocoon-engine/src/qwen4_gguf.rs::tests::sparkle22_gguf_live_sm120_e2e_parity_tiers_mtp_dflash2_and_ple",
+    },
+    BatchInvariantCapability {
+        kind: "moe",
+        pattern: "tiered_gguf_sm80",
+        evidence: "crates/cocoon-engine/src/qwen4_gguf.rs::tests::sparkle22_gguf_live_sm120_e2e_parity_tiers_mtp_dflash2_and_ple",
+    },
+    BatchInvariantCapability {
+        kind: "moe",
+        pattern: "hopper_wgmma_moe_b32_tmpfp16",
+        evidence: "docs/public/capacity/qwen4_b32_tmpfp16_i1_http_openloop_10k_c3.json",
+    },
+    BatchInvariantCapability {
+        kind: "moe",
+        pattern: "monomoe_fp8",
+        evidence: "crates/cocoon-nv/src/lib.rs::test_wp5_kernel_row_independence_fuzz",
+    },
+    BatchInvariantCapability {
+        kind: "moe",
+        pattern: "grouped_tc_fp8",
+        evidence: "crates/cocoon-nv/src/lib.rs::test_wp5_kernel_row_independence_fuzz",
+    },
+    BatchInvariantCapability {
+        kind: "moe",
+        pattern: "grouped_tc_nvfp4",
+        evidence: "docs/public/benchmarks/cocoon_inkling2_invariance.json",
+    },
+    BatchInvariantCapability {
+        kind: "moe",
+        pattern: "tiered_grouped_nvfp4",
+        evidence: "crates/cocoon-nv/src/lib.rs::test_wp5_tiered_moe_invariance_fuzz",
+    },
+    BatchInvariantCapability {
+        kind: "moe",
+        pattern: "tiered_grouped_nvfp4_i32",
+        evidence: "crates/cocoon-nv/src/lib.rs::test_sm120_fast18_s8tc_v2_and_i32_moe_parity_and_speed",
+    },
+    BatchInvariantCapability {
+        kind: "moe",
+        pattern: "tiered_grouped_fp8",
+        evidence: "crates/cocoon-nv/src/lib.rs::test_wp5_tiered_moe_invariance_fuzz",
+    },
+    BatchInvariantCapability {
+        kind: "moe",
+        pattern: "dense_no_moe",
+        evidence: "docs/public/benchmarks/cocoon_gemma4_bf16_invariance.json",
+    },
+    BatchInvariantCapability {
+        kind: "moe",
+        pattern: "none",
+        evidence: "crates/cocoon-engine/tests/f3_block_engine.rs::sprint2_b1_live_gpu_moe_bf16_fp8_rope_unit_offset_wy64_and_graphs",
+    },
+    BatchInvariantCapability {
+        kind: "moe",
+        pattern: "dsv41_exl3_grouped_slots_reduce8",
+        evidence: "docs/public/conformance/dsv41_1214_exl3_2p9bpw_pro6000_s3_determinism_c2.json",
+    },
+    BatchInvariantCapability {
+        kind: "moe",
+        pattern: "sm120_mxfp4_sk4_tc_slots_reduce6",
+        evidence: "docs/public/conformance/deepseek_v41_flash_h200_c3.json",
+    },
+    BatchInvariantCapability {
+        kind: "moe",
+        pattern: "mxfp4_prmt_sk4_tc_slots_reduce6",
+        evidence: "docs/public/conformance/deepseek_v41_flash_h200_c3.json",
+    },
+    BatchInvariantCapability {
+        kind: "moe",
+        pattern: "blocks_moe_nvfp4",
+        evidence: "crates/cocoon-nv/src/lib.rs::test_blocks_moe_fast_cpu_ref_and_invariance",
+    },
+    BatchInvariantCapability {
+        kind: "moe",
+        pattern: "blocks_moe_nvfp4_g16",
+        evidence: "crates/cocoon-nv/src/lib.rs::test_blocks_moe_fast_cpu_ref_and_invariance",
+    },
+    BatchInvariantCapability {
+        kind: "moe",
+        pattern: "blocks_moe_bf16",
+        evidence: "crates/cocoon-engine/tests/f3_block_engine.rs::sprint2_b1_live_gpu_moe_bf16_fp8_rope_unit_offset_wy64_and_graphs",
+    },
+    BatchInvariantCapability {
+        kind: "moe",
+        pattern: "blocks_moe_fp8_b128",
+        evidence: "crates/cocoon-engine/tests/f3_block_engine.rs::sprint2_b1_live_gpu_moe_bf16_fp8_rope_unit_offset_wy64_and_graphs",
+    },
+    // GDN algorithms
+    BatchInvariantCapability {
+        kind: "gdn",
+        pattern: "wy64_fixed",
+        evidence: "docs/public/invariance/sparkle2_i1_http_open_loop_v3.json",
+    },
+    BatchInvariantCapability {
+        kind: "gdn",
+        pattern: "wy32_fixed",
+        evidence: "crates/cocoon-nv/src/lib.rs::test_wp5_kernel_row_independence_fuzz",
+    },
+    BatchInvariantCapability {
+        kind: "gdn",
+        pattern: "step_f32_fixed",
+        evidence: "docs/public/benchmarks/cocoon_sparkle27b_fp8_invariance.json",
+    },
+    BatchInvariantCapability {
+        kind: "gdn",
+        pattern: "none",
+        evidence: "docs/public/benchmarks/cocoon_gemma4_bf16_invariance.json",
+    },
+];
+
+fn lookup_capability_evidence(kind: &str, value: &str) -> Option<&'static str> {
+    for entry in BATCH_INVARIANT_CAPABILITIES {
+        if entry.kind != kind {
+            continue;
+        }
+        let matched = if let Some(prefix) = entry.pattern.strip_suffix('*') {
+            value.starts_with(prefix) && value.len() > prefix.len()
+        } else {
+            entry.pattern == value
+        };
+        if matched {
+            return Some(entry.evidence);
+        }
+    }
+    None
+}
+
 impl NumericProfile {
     /// Deterministic sorted-key canonical JSON representation covering every
     /// numerics-affecting field.
@@ -705,96 +1053,69 @@ impl NumericProfile {
         sha256_hex(self.canonical_json().as_bytes())
     }
 
-    /// Derived batch-invariance flag. Never a constant: true only when the build
-    /// is clean, the resolved profile uses the attested mode, zero runtime `m`-branching,
-    /// canonical 64-token prefill segmentation, `mtp_depth == 0`, no experimental
-    /// or unknown environment overrides, and invariant-capable kernel families.
-    ///
-    /// Note: intentionally returns `false` whenever `mtp_depth != 0` or `drafter_id != "none"`
-    /// until WP-5 raw-logits batch-invariance verification completes with `MTP=3` on GPU
-    /// and records an evidence artifact justifying allowlist admission under Rule R2.
-    pub fn is_batch_invariant(&self) -> bool {
+    /// Resolve the Rule R2 evidence citations backing batch-invariance for this profile,
+    /// or return the exact fail-closed reason why this profile is NOT batch-invariant.
+    pub fn batch_invariant_evidence(&self) -> Result<[&'static str; 5], String> {
         if self.build_dirty {
-            return false;
+            return Err("dirty or unknown git build".to_string());
         }
         if self.profile_name != "attested" {
-            return false;
+            return Err(format!("profile_name='{}' != 'attested'", self.profile_name));
         }
         if self.runtime_m_branching {
-            return false;
+            return Err("runtime_m_branching=true".to_string());
         }
         if !matches!(self.kernel_selection.as_str(), "phase" | "single_family") {
-            return false;
+            return Err(format!("unsupported kernel_selection='{}'", self.kernel_selection));
         }
         if self.prefill_segmentation != "canonical_64" {
-            return false;
+            return Err(format!(
+                "prefill_segmentation='{}' != 'canonical_64'",
+                self.prefill_segmentation
+            ));
         }
-        if self.mtp_depth != 0 {
-            return false;
-        }
-        // Amendment 2 S4 / Rule R2: admit a drafter into batch_invariant only with an evidence path beside it.
-        let drafter_ok = matches!(self.drafter_id.as_str(), "none");
-        if !drafter_ok {
-            return false;
+        // Rule R2: mtp_depth == 0 is universally batch-invariant; built-in `qwen4` MTP (`1..=3`,
+        // `drafter_id == "mtp"`) is admitted based on clean-build (`git_dirty=false`) H200 raw-logprob
+        // 0-ULP verification across T=0, T=1.0 >512 tok, cold/warm prefix cache, and live preemption
+        // (`docs/public/benchmarks/h200_phase_b_spec_t1_preempt_cache_0ulp_c3.json`).
+        let mtp_ok = (self.mtp_depth == 0 && self.drafter_id == "none")
+            || ((1..=3).contains(&self.mtp_depth)
+                && self.architecture == "qwen4"
+                && self.drafter_id == "mtp");
+        if !mtp_ok {
+            return Err(format!(
+                "unattested mtp_depth={} (architecture='{}', drafter_id='{}')",
+                self.mtp_depth, self.architecture, self.drafter_id
+            ));
         }
         for key in self.active_env_overrides.keys() {
             if matches!(
                 classify_cocoon_env(key),
                 EnvVarClass::Experimental | EnvVarClass::Unknown
             ) {
-                return false;
+                return Err(format!("unattested env override '{key}'"));
             }
         }
-        // R2 rule: every kernel family in the batch_invariant allowlist cites its evidence path.
-        // Do not extend this allowlist without an evidence path beside each entry.
-        let arch_ok = matches!(
-            self.architecture.as_str(),
-            "qwen4"          // docs/public/invariance/sparkle2_i1_http_open_loop_v3.json
-                | "qwen38"   // docs/public/benchmarks/cocoon_sparkle27b_fp8_invariance.json
-                | "gemma4"   // docs/public/benchmarks/cocoon_gemma4_bf16_invariance.json
-                | "inkling2_loop" // docs/public/benchmarks/cocoon_inkling2_invariance.json
-        );
-        let dense_ok = matches!(
-            self.kernel_family_dense.as_str(),
-            "hopper_wgmma_fp8_sk"                  // docs/public/invariance/sparkle2_wp5_v2_raw_logits.json
-                | "ada_fp8_hmma"                   // crates/cocoon-nv/src/lib.rs::test_wp5_kernel_row_independence_fuzz
-                | "sm120_fp8_ktree"                // crates/cocoon-nv/src/lib.rs::test_sm120_tp_fp8_ktree_0ulp_and_bw
-                | "sm80_fp8_tc"                    // docs/public/benchmarks/cocoon_sparkle27b_fp8_invariance.json
-                | "nvfp4_tc"                       // docs/public/benchmarks/cocoon_inkling2_invariance.json
-                | "bf16_tc"                        // docs/public/benchmarks/cocoon_gemma4_bf16_invariance.json
-                | "bf16_tc_hbf16"                  // docs/public/invariance/sparkle2_i1_http_open_loop_v3.json
-                | "bf16_tc_hc_bf16xn"              // docs/public/invariance/sparkle2_i1_http_open_loop_v3.json
-                | "bf16_tc_hc_bf16xn_qbf16"        // docs/public/invariance/sparkle2_i1_http_open_loop_v3.json
-                | "bf16_tc_hc_bf16xn_hbf16"        // docs/public/invariance/sparkle2_i1_http_open_loop_v3.json
-                | "bf16_tc_hc_bf16xn_hbf16_qbf16"  // docs/public/invariance/sparkle2_i1_http_open_loop_v3.json
-                | "portable_gguf_sm80"             // crates/cocoon-engine/src/qwen4_gguf.rs::tests::sparkle22_gguf_live_sm120_e2e_parity_tiers_mtp_dflash2_and_ple
-        );
-        let moe_ok = matches!(
-            self.kernel_family_moe.as_str(),
-            "hopper_wgmma_moe_128"             // docs/public/invariance/sparkle2_wp5_v2_raw_logits.json
-                | "hopper_wgmma_moe_128_tmpbf16" // docs/public/invariance/sparkle2_i1_http_open_loop_v3.json
-                | "hopper_wgmma_moe_128_tmpf32"  // docs/public/invariance/sparkle2_wp5_v2_raw_logits.json
-                | "hopper_wgmma_moe_b32"         // docs/public/capacity/qwen4_b32_i1_http_openloop_10k_c3.json
-                | "hopper_wgmma_moe_b32_tmpfp16" // docs/public/capacity/qwen4_b32_tmpfp16_i1_http_openloop_10k_c3.json
-                | "monomoe_fp8"                  // crates/cocoon-nv/src/lib.rs::test_wp5_kernel_row_independence_fuzz
-                | "grouped_tc_fp8"               // crates/cocoon-nv/src/lib.rs::test_wp5_kernel_row_independence_fuzz
-                | "grouped_tc_nvfp4"             // docs/public/benchmarks/cocoon_inkling2_invariance.json
-                | "tiered_grouped_nvfp4"         // crates/cocoon-nv/src/lib.rs::test_wp5_tiered_moe_invariance_fuzz
-                | "tiered_grouped_nvfp4_i32"     // crates/cocoon-nv/src/lib.rs::test_sm120_fast18_s8tc_v2_and_i32_moe_parity_and_speed + crates/cocoon-engine/src/cpu_nvfp4_moe.rs::test_cpu_nvfp4_moe_i32_0ulp_vs_gpu_dp4a_and_bw
-                | "tiered_grouped_fp8"           // crates/cocoon-nv/src/lib.rs::test_wp5_tiered_moe_invariance_fuzz
-                | "dense_no_moe"                 // docs/public/benchmarks/cocoon_gemma4_bf16_invariance.json
-                | "portable_gguf_moe_sm80"       // crates/cocoon-engine/src/qwen4_gguf.rs::tests::sparkle22_gguf_live_sm120_e2e_parity_tiers_mtp_dflash2_and_ple
-                | "mapped_gguf_sm80"             // crates/cocoon-engine/src/qwen4_gguf.rs::tests::sparkle22_gguf_live_sm120_e2e_parity_tiers_mtp_dflash2_and_ple
-                | "tiered_gguf_sm80"             // crates/cocoon-engine/src/qwen4_gguf.rs::tests::sparkle22_gguf_live_sm120_e2e_parity_tiers_mtp_dflash2_and_ple
-        );
-        let gdn_ok = matches!(
-            self.gdn_algorithm.as_str(),
-            "wy64_fixed"       // docs/public/invariance/sparkle2_i1_http_open_loop_v3.json
-                | "wy32_fixed" // crates/cocoon-nv/src/lib.rs::test_wp5_kernel_row_independence_fuzz
-                | "step_f32_fixed" // docs/public/benchmarks/cocoon_sparkle27b_fp8_invariance.json
-                | "none"       // docs/public/benchmarks/cocoon_gemma4_bf16_invariance.json
-        );
-        arch_ok && dense_ok && moe_ok && gdn_ok
+        let drafter_ev = lookup_capability_evidence("drafter", &self.drafter_id)
+            .ok_or_else(|| format!("unattested drafter_id='{}'", self.drafter_id))?;
+        let arch_ev = lookup_capability_evidence("architecture", &self.architecture)
+            .ok_or_else(|| format!("unattested architecture='{}'", self.architecture))?;
+        let dense_ev = lookup_capability_evidence("dense", &self.kernel_family_dense)
+            .ok_or_else(|| format!("unattested kernel_family_dense='{}'", self.kernel_family_dense))?;
+        let moe_ev = lookup_capability_evidence("moe", &self.kernel_family_moe)
+            .ok_or_else(|| format!("unattested kernel_family_moe='{}'", self.kernel_family_moe))?;
+        let gdn_ev = lookup_capability_evidence("gdn", &self.gdn_algorithm)
+            .ok_or_else(|| format!("unattested gdn_algorithm='{}'", self.gdn_algorithm))?;
+        Ok([arch_ev, dense_ev, moe_ev, gdn_ev, drafter_ev])
+    }
+
+    /// Derived batch-invariance flag. Never a constant: true only when [`Self::batch_invariant_evidence`]
+    /// succeeds across build hygiene, attested mode, zero runtime `m`-branching, canonical 64-token
+    /// prefill segmentation, `mtp_depth == 0` (or evidence-backed `qwen4` built-in `mtp` `1..=3`),
+    /// zero experimental/unknown env overrides, and evidence-backed capability entries in
+    /// [`BATCH_INVARIANT_CAPABILITIES`].
+    pub fn is_batch_invariant(&self) -> bool {
+        self.batch_invariant_evidence().is_ok()
     }
 
     /// Derived quantization mode string combining weight dtype and activation precision.
@@ -907,12 +1228,13 @@ impl NumericProfile {
             vram_gib,
             gpu_count,
             gpu_interconnect_topology,
-            "core",
+            "unified",
             &[],
         )
     }
 
-    /// Render the `/health` JSON response body including edition and cargo features (Amendment 7 H1).
+    /// Render the `/health` JSON response body including edition and cargo features.
+    #[allow(clippy::too_many_arguments)]
     pub fn health_json_with_edition(
         &self,
         model_name: &str,
@@ -1264,7 +1586,7 @@ mod tests {
             engine_build_id: build_a.clone(),
             evidence_files: ev,
         };
-        let signed = sign_attested_manifest(&[entry.clone()], "2026-12-08T22:30:00Z", &priv_k).unwrap();
+        let signed = sign_attested_manifest(std::slice::from_ref(&entry), "2026-12-08T22:30:00Z", &priv_k).unwrap();
 
         // Exact (profile_sha, build_a) accepted
         let verified = p.check_signed_manifest(&signed, &build_a, &pub_pem).unwrap();
@@ -1291,5 +1613,107 @@ mod tests {
         // Embedded release public key must parse cleanly
         assert!(ecdsa_p256_parse_pubkey(RELEASE_MANIFEST_PUBKEY_PEM.as_bytes()).is_ok());
         assert_eq!(ENGINE_BUILD_ID.len(), 64);
+    }
+
+    #[test]
+    fn sprint2_evidence_backed_capability_matrix_integrity_and_coverage() {
+        // Every entry must cite a non-empty evidence path and (kind, pattern) must be unique.
+        let mut seen = std::collections::HashSet::new();
+        for cap in BATCH_INVARIANT_CAPABILITIES {
+            assert!(!cap.kind.is_empty() && !cap.pattern.is_empty());
+            assert!(
+                !cap.evidence.is_empty()
+                    && (cap.evidence.starts_with("docs/public/") || cap.evidence.starts_with("crates/")),
+                "invalid evidence path for ({}, {}): {}",
+                cap.kind,
+                cap.pattern,
+                cap.evidence
+            );
+            assert!(
+                seen.insert((cap.kind, cap.pattern)),
+                "duplicate capability entry ({}, {})",
+                cap.kind,
+                cap.pattern
+            );
+        }
+
+        // Evidence-backed profiles for DeepSeek-V4.1 EXL3, DeepSeek-V4.1 MXFP4, Qwen4Exp, and BlockEngine B1
+        let mut dsv = sample_attested_profile();
+        dsv.architecture = "dsv41".into();
+        dsv.kernel_family_dense = "exl3_tc".into();
+        dsv.kernel_family_moe = "dsv41_exl3_grouped_slots_reduce8".into();
+        dsv.gdn_algorithm = "none".into();
+        assert!(dsv.is_batch_invariant(), "{:?}", dsv.batch_invariant_evidence());
+
+        let mut blk = sample_attested_profile();
+        blk.architecture = "block_engine_nova_moe".into();
+        blk.kernel_family_dense = "blocks_dense_bf16".into();
+        blk.kernel_family_moe = "blocks_moe_bf16".into();
+        blk.gdn_algorithm = "wy64_fixed".into();
+        assert!(blk.is_batch_invariant(), "{:?}", blk.batch_invariant_evidence());
+
+        // Bare prefix `block_engine_` without model_type, uncertified drafter, and OLMoE MUST fail closed
+        let mut bare_blk = blk.clone();
+        bare_blk.architecture = "block_engine_".into();
+        assert!(!bare_blk.is_batch_invariant());
+
+        let mut with_drafter = blk.clone();
+        with_drafter.drafter_id = "dflash2_bf16".into();
+        assert!(!with_drafter.is_batch_invariant());
+
+        let mut olmoe = sample_attested_profile();
+        olmoe.architecture = "olmoe".into();
+        assert!(!olmoe.is_batch_invariant());
+    }
+
+    #[test]
+    fn item2_evidence_backed_qwen4_mtp_1_to_3_promotion_and_fail_closed_bounds() {
+        for depth in 1..=3 {
+            let mut p = sample_attested_profile();
+            p.architecture = "qwen4".into();
+            p.drafter_id = "mtp".into();
+            p.drafter_max_block = depth + 1;
+            p.mtp_depth = depth;
+            let ev = p.batch_invariant_evidence().expect("qwen4 built-in MTP 1..=3 must be invariant");
+            assert_eq!(
+                ev[4],
+                "docs/public/benchmarks/h200_phase_b_spec_t1_preempt_cache_0ulp_c3.json"
+            );
+            assert!(p.is_batch_invariant());
+        }
+
+        // Fail-closed bounds: depth > 3, mismatched drafter_id, non-qwen4 arch, dirty build, fast profile
+        let mut depth4 = sample_attested_profile();
+        depth4.drafter_id = "mtp".into();
+        depth4.mtp_depth = 4;
+        assert!(!depth4.is_batch_invariant());
+
+        let mut depth0_mtp_id = sample_attested_profile();
+        depth0_mtp_id.drafter_id = "mtp".into();
+        depth0_mtp_id.mtp_depth = 0;
+        assert!(!depth0_mtp_id.is_batch_invariant());
+
+        let mut dflash = sample_attested_profile();
+        dflash.drafter_id = "dflash2_bf16".into();
+        dflash.mtp_depth = 3;
+        assert!(!dflash.is_batch_invariant());
+
+        let mut non_qwen4 = sample_attested_profile();
+        non_qwen4.architecture = "qwen38".into();
+        non_qwen4.drafter_id = "mtp".into();
+        non_qwen4.mtp_depth = 3;
+        assert!(!non_qwen4.is_batch_invariant());
+
+        let mut dirty_mtp = sample_attested_profile();
+        dirty_mtp.drafter_id = "mtp".into();
+        dirty_mtp.mtp_depth = 3;
+        dirty_mtp.build_dirty = true;
+        assert!(!dirty_mtp.is_batch_invariant());
+
+        let mut fast_mtp = sample_attested_profile();
+        fast_mtp.profile_name = "fast".into();
+        fast_mtp.drafter_id = "mtp".into();
+        fast_mtp.mtp_depth = 3;
+        assert!(!fast_mtp.is_batch_invariant());
     }
 }

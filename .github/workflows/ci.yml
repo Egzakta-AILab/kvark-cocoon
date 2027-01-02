@@ -2,9 +2,9 @@ name: Kvark Cocoon CI
 
 on:
   push:
-    branches: [main, "release/**", "cycle-*", enterprise-server]
+    branches: [main, "release/**", "cycle-*", "wave2-*", "brief-b-*"]
   pull_request:
-    branches: [main, "release/**", "cycle-*", enterprise-server]
+    branches: [main, "release/**", "cycle-*", "wave2-*", "brief-b-*"]
 
 env:
   CARGO_TERM_COLOR: always
@@ -12,7 +12,7 @@ env:
 
 jobs:
   invariants:
-    name: Zero-Crate & Strict-ASCII PTX Audit
+    name: Zero-Crate, PTX ASCII, Leak & Export Audits
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -63,7 +63,7 @@ jobs:
               r"gstatic\.com/antigravity)",
               re.I,
           )
-          is_public_repo = os.environ.get("GITHUB_REPOSITORY", "").endswith("/kvark-cocoon")
+          is_public_repo = os.environ.get("GITHUB_REPOSITORY", "").endswith(("/kvark-cocoon", "/lmtek-cocoon", "/kvark-cocoon"))
           targets = []
           for root in ["crates", "docs/public"]:
               rp = pathlib.Path(root)
@@ -87,6 +87,60 @@ jobs:
               print("ERROR: Personal paths or internal hosts found:\n" + "\n".join(hits))
               sys.exit(1)
           print(f"PASS: 0 leak matches across {len(targets)} checked files.")
+
+      - name: Verify export audit allowlist & fail-closed leak detector tests (lab)
+        run: |
+          if [ -f scripts/test_export_audit.py ]; then
+            python3 scripts/test_export_audit.py
+          else
+            echo "SKIP: lab-only export audit test suite not shipped in public export."
+          fi
+
+      - name: Verify Model Factory tests (F1 inspect, F2 layer_diff, F4 pipeline)
+        run: |
+          python3 scripts/test_factory_inspect.py
+          python3 scripts/test_layer_diff.py
+          python3 scripts/test_factory_pipeline.py
+
+      - name: Verify frozen L0/B1-B5 PTX & Lean 4 baseline hashes (Zero-Regression Freeze Gate)
+        run: |
+          if [ -f scripts/frozen_baseline_hashes.json ]; then
+            python3 scripts/verify_frozen_hashes.py
+            python3 scripts/test_frontier_phase0.py
+          else
+            echo "SKIP: frozen baseline manifest not present in this export."
+          fi
+
+      - name: Verify Apache-2.0 LICENSE and installer shell syntax
+        run: |
+          bash -n scripts/install.sh
+          head -n 5 LICENSE | grep -q "Apache License"
+          test -f NOTICE
+          test -f SECURITY.md
+          test -f CONTRIBUTING.md
+
+  clippy:
+    name: Clippy Lints (Workspace Correctness + Strict Server/CLI Suite)
+    needs: invariants
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust stable toolchain with clippy
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Workspace clippy correctness & suspicious audit (all 19 crates)
+        run: cargo clippy --workspace --all-targets -- -A warnings -D clippy::correctness -D clippy::suspicious
+
+      - name: Strict clippy (-D warnings) on server, security, auth, format, grammar, tokenizer, and CLI crates
+        run: >
+          cargo clippy --no-deps
+          -p cocoon-serve -p cocoon-serve-core -p cocoon-batch -p cocoon-ep
+          -p cocoon-format -p cocoon-grammar -p cocoon-tok -p cocoon-verify -p cocoon-rashomon
+          -p cocoon-horizon-calib -p cocoon-spec -p cocoon-uni -p cocoon-actor
+          -p cocoon-core -p cocoon-pack -p cocoon-bench
+          --all-targets -- -D warnings
 
   advisory-audits:
     name: Advisory Audits (PDL & Evidence Provenance)
@@ -119,7 +173,7 @@ jobs:
         run: PATH="/usr/local/cuda-12.8/bin:$PATH" python3 scripts/check_ptxas_all.py .
 
   build-and-test:
-    name: Build & Unit Tests (${{ matrix.os }})
+    name: Build & Full Non-GPU Unit Tests (${{ matrix.os }})
     needs: invariants
     strategy:
       fail-fast: false
@@ -131,24 +185,24 @@ jobs:
       - name: Install Rust stable toolchain
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Check full workspace (Linux & Windows)
+      - name: Check full unified workspace (Linux & Windows)
         if: matrix.os != 'macos-latest'
         shell: bash
         run: cargo check --workspace
 
-      - name: Check minimal single-user build (--no-default-features)
-        if: matrix.os != 'macos-latest'
+      - name: Check RDMA feature gate compilation (Linux)
+        if: matrix.os == 'ubuntu-latest'
         shell: bash
-        run: RUSTFLAGS="-D warnings" cargo check --no-default-features -p cocoon-serve
+        run: RUSTFLAGS="-D warnings" cargo check -p cocoon-serve --features rdma
 
       - name: Check portable CLI suite (macOS Apple Silicon)
         if: matrix.os == 'macos-latest'
         run: cargo check -p cocoon-format -p cocoon-tok -p cocoon-rashomon -p cocoon-verify -p cocoon-horizon-calib
 
-      - name: Run CPU unit tests (Linux & Windows)
+      - name: Run full non-GPU workspace unit tests (Linux & Windows)
         if: matrix.os != 'macos-latest'
-        run: cargo test -p cocoon-format -p cocoon-verify -p cocoon-tok -p cocoon-horizon-calib -- --nocapture
+        run: cargo test --workspace --exclude cocoon-nv -- --nocapture
 
       - name: Run CPU unit tests (macOS, skip Linux/Windows-only ECDSA test)
         if: matrix.os == 'macos-latest'
-        run: cargo test -p cocoon-format -p cocoon-verify -p cocoon-tok -p cocoon-horizon-calib -- --skip attested_env_validation_and_manifest_gate --nocapture
+        run: cargo test -p cocoon-format -p cocoon-verify -p cocoon-tok -p cocoon-horizon-calib -p cocoon-spec -p cocoon-core -p cocoon-actor -- --skip attested_env_validation_and_manifest_gate --nocapture

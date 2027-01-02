@@ -1,4 +1,4 @@
-//! Enterprise Serving KV-Pressure Scheduler & Exact Reclaimable Accounting (`blocks::serve_sched`).
+//! Serving KV-Pressure Scheduler & Exact Reclaimable Accounting (`blocks::serve_sched`).
 //!
 //! Pure-std, zero-external-crate scheduling primitives for `P0-0` (Correctness under KV pressure):
 //! - `KvRefTracker`: O(1) exact separation of free, active-pinned (`slot_refs > 0`), and strictly

@@ -362,7 +362,7 @@ fn extract_last_number(scope: &str) -> Option<f64> {
                     i = j;
                 }
             }
-            let tok = scope[start..end].trim_end_matches(|ch| ch == '.' || ch == ',');
+            let tok = scope[start..end].trim_end_matches(['.', ',']);
             if let Some(v) = parse_number_token(tok) {
                 last = Some(v);
             }
@@ -1470,13 +1470,13 @@ fn verify_report_json_with_pubkey(raw: &str, pubkey: Option<&[u8; 65]>) -> Resul
 
 fn print_usage() {
     eprintln!(
-        "cocoon-rashomon (Kvark Cocoon v0.9.0-beta — Apache-2.0 Zero-Dependency Batch-Invariance Probe)\n\n\
+        "cocoon-rashomon (Kvark Cocoon v1.8.0 — Apache-2.0 Zero-Dependency Batch-Invariance Probe)\n\n\
          Usage:\n\
            cocoon-rashomon run --url https://host:port --model <id> [options]\n\
            cocoon-rashomon verify <report.json> [--pubkey <pub.pem|hex>]\n\n\
          Run options:\n\
            --url <http(s)://host:port> OpenAI-compatible base URL (default: http://127.0.0.1:8080)\n\
-           --model <name>              Model ID sent in chat/completions (default: cocoon)\n\
+           --model <name>              Model ID sent in chat/completions (default: hive)\n\
            --api-key <key>             Optional Bearer token\n\
            --set <math40|agent40|path> Prompt set (default: math40)\n\
            --outcome <auto|math|agent|extract|none> Outcome extractor (default: auto)\n\

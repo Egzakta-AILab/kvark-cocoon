@@ -1207,7 +1207,8 @@ mod tests {
 
         // Family detection + zero-external-file tokenizer check
         assert!(is_qwen4_gguf(&main_gguf));
-        assert!(crate::qwen4::Qwen4Config::is_qwen4_dir(&main_gguf));
+        let fam = crate::model_registry::detect_model_family(&main_gguf).expect("detect qwen4 gguf");
+        assert_eq!(fam, crate::model_registry::ModelFamilyId::Qwen4);
 
         let prompt = [10u32, 11, 20, 30, 40, 50];
 
@@ -1243,9 +1244,8 @@ mod tests {
             prof.build_dirty = false;
             assert!(
                 prof.is_batch_invariant(),
-                "GGUF Qwen4 attested profile must be batch_invariant: dense={} moe={}",
-                prof.kernel_family_dense,
-                prof.kernel_family_moe
+                "GGUF Qwen4 attested profile must pass Rule R2 batch_invariant: {:?}",
+                prof.batch_invariant_evidence()
             );
             let p1 = [10u32, 11, 20, 30];
             let p2 = [11u32, 22, 33, 44, 55];
@@ -1279,19 +1279,19 @@ mod tests {
             let bits_eq = logits_full.iter().zip(l_mapped.iter()).all(|(a, b)| a.to_bits() == b.to_bits());
             assert!(bits_eq, "Mapped-RAM GGUF logits must be 0-ULP bit-identical to Full-VRAM!");
             // Verify DEVICEMAP built-in blk.2 MTP-3 is materialized and 0-ULP identical to MTP=0!
-            let mut prof_dm0 = eng.numeric_profile();
-            prof_dm0.build_dirty = false;
-            assert!(
-                prof_dm0.is_batch_invariant(),
-                "DEVICEMAP MTP=0 attested profile must pass Rule R2: {:?}",
-                prof_dm0
-            );
             let (dm_t0, dm_log0) = eng.eval_mtp_raw_logits(&prompt, 0, 4).expect("devicemap mtp=0");
             eng.set_mtp_steps(3);
             eng.batch_prepare_with_cap(4).expect("devicemap batch_prepare_with_cap(4)");
             assert!(
                 eng.has_builtin_batch_mtp(),
                 "DEVICEMAP built-in MTP-3 must be active when COCOON_TIERED_MTP=1"
+            );
+            let mut prof_dm_mtp = eng.numeric_profile();
+            prof_dm_mtp.build_dirty = false;
+            assert!(
+                prof_dm_mtp.is_batch_invariant(),
+                "DEVICEMAP MTP-3 attested profile must pass Rule R2: {:?}",
+                prof_dm_mtp.batch_invariant_evidence()
             );
             let (dm_t3, dm_log3) = eng.eval_mtp_raw_logits(&prompt, 3, 4).expect("devicemap mtp=3");
             assert_eq!(dm_t0, dm_t3, "DEVICEMAP MTP=3 tokens diverged from MTP=0");
@@ -1311,9 +1311,8 @@ mod tests {
             prof_nvme.build_dirty = false;
             assert!(
                 prof_nvme.is_batch_invariant(),
-                "3-tier GGUF attested profile must be batch_invariant: dense={} moe={}",
-                prof_nvme.kernel_family_dense,
-                prof_nvme.kernel_family_moe
+                "3-tier GGUF attested profile must pass Rule R2: {:?}",
+                prof_nvme.batch_invariant_evidence()
             );
             let l_nvme = eng.eval_next_token_logits(&prompt).expect("3-tier NVMe logits");
             let bits_eq = logits_full.iter().zip(l_nvme.iter()).all(|(a, b)| a.to_bits() == b.to_bits());
@@ -1386,13 +1385,15 @@ mod tests {
             nv.drv.destroy_stream(stream);
         }
 
-        // 5. Zero-VRAM `IQ4_NL` PLE GGUF live `sm_120` check (deterministic & active)
+        // 5. Zero-VRAM `IQ4_NL` PLE GGUF live `sm_120` check (PLE:RAM == PLE:NVMe-pread 0-ULP on batch decode + M=73 prefill!)
         {
-            let nv = cocoon_nv::CocoonNvBackend::init(0).expect("cuda init ple");
-            let mut eng = crate::qwen4::Qwen4Engine::load_with_options(nv, &ple_gguf, 64, 0, None, true)
-                .expect("load IQ4_NL PLE GGUF");
-            let l_ple1 = eng.eval_next_token_logits(&prompt).expect("PLE logits #1");
-            let l_ple2 = eng.eval_next_token_logits(&prompt).expect("PLE logits #2");
+            let long_prompt: Vec<u32> = (0..73u32).map(|i| 1 + (i % 120)).collect();
+            let spec = crate::sampling::SampleSpec::default();
+            let nv_ram = cocoon_nv::CocoonNvBackend::init(0).expect("cuda init ple ram");
+            let mut eng_ram = crate::qwen4::Qwen4Engine::load_with_options(nv_ram, &ple_gguf, 128, 0, None, true)
+                .expect("load IQ4_NL PLE:RAM GGUF");
+            let l_ple1 = eng_ram.eval_next_token_logits(&prompt).expect("PLE logits #1");
+            let l_ple2 = eng_ram.eval_next_token_logits(&prompt).expect("PLE logits #2");
             assert!(l_ple1.iter().all(|v| v.is_finite()));
             assert!(
                 l_ple1.iter().zip(l_ple2.iter()).all(|(a, b)| a.to_bits() == b.to_bits()),
@@ -1402,6 +1403,18 @@ mod tests {
                 l_ple1.iter().zip(logits_full.iter()).any(|(a, b)| (a - b).abs() > 1e-4),
                 "IQ4_NL PLE layer must actively modulate output logits"
             );
+            let items: Vec<(&[u32], usize, crate::sampling::SampleSpec, &[u32])> =
+                vec![(&long_prompt, 4, spec, &[])];
+            let ram_out = eng_ram.eval_generate_logits_sha_batch(&items, 1).expect("ple ram M=73 batch");
+            // Compare against PLE:NVMe-pread (`COCOON_PLE_RAM=0`) -> must be 0-ULP bit-identical!
+            std::env::set_var("COCOON_PLE_RAM", "0");
+            let nv_disk = cocoon_nv::CocoonNvBackend::init(0).expect("cuda init ple disk");
+            let eng_disk_res = crate::qwen4::Qwen4Engine::load_with_options(nv_disk, &ple_gguf, 128, 0, None, true);
+            std::env::remove_var("COCOON_PLE_RAM");
+            let mut eng_disk = eng_disk_res.expect("load IQ4_NL PLE:NVMe-pread GGUF");
+            let disk_out = eng_disk.eval_generate_logits_sha_batch(&items, 1).expect("ple disk M=73 batch");
+            assert_eq!(ram_out[0].token_ids, disk_out[0].token_ids, "PLE:RAM vs PLE:NVMe-pread M=73 decode tokens diff!");
+            assert_eq!(ram_out[0].logits_sha256, disk_out[0].logits_sha256, "PLE:RAM vs PLE:NVMe-pread M=73 0-ULP logits SHA diff!");
         }
 
         eprintln!("[SPARKLE22-GGUF-E2E PASS] Full-VRAM == Mapped-RAM == 3-Tier NVMe (0-ULP) | B=1 == B=4 (0-ULP) | MTP=3 == MTP=0 (0-ULP) | DFlash2-Q8_0.gguf + IQ4_NL PLE OK!");

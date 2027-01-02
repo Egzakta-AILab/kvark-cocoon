@@ -6,7 +6,8 @@ license.workspace = true
 
 [dependencies]
 cocoon-format = { workspace = true }
+cocoon-grammar = { workspace = true }
 cocoon-core = { workspace = true }
 cocoon-nv = { workspace = true }
 cocoon-tok = { workspace = true }
-cocoon-engine = { workspace = true, default-features = false }
+cocoon-engine = { workspace = true }

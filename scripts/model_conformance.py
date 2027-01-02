@@ -471,6 +471,35 @@ def run_stage3_fidelity_200(args, work_dir: pathlib.Path, prompts_200: list[dict
     return json.loads(meta_out.read_text(encoding="utf-8"))
 
 
+SUPPORTED_CONFORMANCE_GPU_FAMILIES = ("sm_86", "sm_89", "sm_90", "sm_120", "sm_121")
+
+
+def resolve_conformance_gpu_family(gpu_prov: dict, target_arch: str = "auto") -> str:
+    """Resolve and validate the canonical GPU family (`sm_86`/`sm_89`/`sm_90`/`sm_120`/`sm_121`)."""
+    detected = str(gpu_prov.get("gpu_family") or "").strip()
+    if not detected or detected == "unknown":
+        detected = ec.derive_gpu_family(
+            str(gpu_prov.get("gpu_model") or ""),
+            gpu_prov.get("compute_capability"),
+        )
+    if target_arch and target_arch != "auto":
+        if target_arch not in SUPPORTED_CONFORMANCE_GPU_FAMILIES:
+            raise ValueError(
+                f"Unsupported --target-arch '{target_arch}'. Supported: {SUPPORTED_CONFORMANCE_GPU_FAMILIES}"
+            )
+        if detected != "unknown" and detected != target_arch:
+            raise ValueError(
+                f"Detected GPU family '{detected}' ({gpu_prov.get('gpu_model')}) does not match --target-arch '{target_arch}'"
+            )
+        return target_arch
+    if detected not in SUPPORTED_CONFORMANCE_GPU_FAMILIES:
+        raise ValueError(
+            f"Unsupported or unknown GPU family '{detected}' ({gpu_prov.get('gpu_model')}). "
+            f"Supported: {SUPPORTED_CONFORMANCE_GPU_FAMILIES}"
+        )
+    return detected
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model-dir", required=True)
@@ -479,7 +508,13 @@ def main() -> int:
     ap.add_argument("--cocoon-bin", required=True)
     ap.add_argument("--prompts-jsonl", default=str(REPO / "benchmarks/inputs/frozen/f2_heldout_1000.jsonl"))
     ap.add_argument("--n-fidelity", type=int, default=200)
-    ap.add_argument("--gpu-index", default="2")
+    ap.add_argument("--gpu-index", default="0")
+    ap.add_argument(
+        "--target-arch",
+        default="auto",
+        choices=("auto",) + SUPPORTED_CONFORMANCE_GPU_FAMILIES,
+        help="Validate and record target GPU SM family (sm_86, sm_89, sm_90, sm_120, sm_121)",
+    )
     ap.add_argument("--port", type=int, default=18602)
     ap.add_argument("--t0-utc", required=True, help="ISO-8601 UTC timestamp when weights landed on disk")
     ap.add_argument("--git-commit", default="")
@@ -494,11 +529,13 @@ def main() -> int:
     prompts_path = pathlib.Path(args.prompts_jsonl)
     prompts = [json.loads(l) for l in prompts_path.open(encoding="utf-8") if l.strip()]
     gpu_prov = ec.query_gpu_provenance(args.gpu_index)
+    gpu_family = resolve_conformance_gpu_family(gpu_prov, args.target_arch)
+    gpu_prov["gpu_family"] = gpu_family
     w_manifest = ec.compute_weights_manifest(args.model_dir)
     bin_sha = ec.sha256_file(pathlib.Path(args.cocoon_bin))
 
     work_dir = pathlib.Path(tempfile.mkdtemp(prefix="cocoon_conf_"))
-    print(f"[conformance] {args.model_name} | work_dir={work_dir}", flush=True)
+    print(f"[conformance] {args.model_name} | gpu_family={gpu_family} | work_dir={work_dir}", flush=True)
     tok_res = run_stage1_tokenizer(args, work_dir, prompts)
     print(f"[conformance] Stage 1 Tokenizer: {tok_res['passed']}/{tok_res['total']} ({tok_res['exact_match_pct']}%) | Template: {tok_res['template_passed']}/{tok_res['template_total']}", flush=True)
 
@@ -543,6 +580,8 @@ def main() -> int:
         "weights_manifest": w_manifest,
         "weights_manifest_sha256": w_manifest["weights_manifest_sha256"],
         **gpu_prov,
+        "gpu_family": gpu_family,
+        "card_label": gpu_family,
         "tokenizer_parity": tok_res,
         "streamed_decode_parity": stream_res,
         "fidelity_runs_tier": fid_res,

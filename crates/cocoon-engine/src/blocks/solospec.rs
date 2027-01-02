@@ -217,6 +217,22 @@ fn f32_bytes_to_bf16_bytes(raw: &[u8]) -> Vec<u8> {
 }
 
 impl SoloSpecEngine {
+    pub fn drafter_id_label(&self) -> String {
+        if self.cfg.has_litetree {
+            format!("solospec_r{}_litetree", self.cfg.rank)
+        } else {
+            format!("solospec_r{}", self.cfg.rank)
+        }
+    }
+
+    pub fn weights_sha256_str(&self) -> &str {
+        &self.cfg.adapter_sha256
+    }
+
+    pub fn block_size(&self) -> usize {
+        self.cfg.width
+    }
+
     /// Load a SoloSpec PEFT adapter directory (`adapter_config.json`, `adapter_model.safetensors`,
     /// optional `litetree/config.json`) onto GPU in BF16 (~176 MiB for Qwen3.8-27B).
     pub fn load(

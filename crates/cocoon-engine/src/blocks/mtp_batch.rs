@@ -1,4 +1,4 @@
-//! Enterprise Batched MTP State Safety & Amendment 2 B3 Governor (`blocks::mtp_batch`).
+//! Batched MTP State Safety & Amendment 2 B3 Governor (`blocks::mtp_batch`).
 //!
 //! Enforces two hard invariants for speculative decoding under high concurrency (`B = 1..256`):
 //! 1. **Zero stale speculation (`MtpSlotStateTracker`):**

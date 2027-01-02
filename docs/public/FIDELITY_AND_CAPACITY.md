@@ -1,4 +1,4 @@
-# Kvark Cocoon `0.9.0` accuracy, repeatability, and memory tests
+# Kvark Cocoon `0.9.0+` accuracy, repeatability, and memory tests
 
 This report covers how closely Kvark Cocoon matches reference PyTorch/Hugging Face and vLLM outputs, how consistently it behaves under live concurrent HTTP traffic, and how much long-context memory it holds on a single H200 GPU.
 
@@ -6,7 +6,7 @@ This report covers how closely Kvark Cocoon matches reference PyTorch/Hugging Fa
 - Supported models live in [SUPPORT_MATRIX.md](SUPPORT_MATRIX.md).
 - Open caveats and unverified items live in [KNOWN_ISSUES.md](../../KNOWN_ISSUES.md).
 
-Important scope note: the raw probability bit-exactness test (`0/2,029` diffs from batch 1 to 448) ran with speculative decoding off over short prompts (`18` to `384` tokens), a dirty dev build, and the unattested dev flag enabled. A matching speculative-on raw-probability test is pending, and `NumericProfile::is_batch_invariant()` returns `false` whenever speculative decoding is active.
+Important scope note: the initial `0.9.0` raw probability bit-exactness check (`0/2,029` diffs) ran with speculative decoding off in a dirty dev build; in `v1.2.1` (`git_dirty=false`, `1x H200` / `1x H200 NVL`), raw IEEE-754 `logprob` `0-ULP` parity with built-in `MTP=3` ON is verified across `T = 0` (`509/509`, `0/16,288` bit diffs), `T = 1.0, seed = 42, 600 tok > 512` (`0/9,600` bit diffs), cold/warm prefix cache (`0/2,048` bit diffs), and live preemption (`0/2,048` bit diffs) in [h200_phase_b_spec_t1_preempt_cache_0ulp_c3.json](benchmarks/h200_phase_b_spec_t1_preempt_cache_0ulp_c3.json), promoting `qwen4` built-in `MTP 1..=3` in `NumericProfile::is_batch_invariant()` (external drafters `dflash2`/`solospec`/`dspark_mxfp4` remain fail-closed).
 
 ## 1. Reference accuracy checks
 
@@ -73,7 +73,7 @@ Artifact: [qwen4_f4_needles_32k_128k_c3.json](fidelity/qwen4_f4_needles_32k_128k
 
 ### Public tasks (`3,642` items across 8 datasets)
 
-On `Qwen3.8-27B-FP8` ([qwen38_f5c_public_tasks_h200_c3.json](fidelity/qwen38_f5c_public_tasks_h200_c3.json)), Cocoon scored `88.248%` vs `87.836%` and `88.221%` on stock `vLLM` (parity: `+0.027 pp`, 95% CI `[-0.349, +0.408]`). Repeat runs ([qwen38_f5c_repeat_determinism_h200_c3.json](fidelity/qwen38_f5c_repeat_determinism_h200_c3.json), [qwen4_f5c_repeat_determinism_h200_c3.json](fidelity/qwen4_f5c_repeat_determinism_h200_c3.json)) showed `0/3,642` grade flips and `0` output hash flips on Cocoon, vs `40` grade / `985` hash flips (`Qwen3.8`) and `144` / `1,505` flips (`Qwen4`) on stock `vLLM`. Note: the QA harness accepts partial F1 overlap (`>= 0.5`) and substring matching; see [KNOWN_ISSUES.md](../../KNOWN_ISSUES.md).
+On `Qwen3.8-27B-FP8` ([qwen38_f5c_public_tasks_h200_c3.json](fidelity/qwen38_f5c_public_tasks_h200_c3.json)), Kvark Cocoon scored `88.248%` vs `87.836%` and `88.221%` on stock `vLLM` (parity: `+0.027 pp`, 95% CI `[-0.349, +0.408]`). Repeat runs ([qwen38_f5c_repeat_determinism_h200_c3.json](fidelity/qwen38_f5c_repeat_determinism_h200_c3.json), [qwen4_f5c_repeat_determinism_h200_c3.json](fidelity/qwen4_f5c_repeat_determinism_h200_c3.json)) showed `0/3,642` grade flips and `0` output hash flips on Cocoon, vs `40` grade / `985` hash flips (`Qwen3.8`) and `144` / `1,505` flips (`Qwen4`) on stock `vLLM`. Note: the QA harness accepts partial F1 overlap (`>= 0.5`) and substring matching; see [KNOWN_ISSUES.md](../../KNOWN_ISSUES.md).
 <!-- evidence: docs/public/fidelity/qwen38_f5c_repeat_determinism_h200_c3.json#cocoon_run1_vs_run2.correct_flips=0 -->
 <!-- evidence: docs/public/fidelity/qwen38_f5c_repeat_determinism_h200_c3.json#cocoon_run1_vs_run2.output_sha256_flips=0 -->
 <!-- evidence: docs/public/fidelity/qwen38_f5c_repeat_determinism_h200_c3.json#vllm_run1_vs_run2.correct_flips=40 -->
@@ -122,7 +122,7 @@ Artifact: [qwen4_i1_http_openloop_10k_c3.json](capacity/qwen4_i1_http_openloop_1
 <!-- evidence: docs/public/logs/e3_cross_gpu_ledger_replay_c3.json#replay_exit=0 -->
 <!-- evidence: docs/public/logs/e3_cross_gpu_ledger_replay_c3.json#shred_exit=0 -->
 <!-- evidence: docs/public/logs/e3_cross_gpu_ledger_replay_c3.json#verify_after_shred_exit=0 -->
-- Earlier 8-session HTTP repeatability checks: `Sparkle-1.0-27B` Cocoon `8/8` / `8/8` ([cocoon](benchmarks/cocoon_sparkle27b_fp8_invariance.json)) vs stock `vLLM` `2/8` / `0/8` ([vllm](benchmarks/vllm_sparkle27b_fp8_invariance.json)) and `llama.cpp` `5/8` / `0/8` ([llama.cpp](benchmarks/llamacpp_sparkle27b_q8_invariance.json)); `Gemma-4-31B-IT` Cocoon `8/8` / `8/8` ([cocoon](benchmarks/cocoon_gemma4_bf16_invariance.json)) vs stock `vLLM` `7/8` / `0/8` ([vllm](benchmarks/vllm_gemma4_bf16_invariance.json)) and `VLLM_BATCH_INVARIANT=1` `8/8` / `8/8` at `2.57-3.36x` slowdown ([vllm BI](benchmarks/vllm_gemma4_bi_invariance.json)); `Inkling-2-Mini` Cocoon `8/8` / `8/8` ([cocoon](benchmarks/cocoon_inkling2_invariance.json)).
+- Earlier 8-session HTTP repeatability checks: `Sparkle-1.0-27B` Cocoon `8/8` / `8/8` ([hive](benchmarks/cocoon_sparkle27b_fp8_invariance.json)) vs stock `vLLM` `2/8` / `0/8` ([vllm](benchmarks/vllm_sparkle27b_fp8_invariance.json)) and `llama.cpp` `5/8` / `0/8` ([llama.cpp](benchmarks/llamacpp_sparkle27b_q8_invariance.json)); `Gemma-4-31B-IT` Cocoon `8/8` / `8/8` ([hive](benchmarks/cocoon_gemma4_bf16_invariance.json)) vs stock `vLLM` `7/8` / `0/8` ([vllm](benchmarks/vllm_gemma4_bf16_invariance.json)) and `VLLM_BATCH_INVARIANT=1` `8/8` / `8/8` at `2.57-3.36x` slowdown ([vllm BI](benchmarks/vllm_gemma4_bi_invariance.json)); `Inkling-2-Mini` Cocoon `8/8` / `8/8` ([hive](benchmarks/cocoon_inkling2_invariance.json)).
 
 ## 3. Long-context memory and prompt caching (archive)
 

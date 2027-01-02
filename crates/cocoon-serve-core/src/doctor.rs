@@ -1,5 +1,5 @@
 //! `cocoon-serve doctor` & `cocoon-serve setup` — zero-dependency hardware, PCIe, driver,
-//! and certified model readiness diagnostics (W5 UX, D-091).
+//! and model readiness diagnostics (W5 UX, D-091).
 
 use cocoon_format::json::escape_json_str;
 use cocoon_format::profile::{ENGINE_BUILD_ID, ENGINE_GIT_COMMIT, ENGINE_GIT_DIRTY};
@@ -194,7 +194,7 @@ pub fn evaluate_gpu_warnings(g: &GpuProbeInfo) -> Vec<String> {
     w
 }
 
-/// Produce curated certified model recommendations for the detected GPU/VRAM/RAM profile.
+/// Produce hardware-matched model recommendations for the detected GPU/VRAM/RAM profile.
 pub fn recommend_models_for_hardware(
     gpus: &[GpuProbeInfo],
     host_ram_gib: f64,
@@ -255,7 +255,7 @@ pub fn recommend_models_for_hardware(
                 drafter_repo: Some("z-lab/Qwen3.8-27B-DFlash2"),
                 fit_mode: "all_vram",
                 min_vram_gib: 40,
-                notes: "Certified dense FP8 model with 0-ULP determinism within GPU family.",
+                notes: "Measured dense FP8 model with 0-ULP determinism within GPU family (see docs/public/SUPPORT_MATRIX.md).",
                 launch_cmd: "cocoon-serve --pull hf://Qwen/Qwen3.8-27B-FP8 --profile attested --host 127.0.0.1 --port 8080".into(),
             });
         }
@@ -562,7 +562,7 @@ pub fn run_doctor(edition: &str, json_mode: bool, setup_mode: bool) -> i32 {
             if setup_mode {
                 "Setup — recommended models and one-command launch:"
             } else {
-                "Recommended certified models for this hardware:"
+                "Recommended models for this hardware (see docs/public/SUPPORT_MATRIX.md for measured status):"
             }
         );
         for (i, r) in rep.recommendations.iter().enumerate() {
@@ -584,6 +584,7 @@ pub fn run_doctor(edition: &str, json_mode: bool, setup_mode: bool) -> i32 {
         println!("  OpenAI Chat API:       POST /v1/chat/completions");
         println!("  Anthropic Messages API: POST /v1/messages  (Claude Code compatible)");
         println!("  Health / Attestation:  GET  /health");
+        println!("  Liveness / Readiness:  GET  /live  |  GET  /ready");
     }
     if rep.gpus.is_empty() { 1 } else { 0 }
 }
@@ -669,5 +670,29 @@ mod tests {
         let j = parse_json(&s).expect("valid doctor JSON");
         assert_eq!(j.get("gpu_count").and_then(|v| v.as_u64()), Some(1));
         assert_eq!(j.get("cuda_api_version").and_then(|v| v.as_str()), Some("13.0"));
+        assert!(
+            !s.to_ascii_lowercase().contains("certified"),
+            "doctor JSON must not claim 'certified' while SUPPORT_MATRIX.md has no certified rows: {s}"
+        );
+    }
+
+    #[test]
+    fn doctor_recommendations_never_claim_certified() {
+        for (name, major, minor, vram) in [
+            ("RTX 5070 Laptop", 12, 0, 8151),
+            ("RTX 4090", 8, 9, 24564),
+            ("RTX 6000 Ada", 8, 9, 49140),
+            ("NVIDIA H200", 9, 0, 143771),
+        ] {
+            let g = mock_gpu(name, major, minor, vram, 16, 450.0, 450.0);
+            for r in recommend_models_for_hardware(&[g], 128.0) {
+                assert!(
+                    !r.notes.to_ascii_lowercase().contains("certified"),
+                    "doctor note for {name} / {} must not claim 'certified': {}",
+                    r.model_name,
+                    r.notes
+                );
+            }
+        }
     }
 }

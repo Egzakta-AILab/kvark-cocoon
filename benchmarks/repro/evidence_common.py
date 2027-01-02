@@ -129,13 +129,42 @@ def _parse_int(s: str) -> int | None:
         return None
 
 
+def derive_gpu_family(gpu_model: str, compute_cap: str | None = None) -> str:
+    """Map exact CUDA compute capability or GPU model name to canonical SM family (`sm_86`/`sm_89`/`sm_90`/`sm_120`/`sm_121`)."""
+    cc = (compute_cap or "").strip()
+    cc_map = {
+        "8.0": "sm_80",
+        "8.6": "sm_86",
+        "8.9": "sm_89",
+        "9.0": "sm_90",
+        "12.0": "sm_120",
+        "12.1": "sm_121",
+    }
+    if cc in cc_map:
+        return cc_map[cc]
+    s = (gpu_model or "").lower()
+    if any(k in s for k in ("gb10", "dgx spark", "dgx_spark")):
+        return "sm_121"
+    if any(k in s for k in ("5090", "5080", "5070", "5060", "pro 6000", "pro6000", "blackwell")):
+        return "sm_120"
+    if any(k in s for k in ("h200", "h100", "gh200", "hopper")):
+        return "sm_90"
+    if any(k in s for k in ("4090", "4080", "4070", "4060", "6000 ada", "6000_ada", "l40", "ada")):
+        return "sm_89"
+    if any(k in s for k in ("3090", "3080", "3070", "3060", "a40", "a10", "rtx a6000")):
+        return "sm_86"
+    if "a100" in s:
+        return "sm_80"
+    return "unknown"
+
+
 def query_gpu_provenance(gpu_index: str | int = 0, is_unified_spark: bool = False) -> dict:
-    """Query exact GPU model, driver, PCIe gen/width, power limit vs default, and compute apps."""
+    """Query exact GPU model, compute capability, GPU family, driver, PCIe gen/width, power limit vs default, and compute apps."""
     p = subprocess.run(
         [
             "nvidia-smi", "-i", str(gpu_index),
             "--query-gpu=name,driver_version,pcie.link.gen.current,pcie.link.gen.max,"
-            "pcie.link.width.current,pcie.link.width.max,power.limit,power.default_limit,memory.used",
+            "pcie.link.width.current,pcie.link.width.max,power.limit,power.default_limit,memory.used,compute_cap",
             "--format=csv,noheader,nounits",
         ],
         capture_output=True, text=True, check=False,
@@ -149,6 +178,8 @@ def query_gpu_provenance(gpu_index: str | int = 0, is_unified_spark: bool = Fals
     pcie_width_max = _parse_int(parts[5]) if len(parts) > 5 else None
     power_limit = _parse_float(parts[6]) if len(parts) > 6 else None
     default_power = _parse_float(parts[7]) if len(parts) > 7 else None
+    compute_cap = parts[9] if len(parts) > 9 and parts[9].upper() not in ("N/A", "[N/A]", "[NOT SUPPORTED]") else None
+    gpu_family = "sm_121" if is_unified_spark else derive_gpu_family(gpu_model, compute_cap)
 
     # Windows WDDM often reports [N/A] for --query-gpu=power.limit while `nvidia-smi -q -d POWER` has Current Power Limit
     if power_limit is None or default_power is None:
@@ -196,6 +227,8 @@ def query_gpu_provenance(gpu_index: str | int = 0, is_unified_spark: bool = Fals
 
     return {
         "gpu_model": gpu_model,
+        "compute_capability": compute_cap,
+        "gpu_family": gpu_family,
         "driver_version": driver,
         "gpu_pcie_link_gen": pcie_gen,
         "gpu_pcie_link_gen_max": pcie_gen_max,

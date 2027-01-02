@@ -95,147 +95,201 @@ REQUIRED_V3_EXTRA_KEYS = [
 HEX40_RX = re.compile(r"^[0-9a-fA-F]{40}$")
 HEX64_RX = re.compile(r"^[0-9a-fA-F]{64}$")
 
-# Static PTX constants embedded verbatim into CudaDriver::load_ptx
-STATIC_PTX_FILES = {
-    "ptx": "crates/cocoon-nv/src/ptx.rs",
-    "ptx_ops": "crates/cocoon-nv/src/ptx_ops.rs",
-    "ptx_exl3": "crates/cocoon-nv/src/ptx_exl3.rs",
-    "ptx_dsv41_ep": "crates/cocoon-nv/src/ptx_dsv41_ep.rs",
-    "ptx_gemma4": "crates/cocoon-nv/src/ptx_gemma4.rs",
-    "ptx_gdn_wy": "crates/cocoon-nv/src/ptx_gdn_wy.rs",
-    "ptx_fp8_tc": "crates/cocoon-nv/src/ptx_fp8_tc.rs",
-    "ptx_hopper_b32_decode": "crates/cocoon-nv/src/ptx_hopper_b32_decode.rs",
-    "ptx_hopper_b32_fast": "crates/cocoon-nv/src/ptx_hopper_b32_fast.rs",
-    "ptx_hopper_b32_opt": "crates/cocoon-nv/src/ptx_hopper_b32_opt.rs",
-    "ptx_hopper_b32_prefill": "crates/cocoon-nv/src/ptx_hopper_b32_prefill.rs",
-    "ptx_hopper_r35": "crates/cocoon-nv/src/ptx_hopper_r35.rs",
-    "ptx_hopper_w8a8_fine": "crates/cocoon-nv/src/ptx_hopper_w8a8_fine.rs",
-    "ptx_hopper_wgmma": "crates/cocoon-nv/src/ptx_hopper_wgmma.rs",
-    "ptx_hopper_blocks": "crates/cocoon-nv/src/ptx_hopper_blocks.rs",
-    "ptx_hopper_fp8_pp": "crates/cocoon-nv/src/ptx_hopper_fp8_pp.rs",
-    "ptx_hopper_i2_attn": "crates/cocoon-nv/src/ptx_hopper_i2_attn.rs",
-    "ptx_hopper_i2_fast": "crates/cocoon-nv/src/ptx_hopper_i2_fast.rs",
-    "ptx_hopper_i2_fast2": "crates/cocoon-nv/src/ptx_hopper_i2_fast2.rs",
-    "ptx_hopper_i2_moe": "crates/cocoon-nv/src/ptx_hopper_i2_moe.rs",
-    "ptx_hopper_q38_dec": "crates/cocoon-nv/src/ptx_hopper_q38_dec.rs",
-    "ptx_hopper_q38_f32": "crates/cocoon-nv/src/ptx_hopper_q38_f32.rs",
-    "ptx_hopper_q38_fast": "crates/cocoon-nv/src/ptx_hopper_q38_fast.rs",
-    "ptx_hopper_q38_fast2": "crates/cocoon-nv/src/ptx_hopper_q38_fast2.rs",
-    "ptx_hopper_q38_tma": "crates/cocoon-nv/src/ptx_hopper_q38_tma.rs",
-    "ptx_decode_hmma": "crates/cocoon-nv/src/ptx_decode_hmma.rs",
-    "ptx_nvfp4_fast": "crates/cocoon-nv/src/ptx_nvfp4_fast.rs",
-    "ptx_nvfp4_dense": "crates/cocoon-nv/src/ptx_nvfp4_dense.rs",
-    "ptx_gdn_wy64": "crates/cocoon-nv/src/ptx_gdn_wy64.rs",
-    "ptx_qsa": "crates/cocoon-nv/src/ptx_qsa.rs",
-    "ptx_dflash2": "crates/cocoon-nv/src/ptx_dflash2.rs",
-    "ptx_dflash2_fast": "crates/cocoon-nv/src/ptx_dflash2_fast.rs",
-    "ptx_dflash2_gen": "crates/cocoon-nv/src/ptx_dflash2_gen.rs",
-    "ptx_blocks_fast": "crates/cocoon-nv/src/ptx_blocks_fast.rs",
-    "ptx_blocks_moe": "crates/cocoon-nv/src/ptx_blocks_moe.rs",
-    "ptx_dflash2_verify": "crates/cocoon-nv/src/ptx_dflash2_verify.rs",
-}
-
-
-def extract_first_raw_string(rust_src: str) -> str:
-    """Extract the first Rust raw string literal r#\"...\"# (normalized to LF)."""
+def extract_first_raw_string(rust_src: str) -> str | None:
+    """Extract the first Rust raw string literal r#\"...\"# (normalized to LF), or None."""
     norm = rust_src.replace("\r\n", "\n")
     m = re.search(r'r#"(.*?)"#', norm, flags=re.S)
-    if not m:
-        raise ValueError("no r#\"...\"# raw string found")
-    return m.group(1)
+    return m.group(1) if m else None
+
+
+def _expand_fp8_fp4_ptx(src: str, use_sm89: bool) -> str:
+    """Mirror `crates/cocoon-nv/src/ptx_qwen4.rs::expand_fp8_fp4_ptx` verbatim."""
+    out: list[str] = []
+    for line in src.splitlines():
+        trim = line.strip()
+        if use_sm89 and trim == ".version 8.0":
+            out.append(".version 8.1\n")
+            continue
+        if use_sm89 and trim == ".target sm_80":
+            out.append(".target sm_89\n")
+            continue
+        if trim.startswith("// @E4M3X4 "):
+            t = trim[len("// @E4M3X4 "):].split()
+            src_r, f0, f1, f2, f3, ra, rb, rc, rd, rs, pt = t[:11]
+            if use_sm89:
+                out.append(
+                    f"    mov.b32 {{%he0, %he1}}, {src_r};\n"
+                    f"    cvt.rn.f16x2.e4m3x2 %hwp0, %he0; cvt.rn.f16x2.e4m3x2 %hwp1, %he1;\n"
+                    f"    mov.b32 {{%he2, %he3}}, %hwp0; cvt.f32.f16 {f0}, %he2; cvt.f32.f16 {f1}, %he3;\n"
+                    f"    mov.b32 {{%he4, %he5}}, %hwp1; cvt.f32.f16 {f2}, %he4; cvt.f32.f16 {f3}, %he5;\n"
+                )
+            else:
+                for bi, fd in enumerate((f0, f1, f2, f3)):
+                    if bi == 0:
+                        s_reg = src_r
+                    else:
+                        out.append(f"    shr.u32 {rs}, {src_r}, {bi * 8};\n")
+                        s_reg = rs
+                    out.append(
+                        f"    and.b32 {ra}, {s_reg}, 128; shl.b32 {ra}, {ra}, 24; and.b32 {rb}, {s_reg}, 127;\n"
+                        f"    add.u32 {rc}, {rb}, 960; shl.b32 {rc}, {rc}, 20;\n"
+                        f"    cvt.rn.f32.u32 {fd}, {rb}; mul.f32 {fd}, {fd}, 0f3B000000; mov.b32 {rd}, {fd};\n"
+                        f"    setp.lt.u32 {pt}, {rb}, 8; selp.u32 {rc}, {rd}, {rc}, {pt}; or.b32 {rc}, {rc}, {ra}; mov.b32 {fd}, {rc};\n"
+                    )
+            continue
+        if trim.startswith("// @E4M3X1 "):
+            t = trim[len("// @E4M3X1 "):].split()
+            src_r, fd, ra, rb, rc, rd, pt = t[:7]
+            if use_sm89:
+                out.append(
+                    f"    cvt.u16.u32 %he0, {src_r}; cvt.rn.f16x2.e4m3x2 %hwp0, %he0; mov.b32 {{%he2, %he3}}, %hwp0; cvt.f32.f16 {fd}, %he2;\n"
+                )
+            else:
+                out.append(
+                    f"    and.b32 {ra}, {src_r}, 128; shl.b32 {ra}, {ra}, 24; and.b32 {rb}, {src_r}, 127;\n"
+                    f"    add.u32 {rc}, {rb}, 960; shl.b32 {rc}, {rc}, 20;\n"
+                    f"    cvt.rn.f32.u32 {fd}, {rb}; mul.f32 {fd}, {fd}, 0f3B000000; mov.b32 {rd}, {fd};\n"
+                    f"    setp.lt.u32 {pt}, {rb}, 8; selp.u32 {rc}, {rd}, {rc}, {pt}; or.b32 {rc}, {rc}, {ra}; mov.b32 {fd}, {rc};\n"
+                )
+            continue
+        if trim.startswith("// @E4M3X2_F16X2 "):
+            t = trim[len("// @E4M3X2_F16X2 "):].split()
+            src_r, dst_r = t[:2]
+            if use_sm89:
+                out.append(f"    cvt.rn.f16x2.e4m3x2 {dst_r}, {src_r};\n")
+            else:
+                out.append(f"    mov.b32 {dst_r}, 0;\n")
+            continue
+        if trim.startswith("// @E2M1X4 "):
+            t = trim[len("// @E2M1X4 "):].split()
+            src_r, f0, f1, f2, f3, ra, rb, rc = t[:8]
+            out.append(
+                f"    and.b32 {ra}, {src_r}, 0x00007777;\n"
+                f"    prmt.b32 {rb}, 0x3E3C3800, 0x46444240, {ra};\n"
+                f"    shr.u32 {rc}, {src_r}, 3; and.b32 {rc}, {rc}, 0x00001111;\n"
+                f"    prmt.b32 {rc}, 0x00008000, 0, {rc};\n"
+                f"    or.b32 {rb}, {rb}, {rc};\n"
+                f"    prmt.b32 %hwp0, {rb}, 0, 0x1404; mov.b32 {{%he0, %he1}}, %hwp0; cvt.f32.f16 {f0}, %he0; cvt.f32.f16 {f1}, %he1;\n"
+                f"    prmt.b32 %hwp0, {rb}, 0, 0x3424; mov.b32 {{%he2, %he3}}, %hwp0; cvt.f32.f16 {f2}, %he2; cvt.f32.f16 {f3}, %he3;\n"
+            )
+            continue
+        if trim.startswith("// @E2M1X4_F16X2 "):
+            t = trim[len("// @E2M1X4_F16X2 "):].split()
+            src_r, dlo, dhi, ra, rb, rc = t[:6]
+            out.append(
+                f"    and.b32 {ra}, {src_r}, 0x00007777;\n"
+                f"    prmt.b32 {rb}, 0x3E3C3800, 0x46444240, {ra};\n"
+                f"    shr.u32 {rc}, {src_r}, 3; and.b32 {rc}, {rc}, 0x00001111;\n"
+                f"    prmt.b32 {rc}, 0x00008000, 0, {rc};\n"
+                f"    or.b32 {rb}, {rb}, {rc};\n"
+                f"    prmt.b32 {dlo}, {rb}, 0, 0x1404;\n"
+                f"    prmt.b32 {dhi}, {rb}, 0, 0x3424;\n"
+            )
+            continue
+        out.append(line + "\n")
+    return "".join(out)
+
+
+def _build_sm80_safe_fp8_fp4_ptx(raw_src: str, use_sm89: bool) -> str:
+    """Mirror `crates/cocoon-nv/src/lib.rs::build_sm80_safe_fp8_fp4_ptx` verbatim."""
+    if use_sm89:
+        return _expand_fp8_fp4_ptx(raw_src, True)
+    pre: list[str] = []
+    for line in raw_src.splitlines():
+        trim = line.strip()
+        if trim.startswith("// @E4M3X2_F16X2 "):
+            src_r, dst_r = trim[len("// @E4M3X2_F16X2 "):].split()[:2]
+            pre.append(
+                "    {\n"
+                "        .reg .u16 %_u16;\n"
+                "        .reg .u32 %_w, %_u, %_s, %_a, %_n, %_c, %_sub, %_t, %_m, %_d;\n"
+                f"        mov.b16 %_u16, {src_r}; cvt.u32.u16 %_w, %_u16;\n"
+                "        prmt.b32 %_u, %_w, 0, 0x4140;\n"
+                "        and.b32 %_s, %_u, 0x00800080; shl.b32 %_s, %_s, 8;\n"
+                "        and.b32 %_a, %_u, 0x007F007F;\n"
+                "        add.u32 %_n, %_a, 0x00400040; shl.b32 %_n, %_n, 7;\n"
+                "        shl.b32 %_c, %_w, 4; and.b32 %_c, %_c, 0x7070;\n"
+                "        prmt.b32 %_sub, 0x1E1C1800, 0x23222120, %_c;\n"
+                "        add.u32 %_t, %_a, 0x00780078; and.b32 %_t, %_t, 0x00800080;\n"
+                "        shl.b32 %_m, %_t, 8; shr.u32 %_t, %_t, 7; sub.u32 %_m, %_m, %_t;\n"
+                "        lop3.b32 %_d, %_m, %_n, %_sub, 0xCA;\n"
+                "        add.u32 %_t, %_a, 0x00010001; and.b32 %_t, %_t, 0x00800080;\n"
+                "        shl.b32 %_m, %_t, 8; shr.u32 %_t, %_t, 7; sub.u32 %_m, %_m, %_t;\n"
+                f"        lop3.b32 {dst_r}, %_d, %_m, %_s, 0xFE;\n"
+                "    }\n"
+            )
+            continue
+        pre.append(line + "\n")
+    return _expand_fp8_fp4_ptx("".join(pre), False)
 
 
 def compute_tree_ptx_hashes() -> dict[str, set[str]]:
-    """Compute exact allowed SHA-256 digests for every PTX module in the current tree."""
+    """Derive exact allowed SHA-256 digests dynamically from `crates/cocoon-nv/src/ptx*.rs` and `lib.rs`."""
+    nv_src = REPO / "crates/cocoon-nv/src"
+    lib_txt = (nv_src / "lib.rs").read_text(encoding="utf-8")
+    sm80_expanded_mods = set(re.findall(r"build_sm80_safe_fp8_fp4_ptx\(\s*(ptx_[A-Za-z0-9_]+)::", lib_txt))
+
     allowed: dict[str, set[str]] = {}
-    for mod_name, rel in STATIC_PTX_FILES.items():
-        raw = extract_first_raw_string((REPO / rel).read_text(encoding="utf-8"))
-        allowed[mod_name] = {hashlib.sha256(raw.encode("utf-8")).hexdigest()}
+    for p in sorted(nv_src.glob("ptx*.rs")):
+        mod_name = p.stem
+        lf_bytes = p.read_bytes().replace(b"\r\n", b"\n")
+        src_hash = hashlib.sha256(lf_bytes).hexdigest()
+        hashes: set[str] = {src_hash}
 
-    # ptx_v115_fast has three valid variants: base sm_89 (.version 8.1), non-PDL sm_89 (.version 8.4, D-026),
-    # and Hopper sm_90 PDL-expanded (.version 8.4)
-    v115_raw = extract_first_raw_string(
-        (REPO / "crates/cocoon-nv/src/ptx_v115_fast.rs").read_text(encoding="utf-8")
-    )
-    v115_non_pdl = v115_raw.replace(".version 8.1", ".version 8.4", 1)
-    v115_pdl = (
-        v115_raw.replace(".version 8.1", ".version 8.4", 1)
-        .replace(".target sm_89", ".target sm_90", 1)
-        .replace("// @PDL_WAIT", "griddepcontrol.wait;")
-        .replace("// @PDL_LAUNCH", "griddepcontrol.launch_dependents;")
-    )
-    allowed["ptx_v115_fast"] = {
-        hashlib.sha256(v115_raw.encode("utf-8")).hexdigest(),
-        hashlib.sha256(v115_non_pdl.encode("utf-8")).hexdigest(),
-        hashlib.sha256(v115_pdl.encode("utf-8")).hexdigest(),
-    }
+        txt = lf_bytes.decode("utf-8")
+        raw = extract_first_raw_string(txt)
+        if raw is not None:
+            hashes.add(hashlib.sha256(raw.encode("utf-8")).hexdigest())
+            if mod_name == "ptx_v115_fast":
+                v115_non_pdl = raw.replace(".version 8.1", ".version 8.4", 1)
+                v115_pdl = (
+                    raw.replace(".version 8.1", ".version 8.4", 1)
+                    .replace(".target sm_89", ".target sm_90", 1)
+                    .replace("// @PDL_WAIT", "griddepcontrol.wait;")
+                    .replace("// @PDL_LAUNCH", "griddepcontrol.launch_dependents;")
+                )
+                hashes.add(hashlib.sha256(v115_non_pdl.encode("utf-8")).hexdigest())
+                hashes.add(hashlib.sha256(v115_pdl.encode("utf-8")).hexdigest())
+            if mod_name in sm80_expanded_mods:
+                for use_sm89 in (False, True):
+                    expanded = _build_sm80_safe_fp8_fp4_ptx(raw, use_sm89)
+                    hashes.add(hashlib.sha256(expanded.encode("utf-8")).hexdigest())
+                allowed[f"{mod_name}_source"] = {src_hash}
 
-    # Dynamic macro-expanded modules (ptx_qwen4, ptx_inkling2, ptx_sm120_fp4): track LF-normalized source SHA-256
-    for mod_name, rel in [
-        ("ptx_qwen4_source", "crates/cocoon-nv/src/ptx_qwen4.rs"),
-        ("ptx_inkling2_source", "crates/cocoon-nv/src/ptx_inkling2.rs"),
-        ("ptx_sm120_fp4", "crates/cocoon-nv/src/ptx_sm120_fp4.rs"),
-        ("ptx_sm120_decode", "crates/cocoon-nv/src/ptx_sm120_decode.rs"),
-        ("ptx_sm120_fast2", "crates/cocoon-nv/src/ptx_sm120_fast2.rs"),
-        ("ptx_sm120_fast3", "crates/cocoon-nv/src/ptx_sm120_fast3.rs"),
-        ("ptx_sm120_fast4", "crates/cocoon-nv/src/ptx_sm120_fast4.rs"),
-        ("ptx_sm120_fast5", "crates/cocoon-nv/src/ptx_sm120_fast5.rs"),
-        ("ptx_sm120_fast6", "crates/cocoon-nv/src/ptx_sm120_fast6.rs"),
-        ("ptx_sm120_fast7", "crates/cocoon-nv/src/ptx_sm120_fast7.rs"),
-        ("ptx_sm120_fast8", "crates/cocoon-nv/src/ptx_sm120_fast8.rs"),
-        ("ptx_sm120_fast9", "crates/cocoon-nv/src/ptx_sm120_fast9.rs"),
-        ("ptx_sm120_fast10", "crates/cocoon-nv/src/ptx_sm120_fast10.rs"),
-        ("ptx_sm120_fast11", "crates/cocoon-nv/src/ptx_sm120_fast11.rs"),
-        ("ptx_sm120_fast12", "crates/cocoon-nv/src/ptx_sm120_fast12.rs"),
-        ("ptx_sm120_fast13", "crates/cocoon-nv/src/ptx_sm120_fast13.rs"),
-        ("ptx_sm120_fast14", "crates/cocoon-nv/src/ptx_sm120_fast14.rs"),
-        ("ptx_sm120_fast15", "crates/cocoon-nv/src/ptx_sm120_fast15.rs"),
-        ("ptx_sm120_fast16", "crates/cocoon-nv/src/ptx_sm120_fast16.rs"),
-        ("ptx_sm120_fast17", "crates/cocoon-nv/src/ptx_sm120_fast17.rs"),
-        ("ptx_sm120_fast18", "crates/cocoon-nv/src/ptx_sm120_fast18.rs"),
-        ("ptx_sm120_fast19", "crates/cocoon-nv/src/ptx_sm120_fast19.rs"),
-        ("ptx_sm120_fast20", "crates/cocoon-nv/src/ptx_sm120_fast20.rs"),
-    ("ptx_sm120_fast21", "crates/cocoon-nv/src/ptx_sm120_fast21.rs"),
-    ("ptx_sm120_fast22", "crates/cocoon-nv/src/ptx_sm120_fast22.rs"),
-    ("ptx_sm120_fast23", "crates/cocoon-nv/src/ptx_sm120_fast23.rs"),
-    ("ptx_sm120_fast24", "crates/cocoon-nv/src/ptx_sm120_fast24.rs"),
-    ("ptx_sm120_fast25", "crates/cocoon-nv/src/ptx_sm120_fast25.rs"),
-    ("ptx_sm120_fast26", "crates/cocoon-nv/src/ptx_sm120_fast26.rs"),
-    ("ptx_sm120_fast27", "crates/cocoon-nv/src/ptx_sm120_fast27.rs"),
-        ("ptx_sm120_tp_fp8", "crates/cocoon-nv/src/ptx_sm120_tp_fp8.rs"),
-        ("ptx_sm120_tp_fast", "crates/cocoon-nv/src/ptx_sm120_tp_fast.rs"),
-        ("ptx_sm120_tp_prefill", "crates/cocoon-nv/src/ptx_sm120_tp_prefill.rs"),
-        ("ptx_sm120_bf16_fast", "crates/cocoon-nv/src/ptx_sm120_bf16_fast.rs"),
-        ("ptx_ada_prefill", "crates/cocoon-nv/src/ptx_ada_prefill.rs"),
-        ("ptx_ada_prefill_v2", "crates/cocoon-nv/src/ptx_ada_prefill_v2.rs"),
-        ("ptx_gemma4_fast", "crates/cocoon-nv/src/ptx_gemma4_fast.rs"),
-        ("ptx_gemma4_hopper", "crates/cocoon-nv/src/ptx_gemma4_hopper.rs"),
-        ("ptx_blocks_moe_fast", "crates/cocoon-nv/src/ptx_blocks_moe_fast.rs"),
-        ("ptx_hopper_blocks_pdl", "crates/cocoon-nv/src/ptx_hopper_blocks_pdl.rs"),
-        ("ptx_sm86_fast28", "crates/cocoon-nv/src/ptx_sm86_fast28.rs"),
-        ("ptx_sm86_fast29", "crates/cocoon-nv/src/ptx_sm86_fast29.rs"),
-        ("ptx_sm86_fast30", "crates/cocoon-nv/src/ptx_sm86_fast30.rs"),
-        ("ptx_sm86_fast31", "crates/cocoon-nv/src/ptx_sm86_fast31.rs"),
-        ("ptx_sm86_fast32", "crates/cocoon-nv/src/ptx_sm86_fast32.rs"),
-        ("ptx_sm86_fast33", "crates/cocoon-nv/src/ptx_sm86_fast33.rs"),
-        ("ptx_sm86_fast34", "crates/cocoon-nv/src/ptx_sm86_fast34.rs"),
-        ("ptx_sm86_fast35", "crates/cocoon-nv/src/ptx_sm86_fast35.rs"),
-        ("ptx_sm86_fast36", "crates/cocoon-nv/src/ptx_sm86_fast36.rs"),
-        ("ptx_sm86_fast37", "crates/cocoon-nv/src/ptx_sm86_fast37.rs"),
-        ("ptx_sm86_fast38", "crates/cocoon-nv/src/ptx_sm86_fast38.rs"),
-        ("ptx_sm86_fast39", "crates/cocoon-nv/src/ptx_sm86_fast39.rs"),
-        ("ptx_sm86_fast40", "crates/cocoon-nv/src/ptx_sm86_fast40.rs"),
-        ("ptx_sm86_fast41", "crates/cocoon-nv/src/ptx_sm86_fast41.rs"),
-        ("ptx_sm86_fast42", "crates/cocoon-nv/src/ptx_sm86_fast42.rs"),
-        ("ptx_sm86_fast43", "crates/cocoon-nv/src/ptx_sm86_fast43.rs"),
-        ("ptx_sm86_fast44", "crates/cocoon-nv/src/ptx_sm86_fast44.rs"),
-        ("ptx_sm86_fast45", "crates/cocoon-nv/src/ptx_sm86_fast45.rs"),
-        ("ptx_ent_mtp", "crates/cocoon-nv/src/ptx_ent_mtp.rs"),
-    ]:
-        data = (REPO / rel).read_bytes().replace(b"\r\n", b"\n")
-        allowed[mod_name] = {hashlib.sha256(data).hexdigest()}
+        allowed[mod_name] = hashes
+
+    # Verify every key inserted into ptx_module_hashes in cocoon-nv/src/lib.rs is accounted for
+    lib_keys = set(re.findall(r'ptx_module_hashes\.insert\(\s*"([^"]+)"\.into\(\)', lib_txt))
+    missing_from_files = sorted(lib_keys - set(allowed.keys()))
+    if missing_from_files:
+        raise RuntimeError(
+            f"cocoon-nv/src/lib.rs inserts PTX modules with no matching ptx*.rs source: {missing_from_files}"
+        )
 
     return allowed
+
+
+def audit_ptx_module_hashes(
+    rel: str,
+    ptx_map: dict,
+    tree_ptx: dict[str, set[str]],
+) -> list[str]:
+    """Fail-closed audit of an evidence file's `ptx_module_hashes`: rejects BOTH unknown modules and stale hashes."""
+    errs: list[str] = []
+    for mod_name, got in sorted(ptx_map.items()):
+        if mod_name not in tree_ptx:
+            errs.append(
+                f"{rel}: unknown PTX module '{mod_name}' not present in crates/cocoon-nv/src"
+            )
+            continue
+        expected_set = tree_ptx[mod_name]
+        if got not in expected_set:
+            got_s = str(got)[:16]
+            errs.append(
+                f"{rel}: stale PTX hash for '{mod_name}' "
+                f"(evidence={got_s}..., tree={[x[:16] for x in sorted(expected_set)]})"
+            )
+    return errs
 
 
 def lookup_json_key(obj, dotted_key: str):
@@ -285,14 +339,50 @@ def collect_all_evidence_numbers(evidence_dir: pathlib.Path) -> tuple[dict[str, 
     return loaded, num_tokens
 
 
+def audit_evidence_signature(
+    rel: str,
+    data: dict,
+    pubkey_path: pathlib.Path,
+    require_signatures: bool = False,
+) -> list[str]:
+    """Verify optional/required offline ECDSA P-256 `evidence_signature` against a pinned public key."""
+    sig = data.get("evidence_signature")
+    if sig in (None, "", {}):
+        if require_signatures:
+            return [f"{rel}: missing required offline ECDSA P-256 evidence_signature"]
+        return []
+    if not isinstance(sig, dict):
+        return [f"{rel}: malformed evidence_signature (expected JSON object or empty)"]
+    scripts_dir = str(pathlib.Path(__file__).resolve().parent)
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import sign_release_bundle as srb
+
+    ok, detail = srb.verify_evidence_dict(data, pubkey_path)
+    if not ok:
+        return [f"{rel}: invalid evidence_signature against pinned pubkey ({pubkey_path.name}): {detail}"]
+    return []
+
+
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Kvark Cocoon evidence traceability and PTX freshness auditor.")
+    ap = argparse.ArgumentParser(description="Evidence traceability, PTX freshness, and offline ECDSA P-256 signature auditor.")
     ap.add_argument(
         "--strict",
         action="store_true",
         help="Strict mode: also audit KNOWN_ISSUES.md and root public release docs for broken links and banned terms.",
     )
+    ap.add_argument(
+        "--pubkey",
+        default=str(REPO / "docs" / "public" / "cocoon_release_p256.pub.pem"),
+        help="Pinned ECDSA P-256 public key PEM/hex used to verify signed evidence JSONs.",
+    )
+    ap.add_argument(
+        "--require-signatures",
+        action="store_true",
+        help="Fail closed if any audited Cycle 3+ evidence JSON lacks a valid offline ECDSA P-256 signature.",
+    )
     args = ap.parse_args()
+    pinned_pubkey = pathlib.Path(args.pubkey)
 
     errors: list[str] = []
     tree_ptx = compute_tree_ptx_hashes()
@@ -433,8 +523,14 @@ def main() -> int:
                 for pk in ("gpu_power_limit_w", "gpu_default_power_limit_w", "power_limited", "scoreboard_eligible", "gpu_pcie_link_gen"):
                     if pk not in data:
                         errors.append(f"{rel}: Cycle 3+ evidence requires '{pk}' (Amendment 1 A3/B5)")
-                if data.get("evidence_signature") not in (None, "", {}):
-                    errors.append(f"{rel}: Cycle 3+ evidence must leave evidence_signature empty for controller signing (Rule R2)")
+                errors.extend(
+                    audit_evidence_signature(
+                        rel,
+                        data,
+                        pinned_pubkey,
+                        require_signatures=args.require_signatures,
+                    )
+                )
             # Amendment 7 D2: command_line script tracking + B1 per-engine record enforcement
             cmd_s = str(get_prov("command_line") or "")
             script_refs = re.findall(r"([A-Za-z0-9_.-]+\.(?:py|sh))\b", cmd_s)
@@ -481,14 +577,7 @@ def main() -> int:
                                     )
         ptx_map = get_prov("ptx_module_hashes") or {}
         if isinstance(ptx_map, dict):
-            for mod_name, expected_set in tree_ptx.items():
-                if mod_name in ptx_map:
-                    got = ptx_map[mod_name]
-                    if got not in expected_set:
-                        errors.append(
-                            f"{rel}: stale PTX hash for '{mod_name}' "
-                            f"(evidence={got[:16]}..., tree={[x[:16] for x in sorted(expected_set)]})"
-                        )
+            errors.extend(audit_ptx_module_hashes(rel, ptx_map, tree_ptx))
 
     # 2. Verify explicit <!-- evidence: path#dotted.key=value --> annotations in public docs + launch kit (A8) + STATUS.md (B1)
     claim_rx = re.compile(r"<!--\s*evidence:\s*([^#\s]+)#([^\s=]+)=([^\s>]+)\s*-->")

@@ -1,0 +1,818 @@
+{
+  "schema": "cocoon-e1-weights-manifest/1",
+  "generated_utc": "2026-12-21T01:37:37Z",
+  "ruling_ref": "Controller Ruling #4 (Amendment 12 E1)",
+  "policy": "Public MIT EXL3 packs pinned by exact HF commit SHA and per-file SHA-256; re-verify before every run via scripts/e1_verify_weights_manifest.py.",
+  "packs": {
+    "mia_2.9bpw": {
+      "pack_id": "mia_2.9bpw",
+      "display_name": "DeepSeek-V4.1-Flash-1214, third-party EXL3 2.9 bpw (Mia-AiLab, revision deadcf390b3057d7d4b359ba26dc42fb9a071635)",
+      "hf_repo": "Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw",
+      "revision": "deadcf390b3057d7d4b359ba26dc42fb9a071635",
+      "last_modified": "2026-12-15T20:17:30.000Z",
+      "role": "primary_pro6000_96gb",
+      "license_spdx": "MIT",
+      "license_sha256": "f2c6c602815669d292889e5be8c802f2ed950653b77999b1584e8e6aed25d040",
+      "license_text": "MIT License\r\n\r\nCopyright (c) 2023 DeepSeek\r\n\r\nPermission is hereby granted, free of charge, to any person obtaining a copy\r\nof this software and associated documentation files (the \"Software\"), to deal\r\nin the Software without restriction, including without limitation the rights\r\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\r\ncopies of the Software, and to permit persons to whom the Software is\r\nfurnished to do so, subject to the following conditions:\r\n\r\nThe above copyright notice and this permission notice shall be included in all\r\ncopies or substantial portions of the Software.\r\n\r\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\r\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\r\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\r\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\r\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\r\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\r\nSOFTWARE.",
+      "notes": "41 backbone shards (212.86 GB, 2.92 bpw avg: 32L @ 3.0bpw + 8L [18..25] @ 2.5bpw, 5bpw dense/shared, 6bpw head/idx_wq_b, 4bpw DSpark MTP, F16 engram.wkv/compressor/idx_wk). Revision changed after 2026-12-15; pinned strictly to deadcf390b3057d7d4b359ba26dc42fb9a071635.",
+      "file_count": 66,
+      "total_bytes": 212951265396,
+      "safetensors_bytes": 212863692464,
+      "manifest_sha256": "44398b272d8566c7b0a644f307d2d8831349e8a8c573251eb5daa1e8fb4d6ef1",
+      "files": [
+        {
+          "rel_path": ".gitattributes",
+          "size_bytes": 1730,
+          "sha256": "dbc89ce23db8232af0d62746d2f184f800efe8a6422a219ddf49a657516cccd2",
+          "source": "hf_blob_sha256",
+          "required_for_runtime": false
+        },
+        {
+          "rel_path": "LICENSE",
+          "size_bytes": 1084,
+          "sha256": "f2c6c602815669d292889e5be8c802f2ed950653b77999b1584e8e6aed25d040",
+          "source": "hf_blob_sha256",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "README.md",
+          "size_bytes": 7586,
+          "sha256": "34ef7b934c6353920e8ca408b339c33225b8648ba070d58a836068b129dbdad1",
+          "source": "hf_blob_sha256",
+          "required_for_runtime": false
+        },
+        {
+          "rel_path": "assets/dsv41_1214_290_quality.png",
+          "size_bytes": 390569,
+          "sha256": "3858301f1e24c4b66403378f85ccd49072743dd250bc1caa104ab465e6134a48",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": false
+        },
+        {
+          "rel_path": "assets/dsv41_1214_series_250_vs_290.png",
+          "size_bytes": 338839,
+          "sha256": "8c17cbf342cc893689e5373dca5786e574ecda4b174a87050a6b80111d14c3ac",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": false
+        },
+        {
+          "rel_path": "chat_template.jinja",
+          "size_bytes": 17077,
+          "sha256": "fdcec095c496ddd4f7bf5272d906814a2f59c781a9a5075feefa6eae337b9910",
+          "source": "hf_blob_sha256",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "config.json",
+          "size_bytes": 3600,
+          "sha256": "b0805f48a8801e2456b4fd15b405c89d93065d6e060f9c523136fbc4e1d80b68",
+          "source": "hf_blob_sha256",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "encoding/README.md",
+          "size_bytes": 12901,
+          "sha256": "f1d7b98f9968bccf38f8c97237eec4c10a3a8f9ad2592063b8db14cd6e26e4ed",
+          "source": "hf_blob_sha256",
+          "required_for_runtime": false
+        },
+        {
+          "rel_path": "encoding/encoding.py",
+          "size_bytes": 43858,
+          "sha256": "bd194ea0bb5f65f0ceb16d9c7264edcc78e7abfee39b3722d943813626c5487f",
+          "source": "hf_blob_sha256",
+          "required_for_runtime": false
+        },
+        {
+          "rel_path": "encoding/test_encoding.py",
+          "size_bytes": 24139,
+          "sha256": "df2ac146c17a2fcab17143a3fa7b756a4b272f3b6eb9f6d92ca2a4d9252c2058",
+          "source": "hf_blob_sha256",
+          "required_for_runtime": false
+        },
+        {
+          "rel_path": "encoding/tests/test_input_1.json",
+          "size_bytes": 2761,
+          "sha256": "6a5a86694e47169c8f0c9243a7e24cc5db05447be0d3d3a9891034e913c518de",
+          "source": "hf_blob_sha256",
+          "required_for_runtime": false
+        },
+        {
+          "rel_path": "encoding/tests/test_input_2.json",
+          "size_bytes": 527,
+          "sha256": "fd985cda88e8640b8e2404d8e659f7006cad204eb41f73c9e6662b1f218c01aa",
+          "source": "hf_blob_sha256",
+          "required_for_runtime": false
+        },
+        {
+          "rel_path": "encoding/tests/test_input_3.json",
+          "size_bytes": 2554,
+          "sha256": "4207613f15c79b95ad92074bdb8b2b81c5ce9cfdf15b7a67f58ded6bb3ec4fa5",
+          "source": "hf_blob_sha256",
+          "required_for_runtime": false
+        },
+        {
+          "rel_path": "encoding/tests/test_input_4.json",
+          "size_bytes": 712,
+          "sha256": "4c3890a7bc042ec6396d98d024a39a73cdcffbe1d0253e852da0c35e65296f3e",
+          "source": "hf_blob_sha256",
+          "required_for_runtime": false
+        },
+        {
+          "rel_path": "encoding/tests/test_input_5.json",
+          "size_bytes": 1143,
+          "sha256": "88289b0aac8d650aa55c4ffeb392818fff3a0ac83c2293ddfd90546804d5e5c4",
+          "source": "hf_blob_sha256",
+          "required_for_runtime": false
+        },
+        {
+          "rel_path": "encoding/tests/test_output_1.txt",
+          "size_bytes": 2476,
+          "sha256": "91f79aa955717b414a82aabfb38bcd83ab5a998bd47db89d2a26338e8d3de550",
+          "source": "hf_blob_sha256",
+          "required_for_runtime": false
+        },
+        {
+          "rel_path": "encoding/tests/test_output_2.txt",
+          "size_bytes": 294,
+          "sha256": "9fa162587b73ab9b315be5c88d433f9e0e681b4b36926952f289099ed9bc1dab",
+          "source": "hf_blob_sha256",
+          "required_for_runtime": false
+        },
+        {
+          "rel_path": "encoding/tests/test_output_3.txt",
+          "size_bytes": 2481,
+          "sha256": "cf2b801d0738c88abb691bf4a096000c0e0737faab8a54a4ba5243c5513a3711",
+          "source": "hf_blob_sha256",
+          "required_for_runtime": false
+        },
+        {
+          "rel_path": "encoding/tests/test_output_4.txt",
+          "size_bytes": 574,
+          "sha256": "94433b68370dcc69fa61efc5011b5d0e28685e4716fee1ee77fbbfc0c9935b54",
+          "source": "hf_blob_sha256",
+          "required_for_runtime": false
+        },
+        {
+          "rel_path": "encoding/tests/test_output_5.txt",
+          "size_bytes": 408,
+          "sha256": "4d673091746553d1cb2e40a3fc01dc09a7c53c40627096a3e49c97a269a81f64",
+          "source": "hf_blob_sha256",
+          "required_for_runtime": false
+        },
+        {
+          "rel_path": "image.png",
+          "size_bytes": 93668,
+          "sha256": "6c15841eb9b2d8fc31ebf18bbe428106f5f2976e353e226b7d3e93e17c5189a3",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": false
+        },
+        {
+          "rel_path": "model-00001-of-00041.safetensors",
+          "size_bytes": 6861554279,
+          "sha256": "c2e1188d03a5bf746c839264613cf689e49de136574fc42adfee096ea780b04a",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00002-of-00041.safetensors",
+          "size_bytes": 5223069939,
+          "sha256": "095131836ab9b899a9abeda5af5ef9ffa6d0c214a6112630a4966513160ae88e",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00003-of-00041.safetensors",
+          "size_bytes": 5237963930,
+          "sha256": "aecc0e6df96cff05e21af3914bbd79aca16bdd14ec623d0d374d248e4c31cf9b",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00004-of-00041.safetensors",
+          "size_bytes": 5223069939,
+          "sha256": "2175ff8959d0e68eed575984417dbf90954a6fd273be7e0f48f9b2a30064e3de",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00005-of-00041.safetensors",
+          "size_bytes": 5223069939,
+          "sha256": "85ca583e9ced4f53f4daf77c4d5c5fed5163a42675554ea2004bc9bc20407be9",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00006-of-00041.safetensors",
+          "size_bytes": 5223069939,
+          "sha256": "5ae05a37286714aa7655e844282cf62191d618d0bb777e3cf5c35cbbd10e88dc",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00007-of-00041.safetensors",
+          "size_bytes": 5223069939,
+          "sha256": "cb06d02cacdca92c49c7036ebce9db9fdd80b95abd7ac9b5ab74a70b2d0a73b3",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00008-of-00041.safetensors",
+          "size_bytes": 5223069939,
+          "sha256": "4825fde13350c7cbe583fc9c77cc2f8800a2ea50c02c6bc3b6c9c1c86bbc4c1c",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00009-of-00041.safetensors",
+          "size_bytes": 5237963930,
+          "sha256": "ddc92cc338defd6dd5b3edb68edda53f23edec3d9e398856eff410da8864be44",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00010-of-00041.safetensors",
+          "size_bytes": 5223069939,
+          "sha256": "9dc2866cc9689945765bb5bf92bc052a7a808a4d5b20d189b70c679b2afd7d2d",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00011-of-00041.safetensors",
+          "size_bytes": 5223074621,
+          "sha256": "743cc9633f5dd250eb3f8a2236bfc0bac51c0e76bd213f79fbd6e22551af6aea",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00012-of-00041.safetensors",
+          "size_bytes": 5223074621,
+          "sha256": "c3a2f769a4272cd897d83def18787bb713401ee9e9530b487059de10fdad2da4",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00013-of-00041.safetensors",
+          "size_bytes": 5223074621,
+          "sha256": "e352d11d6e293115df33427f6871812d9608d25e13d1f1f2be5c1a466ca476c0",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00014-of-00041.safetensors",
+          "size_bytes": 5537729649,
+          "sha256": "2bb9e3898bd66220fd1d8fc3d0a3a3471046ba38bbe808278439ceb6b6f9afa7",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00015-of-00041.safetensors",
+          "size_bytes": 5237968623,
+          "sha256": "47d1cd0a134d5bacc72247043f83ab8a121b11457282336593d3cf4bf74917c4",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00016-of-00041.safetensors",
+          "size_bytes": 5223074621,
+          "sha256": "ce7e94d2ccaccd1dcb067efa50c85be1b4ecb7da1b544a8f4e6e79c07e91bc17",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00017-of-00041.safetensors",
+          "size_bytes": 5223074621,
+          "sha256": "c6d341d2fa57bb35bb637dcd086442de558a3c2663b9cf3ab0e236f68b9a7f12",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00018-of-00041.safetensors",
+          "size_bytes": 5223074621,
+          "sha256": "499d9b608721adb04ffe56187017ccf9f773a97f4406c0a33a1922c0ff3da8fb",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00019-of-00041.safetensors",
+          "size_bytes": 4373727661,
+          "sha256": "20047063587906c27115daa5d44601139ef5c24eb84fa99435727198ebae810b",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00020-of-00041.safetensors",
+          "size_bytes": 4373727661,
+          "sha256": "5129a88dc8a76d4e713536c3da6a0c7004ddafb255865f9cfdbb57072fa3b4e5",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00021-of-00041.safetensors",
+          "size_bytes": 4383376620,
+          "sha256": "af5ea6a720aac8ab23d909e054d6809e33ad1f259188d54a12aa32234b2f5d06",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00022-of-00041.safetensors",
+          "size_bytes": 4373727661,
+          "sha256": "065c3da646aa1fecc11353b9e35b85c3aa1ff3e63d603b571de7cd2f265f737a",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00023-of-00041.safetensors",
+          "size_bytes": 4373727661,
+          "sha256": "4d83137b188ed5b222c58f30f8c06eee00da7de9b96181a02f7f90686a9d3325",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00024-of-00041.safetensors",
+          "size_bytes": 4373727661,
+          "sha256": "f625de3bcfe6c49002512471fb80bb3d04db42c69c954985cfc832281ce6ece6",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00025-of-00041.safetensors",
+          "size_bytes": 4377998797,
+          "sha256": "fd2adf9253cb8f25941c1c5379d3333fbbdb5342ff63cd6cee3afb454a9a2507",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00026-of-00041.safetensors",
+          "size_bytes": 4373727661,
+          "sha256": "6a08bcfa7bc07f5f95108e26d7386aec0d7892846148e9de6773fe2512d9c479",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00027-of-00041.safetensors",
+          "size_bytes": 5223074621,
+          "sha256": "63dd6949c4e3322f4cd6f4eb6b52b3eb01750f346ea85e8c74edb65d5d66aaa1",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00028-of-00041.safetensors",
+          "size_bytes": 5223074621,
+          "sha256": "98952f77640f50a3b2f1789bfdfcf820adae29edd90474c8e1efed28dc68bcce",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00029-of-00041.safetensors",
+          "size_bytes": 5227345757,
+          "sha256": "ee0ad5e6dec4cd9dd5e6fe7fd18fb118e081c3a6739c5d98d1b7a2c48cb2cbb9",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00030-of-00041.safetensors",
+          "size_bytes": 5223074621,
+          "sha256": "e548be4067fc0181cb7c0daa3cf3877b0054eb4598c49e196360e5eb083c63f1",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00031-of-00041.safetensors",
+          "size_bytes": 5223074621,
+          "sha256": "0c690433d497471af79b6e3663f55ba821870945d4fac1a4666c61d720495fc1",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00032-of-00041.safetensors",
+          "size_bytes": 5223074621,
+          "sha256": "0b1fc45e87d04392c119b7b68394bfb58b82f7f05005b59463328f2052c5e02f",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00033-of-00041.safetensors",
+          "size_bytes": 5227345757,
+          "sha256": "c0c0006be9b2aee135b7620b6793215075fca3aa958494d12a0adedf57143937",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00034-of-00041.safetensors",
+          "size_bytes": 5223074621,
+          "sha256": "d73d693a29a3da56140d6bf3a6cb6eba6728850ed4830d25dc2ecb5b71596b17",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00035-of-00041.safetensors",
+          "size_bytes": 5223074621,
+          "sha256": "c008a025ec3e5aafe7efc428f37cf965ee8ef75eee3943774c9d7894db65a2c9",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00036-of-00041.safetensors",
+          "size_bytes": 5223074621,
+          "sha256": "d8a17b9378eb5410affbca79e5a101f28c48ad53528cbac849c42bbd2d9e6428",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00037-of-00041.safetensors",
+          "size_bytes": 5227345757,
+          "sha256": "6df0ac287fca09fb5e80caa5edcfc0413aad59a9bf58837085542c1ce778ddbb",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00038-of-00041.safetensors",
+          "size_bytes": 5223074621,
+          "sha256": "8b7469967295a3cb3a2f3fc487e15537edb61fc66f8e15c46750ee5709b7315b",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00039-of-00041.safetensors",
+          "size_bytes": 5223074621,
+          "sha256": "4c30f39a0e102625c521a518b01916781296333d643c9c2d0655d5e50d1f49ab",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00040-of-00041.safetensors",
+          "size_bytes": 8116469085,
+          "sha256": "ddd3d5112a17d2b87d12bee0443682511d45dcc48549e0772e69b9129575d66d",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00041-of-00041.safetensors",
+          "size_bytes": 5817580805,
+          "sha256": "2d73598405be2fb168aa5fa8cb5fad3041f7a75bd44cdf6f34bee5cce06c5e95",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model.safetensors.index.json",
+          "size_bytes": 15501235,
+          "sha256": "7d5f29731f58b888db6128ac5b2cc6eb3bd96930fe9c4b1c15c5d08e1981229f",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "quantization_config.json",
+          "size_bytes": 64754658,
+          "sha256": "5f72f2693a924196b3d800b6c27d1cac1dfeb3c8db663e2a22b3023ccd59cda5",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "tokenizer.json",
+          "size_bytes": 6367257,
+          "sha256": "c90dfa01249db1be4245780a052ede752e1361c612ac6d08e2bdada7d599476b",
+          "source": "hf_blob_sha256",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "tokenizer_config.json",
+          "size_bytes": 801,
+          "sha256": "6ac8c8dc065ed118161d02dd532749ae3f52c243deac27872134fae2f50d8547",
+          "source": "hf_blob_sha256",
+          "required_for_runtime": true
+        }
+      ]
+    },
+    "joaosump_2.25bpw": {
+      "pack_id": "joaosump_2.25bpw",
+      "display_name": "DeepSeek-V4.1-Flash-1214, third-party EXL3 2.25 bpw (joaosump, revision 17283547d6355d2c0253a93eab3c170ffd094ebf)",
+      "hf_repo": "joaosump/DeepSeek-V4.1-Flash-1214-EXL3-2.25bpw",
+      "revision": "17283547d6355d2c0253a93eab3c170ffd094ebf",
+      "last_modified": "2026-12-15T13:36:05.000Z",
+      "role": "smaller_cards_5090_4090",
+      "license_spdx": "MIT",
+      "license_sha256": "f2c6c602815669d292889e5be8c802f2ed950653b77999b1584e8e6aed25d040",
+      "license_text": "MIT License\r\n\r\nCopyright (c) 2023 DeepSeek\r\n\r\nPermission is hereby granted, free of charge, to any person obtaining a copy\r\nof this software and associated documentation files (the \"Software\"), to deal\r\nin the Software without restriction, including without limitation the rights\r\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\r\ncopies of the Software, and to permit persons to whom the Software is\r\nfurnished to do so, subject to the following conditions:\r\n\r\nThe above copyright notice and this permission notice shall be included in all\r\ncopies or substantial portions of the Software.\r\n\r\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\r\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\r\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\r\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\r\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\r\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\r\nSOFTWARE.",
+      "notes": "27 backbone shards (158.84 GB, 2.25 bpw avg: 16L [0..7,32..39] @ 2.5bpw + 24L [8..31] @ 2.0bpw, 6bpw dense/shared/compressor/head, F16 engram.wkv/idx_wk, no DSpark MTP).",
+      "file_count": 38,
+      "total_bytes": 158925553443,
+      "safetensors_bytes": 158843770069,
+      "manifest_sha256": "57c2989930e35fb8c5ebc7e2df5aea34e22ed94b08b25c1e53cd37a5da0ca1ab",
+      "files": [
+        {
+          "rel_path": ".gitattributes",
+          "size_bytes": 1730,
+          "sha256": "dbc89ce23db8232af0d62746d2f184f800efe8a6422a219ddf49a657516cccd2",
+          "source": "hf_blob_sha256",
+          "required_for_runtime": false
+        },
+        {
+          "rel_path": "LICENSE",
+          "size_bytes": 1084,
+          "sha256": "f2c6c602815669d292889e5be8c802f2ed950653b77999b1584e8e6aed25d040",
+          "source": "hf_blob_sha256",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "README.md",
+          "size_bytes": 3291,
+          "sha256": "decfb7a49431a862e694e26460caf71bfb54a271fb2c498e42375e48fa6e22f9",
+          "source": "hf_blob_sha256",
+          "required_for_runtime": false
+        },
+        {
+          "rel_path": "chat_template.jinja",
+          "size_bytes": 17077,
+          "sha256": "fdcec095c496ddd4f7bf5272d906814a2f59c781a9a5075feefa6eae337b9910",
+          "source": "hf_blob_sha256",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "config.json",
+          "size_bytes": 4423,
+          "sha256": "7e6cec3e70b8c883ffcd3f89358622edf8f94d8be895ca85b3331d2dc64f0809",
+          "source": "hf_blob_sha256",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00001-of-00027.safetensors",
+          "size_bytes": 6032458343,
+          "sha256": "90b58d8e335bdd55cd7cfa2346b5248e25617a38ca17c8ac73cc00fb61a08f19",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00002-of-00027.safetensors",
+          "size_bytes": 4393973603,
+          "sha256": "08b22c1138c5db542ac7fa476cccbe4d98aeb4833ffcb8b8f6e8b8fb7d2284af",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00003-of-00027.safetensors",
+          "size_bytes": 4402337162,
+          "sha256": "72cefcc7cc7584755f14d8cf596442d2f861b33934ba384e71ca62042c55fb7f",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00004-of-00027.safetensors",
+          "size_bytes": 4393973603,
+          "sha256": "ea11ec972fa373c937e3085359872aa352868c2e1b7dd110089450335176b380",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00005-of-00027.safetensors",
+          "size_bytes": 4393973603,
+          "sha256": "68befd26a1cf4c39ce8a295c1d5be87e588343c19f638a0cb2ef5144a75f1022",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00006-of-00027.safetensors",
+          "size_bytes": 4393973603,
+          "sha256": "a27a3a8295e73b4f2eda4ef12878a235c2735bcf6145d861b56bf3b6d83704c1",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00007-of-00027.safetensors",
+          "size_bytes": 4393973603,
+          "sha256": "4dc6f3477b1710fc11871ff84329e2b5af903e7264397f0a4ddba5684c307196",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00008-of-00027.safetensors",
+          "size_bytes": 7946966627,
+          "sha256": "0d6b2ffdac56a4e5349b0eb2bb6b88439142eed028847f4a3d6ef924ef9113d8",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00009-of-00027.safetensors",
+          "size_bytes": 7089260598,
+          "sha256": "760047bc36fc20d3e9e66a9d29fe29bebb970a94979663dd1b40f49f8fa2da93",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00010-of-00027.safetensors",
+          "size_bytes": 7089265280,
+          "sha256": "c8fb723663d6058e8377d36c98888a334b19609a1e89850ee6fe94c9bb5e3ac6",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00011-of-00027.safetensors",
+          "size_bytes": 7412283884,
+          "sha256": "555b4d6f0475a565fa6c0abdca202e7d52dd5a6bf93025bdf3cbb348daf463df",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00012-of-00027.safetensors",
+          "size_bytes": 7089265280,
+          "sha256": "f4ce4949bec9e5d81908ced4c303a3b3232cffa196a44679195b146dde7ed503",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00013-of-00027.safetensors",
+          "size_bytes": 7089265280,
+          "sha256": "2e005188b6bcb934bbe07fa55475bfde88cf8802777c5515b1b115527f1d4d93",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00014-of-00027.safetensors",
+          "size_bytes": 7095649023,
+          "sha256": "36ba1aba9f43e7177fb338bf12a63bb545eb52ac2879166fa2465ec81af89361",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00015-of-00027.safetensors",
+          "size_bytes": 7089265280,
+          "sha256": "3d9ac64596f3a36c7426234d0cbfd2379b94c55d9531648de63057996918ce31",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00016-of-00027.safetensors",
+          "size_bytes": 7093536416,
+          "sha256": "b10a89f109e0f7e545ae9ebb48f87a00e26c6e08e4a99c6820ebf5f9593192bb",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00017-of-00027.safetensors",
+          "size_bytes": 7089265280,
+          "sha256": "3a105630a8c4529a5fe3075916c3a86e82f1b976407ee1b7c8151a698bf4f2ba",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00018-of-00027.safetensors",
+          "size_bytes": 7093536416,
+          "sha256": "e55146b6ce23021c2b5b2646e3c317bae6fe9c5a4f0e29886f0d79e35997408c",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00019-of-00027.safetensors",
+          "size_bytes": 7089265280,
+          "sha256": "f8039715eea5c49d4ecaf243dc021d92aa42b7bf9dbee513dd73ef1b5d8cfa80",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00020-of-00027.safetensors",
+          "size_bytes": 7942882976,
+          "sha256": "7d9479f50e6da9ee8d260f5d8d85585510c3199d6c63fe9310316604cb2732e3",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00021-of-00027.safetensors",
+          "size_bytes": 4393978285,
+          "sha256": "357cdf67093cfa02d4f0d7d9e658941074d8c90661620f479b92719fa6c73928",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00022-of-00027.safetensors",
+          "size_bytes": 4393978285,
+          "sha256": "5c6e3a97ab7c3133f04fe6727a4a0ebe8bf30e2f361d30c2a205d8db4cda72fb",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00023-of-00027.safetensors",
+          "size_bytes": 4393978285,
+          "sha256": "88798a08dff1c392ef7a1934a64c55b816802b35333cb56e181f04d124929830",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00024-of-00027.safetensors",
+          "size_bytes": 4398249421,
+          "sha256": "060d48584dc0f6533784dd31083699a3e9dba28b0f411a23342365e886ae3075",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00025-of-00027.safetensors",
+          "size_bytes": 4393978285,
+          "sha256": "f7c4ca20b8611f830a8b3553c30dbfb085941c6efd6a1c2131df843bb294db9f",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00026-of-00027.safetensors",
+          "size_bytes": 4393978285,
+          "sha256": "51309008dacc45bd89f02c54e829f3a0c96497520fdf1f4583582bbeed5882b7",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00027-of-00027.safetensors",
+          "size_bytes": 5861258083,
+          "sha256": "79987115db1d2707efd80f9418e3e5f34611a2f9599b8019209e8752035b1f37",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model.safetensors.index.json",
+          "size_bytes": 15134185,
+          "sha256": "df3aeaa1b8339ecd796942f593ada718f3c2035dc4358fc49ab8a52b01e04946",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "quant_summary.txt",
+          "size_bytes": 5565690,
+          "sha256": "a98d6ee04268e599367f2994b0f8f6f3ffde6c5b47d612888a628e5bb17de1d4",
+          "source": "hf_blob_sha256",
+          "required_for_runtime": false
+        },
+        {
+          "rel_path": "quantization_config.json",
+          "size_bytes": 54686818,
+          "sha256": "9e9a2e0ba0531cd0dc170acdf8e632f44a978b82866d24dfc13fbbddc48583bd",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "recipe.yaml",
+          "size_bytes": 1018,
+          "sha256": "3f66e7fda40a788f75e93bcd83bb1a42bfe6461c3b96b8b1508a85be6044ed1c",
+          "source": "hf_blob_sha256",
+          "required_for_runtime": false
+        },
+        {
+          "rel_path": "tokenizer.json",
+          "size_bytes": 6367257,
+          "sha256": "c90dfa01249db1be4245780a052ede752e1361c612ac6d08e2bdada7d599476b",
+          "source": "hf_blob_sha256",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "tokenizer_config.json",
+          "size_bytes": 801,
+          "sha256": "6ac8c8dc065ed118161d02dd532749ae3f52c243deac27872134fae2f50d8547",
+          "source": "hf_blob_sha256",
+          "required_for_runtime": true
+        }
+      ]
+    },
+    "deepseek_1214_engram": {
+      "pack_id": "deepseek_1214_engram",
+      "display_name": "DeepSeek-V4.1-Flash-1214 official external FP8 Engram shards 47-48 (deepseek-ai, revision 1589ebaad349c28fa53ee02584ff0b48c1728522)",
+      "hf_repo": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+      "revision": "1589ebaad349c28fa53ee02584ff0b48c1728522",
+      "last_modified": "2026-12-14T15:00:11.000Z",
+      "role": "external_engram_tables_shared_by_both_packs",
+      "license_spdx": "MIT",
+      "license_sha256": "f2c6c602815669d292889e5be8c802f2ed950653b77999b1584e8e6aed25d040",
+      "license_text": "MIT License\r\n\r\nCopyright (c) 2023 DeepSeek\r\n\r\nPermission is hereby granted, free of charge, to any person obtaining a copy\r\nof this software and associated documentation files (the \"Software\"), to deal\r\nin the Software without restriction, including without limitation the rights\r\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\r\ncopies of the Software, and to permit persons to whom the Software is\r\nfurnished to do so, subject to the following conditions:\r\n\r\nThe above copyright notice and this permission notice shall be included in all\r\ncopies or substantial portions of the Software.\r\n\r\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\r\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\r\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\r\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\r\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\r\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\r\nSOFTWARE.",
+      "notes": "Unmodified FP8 E4M3 + UE8M0 Engram tables for layers 1 and 14 (203.07 GB / 189.13 GiB), streamed directly from NVMe with 0 GiB RAM/VRAM table residency.",
+      "file_count": 4,
+      "total_bytes": 203073081971,
+      "safetensors_bytes": 203073077576,
+      "manifest_sha256": "19828ad072a0242b569422d28db7021963075a6c8e2e12dbc49362470a3d01cf",
+      "files": [
+        {
+          "rel_path": "LICENSE",
+          "size_bytes": 1084,
+          "sha256": "f2c6c602815669d292889e5be8c802f2ed950653b77999b1584e8e6aed25d040",
+          "source": "hf_blob_sha256",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "config.json",
+          "size_bytes": 3311,
+          "sha256": "8be45ce0476004a3f529fd896115a4a2e800a129ad2d3ec05b16050f52e21879",
+          "source": "hf_blob_sha256",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00047-of-00048.safetensors",
+          "size_bytes": 101535150936,
+          "sha256": "d2f2b00b1913d0c508acee1c04051c648ce9dcf4e0328702fc5f0ed4d14dc7bf",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        },
+        {
+          "rel_path": "model-00048-of-00048.safetensors",
+          "size_bytes": 101537926640,
+          "sha256": "56f2a0e34e77d02ced3a9a25569283b1836dd0480faeb5c26811d9fdb70e9ead",
+          "source": "hf_lfs_oid",
+          "required_for_runtime": true
+        }
+      ]
+    }
+  }
+}

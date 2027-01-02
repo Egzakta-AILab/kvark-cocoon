@@ -76,11 +76,16 @@ def main() -> int:
         bb = run_sh(f"find {OPP / 'basalt'} -type f -name basalt | head -n 1").stdout.strip()
         ver = run_sh(f"{bb} --version 2>&1 || true").stdout.strip()
         req = run_sh(f"find {OPP / 'basalt'} -type f -name requirements.txt | head -n 1").stdout.strip()
+        bdir = str(pathlib.Path(bb).parent.parent) if pathlib.Path(bb).parent.name == "bin" else str(pathlib.Path(bb).parent)
         run_sh(f"mkdir -p {OPP / 'cu13lib'} && ln -sf /usr/local/cuda/lib64/lib*.so* {OPP / 'cu13lib'}/ 2>/dev/null || true")
-        run_sh(f"[ -x {OPP / 'basalt-venv/bin/python'} ] || python3 -m venv {OPP / 'basalt-venv'}")
-        if req:
-            run_sh(f"{OPP / 'basalt-venv/bin/pip'} install -q -r {req}", check=False)
-        run_sh(f"{OPP / 'basalt-venv/bin/pip'} install -q regex jinja2 tokenizers safetensors numpy huggingface_hub", check=False)
+        if (pathlib.Path(bdir) / "uv.lock").is_file():
+            run_sh("which uv >/dev/null 2>&1 || pip3 install -q --break-system-packages uv || pip3 install -q uv", check=False)
+            run_sh(f"rm -rf {OPP / 'basalt-venv'} && cd {bdir} && UV_PROJECT_ENVIRONMENT={OPP / 'basalt-venv'} uv sync --frozen", check=False, timeout=600)
+        if not (OPP / "basalt-venv/bin/python").is_file():
+            run_sh(f"python3 -m venv {OPP / 'basalt-venv'}")
+            if req:
+                run_sh(f"{OPP / 'basalt-venv/bin/pip'} install -q -r {req}", check=False)
+            run_sh(f"{OPP / 'basalt-venv/bin/pip'} install -q regex jinja2 tokenizers safetensors numpy huggingface_hub pillow psutil pypdf", check=False)
         log["opponents"]["basalt"] = {"status": "installed", "tag": tag, "asset": name, "bin": bb, "version": ver}
         print(f"[OK] Basalt {tag}: {ver}", flush=True)
     except Exception as e:

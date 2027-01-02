@@ -1,7 +1,7 @@
 //! Native Anthropic Messages API (`POST /v1/messages`) adapter for `cocoon-serve`.
 //!
 //! Enables Claude Code and Anthropic SDK clients to connect directly to Kvark Cocoon
-//! (Core and Enterprise) without an external proxy or translation gateway.
+//! (single-stream and batched serving) without an external proxy or translation gateway.
 //! Preserves exact prompt formatting, thinking separation, tool calling, stop sequences,
 //! and deterministic sampling through the shared `ParsedChatReq` pipeline.
 
@@ -25,26 +25,31 @@ pub fn format_anthropic_error_json(err_type: &str, msg: &str) -> String {
     )
 }
 
-fn extract_anthropic_text_blocks(val: Option<&JsonValue>) -> String {
+fn extract_anthropic_text_blocks_checked(val: Option<&JsonValue>) -> Result<String, &'static str> {
     match val {
-        Some(JsonValue::String(s)) => s.clone(),
+        None | Some(JsonValue::Null) => Ok(String::new()),
+        Some(JsonValue::String(s)) => Ok(s.clone()),
         Some(JsonValue::Array(arr)) => {
             let mut out = String::new();
             for item in arr {
                 let btype = item.get("type").and_then(|v| v.as_str()).unwrap_or("text");
+                if matches!(btype, "image" | "image_url" | "document" | "audio" | "video") {
+                    return Err("multimodal image/document content blocks are not supported");
+                }
                 if btype == "text" {
                     if let Some(t) = item.get("text").and_then(|v| v.as_str()) {
                         out.push_str(t);
                     }
                 }
             }
-            out
+            Ok(out)
         }
-        _ => String::new(),
+        _ => Err("content block must be a string or array"),
     }
 }
 
-/// Parse an Anthropic `POST /v1/messages` JSON body into the shared `ParsedChatReq`.
+/// Parse an Anthropic `POST /v1/messages` JSON body into the shared `ParsedChatReq`
+/// using `DEFAULT_MAX_TOKENS_LIMIT` as the upper bound on `max_tokens`.
 pub fn parse_anthropic_messages_request(
     json: &JsonValue,
     tok: &BpeTokenizer,
@@ -54,12 +59,69 @@ pub fn parse_anthropic_messages_request(
     default_think: Option<usize>,
     thinking_answer_reserve: usize,
 ) -> Result<ParsedChatReq, &'static str> {
+    parse_anthropic_messages_request_with_defaults(
+        json,
+        tok,
+        default_max,
+        super::DEFAULT_MAX_TOKENS_LIMIT,
+        super::SamplingDefaults {
+            temperature: default_temp,
+            ..super::SamplingDefaults::default()
+        },
+        default_mode,
+        default_think,
+        thinking_answer_reserve,
+    )
+}
+
+/// Parse an Anthropic `POST /v1/messages` JSON body into the shared `ParsedChatReq`,
+/// enforcing `1 <= max_tokens <= max_tokens_limit`.
+#[allow(clippy::too_many_arguments)]
+pub fn parse_anthropic_messages_request_with_limit(
+    json: &JsonValue,
+    tok: &BpeTokenizer,
+    default_max: usize,
+    max_tokens_limit: usize,
+    default_temp: f32,
+    default_mode: DecodeMode,
+    default_think: Option<usize>,
+    thinking_answer_reserve: usize,
+) -> Result<ParsedChatReq, &'static str> {
+    parse_anthropic_messages_request_with_defaults(
+        json,
+        tok,
+        default_max,
+        max_tokens_limit,
+        super::SamplingDefaults {
+            temperature: default_temp,
+            ..super::SamplingDefaults::default()
+        },
+        default_mode,
+        default_think,
+        thinking_answer_reserve,
+    )
+}
+
+/// Parse an Anthropic `POST /v1/messages` JSON body with explicit `SamplingDefaults`
+/// (`generation_config.json` / CLI fallback) and strict 400 rejection of unsupported inputs.
+#[allow(clippy::too_many_arguments)]
+pub fn parse_anthropic_messages_request_with_defaults(
+    json: &JsonValue,
+    tok: &BpeTokenizer,
+    default_max: usize,
+    max_tokens_limit: usize,
+    sampling_defaults: super::SamplingDefaults,
+    default_mode: DecodeMode,
+    default_think: Option<usize>,
+    thinking_answer_reserve: usize,
+) -> Result<ParsedChatReq, &'static str> {
+    super::validate_supported_request_params(json)?;
     let mut rich_messages = Vec::new();
     let mut plain_messages = Vec::new();
 
     // Optional top-level `system` (string or array of `{type:"text", text:"..."}` blocks).
     if let Some(sys_val) = json.get("system") {
-        let sys_text = extract_anthropic_text_blocks(Some(sys_val));
+        let sys_text = extract_anthropic_text_blocks_checked(Some(sys_val))?;
         if !sys_text.is_empty() {
             plain_messages.push(ChatMessage {
                 role: "system".to_string(),
@@ -68,6 +130,7 @@ pub fn parse_anthropic_messages_request(
             rich_messages.push(RichChatMessage {
                 role: "system".to_string(),
                 content: sys_text,
+                reasoning_content: None,
                 tool_calls: Vec::new(),
                 tool_call_id: None,
                 name: None,
@@ -87,6 +150,7 @@ pub fn parse_anthropic_messages_request(
                     rich_messages.push(RichChatMessage {
                         role: role.to_string(),
                         content: s.clone(),
+                        reasoning_content: None,
                         tool_calls: Vec::new(),
                         tool_call_id: None,
                         name: None,
@@ -94,6 +158,7 @@ pub fn parse_anthropic_messages_request(
                 }
                 Some(JsonValue::Array(blocks)) => {
                     let mut text_parts = String::new();
+                    let mut thinking_parts = String::new();
                     let mut tool_calls = Vec::new();
                     let mut tool_results: Vec<(String, String)> = Vec::new();
 
@@ -107,6 +172,9 @@ pub fn parse_anthropic_messages_request(
                                     }
                                     text_parts.push_str(t);
                                 }
+                            }
+                            "image" | "image_url" | "document" | "audio" | "video" => {
+                                return Err("multimodal image/document content blocks are not supported");
                             }
                             "tool_use" => {
                                 let id = blk
@@ -138,11 +206,18 @@ pub fn parse_anthropic_messages_request(
                                     .and_then(|v| v.as_str())
                                     .unwrap_or("")
                                     .to_string();
-                                let res_text = extract_anthropic_text_blocks(blk.get("content"));
+                                let res_text = extract_anthropic_text_blocks_checked(blk.get("content"))?;
                                 tool_results.push((tool_use_id, res_text));
                             }
-                            // Prior assistant thinking blocks are non-authoritative in prompt replay.
-                            "thinking" | "redacted_thinking" => {}
+                            "thinking" => {
+                                if let Some(t) = blk.get("thinking").and_then(|v| v.as_str()) {
+                                    if !thinking_parts.is_empty() && !t.is_empty() {
+                                        thinking_parts.push('\n');
+                                    }
+                                    thinking_parts.push_str(t);
+                                }
+                            }
+                            "redacted_thinking" => {}
                             _ => {}
                         }
                     }
@@ -156,13 +231,14 @@ pub fn parse_anthropic_messages_request(
                         rich_messages.push(RichChatMessage {
                             role: "tool".to_string(),
                             content: res_text,
+                            reasoning_content: None,
                             tool_calls: Vec::new(),
                             tool_call_id: if tid.is_empty() { None } else { Some(tid) },
                             name: None,
                         });
                     }
 
-                    if !text_parts.is_empty() || !tool_calls.is_empty() {
+                    if !text_parts.is_empty() || !tool_calls.is_empty() || !thinking_parts.is_empty() {
                         plain_messages.push(ChatMessage {
                             role: role.to_string(),
                             content: text_parts.clone(),
@@ -170,6 +246,11 @@ pub fn parse_anthropic_messages_request(
                         rich_messages.push(RichChatMessage {
                             role: role.to_string(),
                             content: text_parts,
+                            reasoning_content: if thinking_parts.is_empty() {
+                                None
+                            } else {
+                                Some(thinking_parts)
+                            },
                             tool_calls,
                             tool_call_id: None,
                             name: None,
@@ -261,27 +342,26 @@ pub fn parse_anthropic_messages_request(
     }
 
     let stream_sse = json.get("stream").and_then(|v| v.as_bool()).unwrap_or(false);
-    let max_new = json
-        .get("max_tokens")
-        .and_then(|v| v.as_u64())
-        .map(|v| v as usize)
-        .filter(|&v| v > 0)
-        .unwrap_or(default_max);
+    let max_new = super::validate_max_tokens_value(
+        json.get("max_tokens"),
+        default_max,
+        max_tokens_limit,
+    )?;
     let temperature = json
         .get("temperature")
         .and_then(|v| v.as_f64())
         .map(|v| (v as f32).max(0.0))
-        .unwrap_or(default_temp);
+        .unwrap_or(sampling_defaults.temperature);
     let top_p = json
         .get("top_p")
         .and_then(|v| v.as_f64())
         .map(|v| (v as f32).clamp(0.0, 1.0))
-        .unwrap_or(1.0);
+        .unwrap_or(sampling_defaults.top_p);
     let top_k = json
         .get("top_k")
         .and_then(|v| v.as_u64())
         .map(|v| v as usize)
-        .unwrap_or(0);
+        .unwrap_or(sampling_defaults.top_k);
     let seed = json
         .get("seed")
         .and_then(|v| v.as_u64())
@@ -333,25 +413,33 @@ pub fn parse_anthropic_messages_request(
         .unwrap_or(default_mode);
 
     let has_tools = !tools.is_empty() && tool_choice != ToolChoice::None;
-    let prompt_str = tok.format_chat_prompt_with_tools(
-        &rich_messages,
-        &tools,
-        &tool_choice,
-        reasoning_effort.as_deref(),
-        true,
-    );
+    let prompt_str = tok
+        .format_chat_prompt_with_tools(
+            &rich_messages,
+            &tools,
+            &tool_choice,
+            reasoning_effort.as_deref(),
+            true,
+        )
+        .map_err(|_| {
+            "unsupported or unrecognized chat template for loaded tokenizer (supported: qwen4, gemma4, inkling2, qwen38_chatml, qwen35_chatml, deepseek_v41, olmoe); refusing silent fallback"
+        })?;
     let prompt_ids = tok.encode(&prompt_str);
     let chat_eos_id = tok.token_to_id("<|im_end|>").or(tok.eos_id).unwrap_or(248046);
     let reusable_prefix_len =
         cocoon_engine::blocks::prefix_index::reusable_prefix_end_pos(&prompt_ids, chat_eos_id);
     let prior_ids_opt: Option<Vec<u32>> = if rich_messages.len() >= 2 {
-        let pref_str = tok.format_chat_prompt_with_tools(
-            &rich_messages[..rich_messages.len() - 1],
-            &tools,
-            &tool_choice,
-            reasoning_effort.as_deref(),
-            false,
-        );
+        let pref_str = tok
+            .format_chat_prompt_with_tools(
+                &rich_messages[..rich_messages.len() - 1],
+                &tools,
+                &tool_choice,
+                reasoning_effort.as_deref(),
+                false,
+            )
+            .map_err(|_| {
+                "unsupported or unrecognized chat template for loaded tokenizer (supported: qwen4, gemma4, inkling2, qwen38_chatml, qwen35_chatml, deepseek_v41, olmoe); refusing silent fallback"
+            })?;
         Some(tok.encode(&pref_str))
     } else {
         None
@@ -370,6 +458,7 @@ pub fn parse_anthropic_messages_request(
         tools,
         stream_sse,
         include_usage: true,
+        return_token_ids: false,
         max_new,
         sample_spec: SampleSpec {
             temperature,
@@ -378,6 +467,7 @@ pub fn parse_anthropic_messages_request(
             seed,
             want_logprobs: false,
             top_logprobs: 0,
+            ..SampleSpec::default()
         },
         think_budget,
         stop_strings,
@@ -385,6 +475,11 @@ pub fn parse_anthropic_messages_request(
         prompt_ids,
         prefix_snap_target,
         reusable_prefix_len,
+        n_choices: 1,
+        echo: false,
+        raw_prompt_text: String::new(),
+        logit_bias: Vec::new(),
+        response_format: None,
     })
 }
 
@@ -488,7 +583,7 @@ enum ActiveBlock {
     Text,
 }
 
-/// Stateful Anthropic Messages API SSE frame writer shared by Core and Enterprise servers.
+/// Stateful Anthropic Messages API SSE frame writer shared by single-stream and batched servers.
 pub struct AnthropicSseState {
     next_index: usize,
     active: ActiveBlock,
@@ -626,19 +721,38 @@ impl AnthropicSseState {
     }
 
     pub fn finish(
-        mut self,
+        self,
         stream: &mut TcpStream,
         stop_reason: &str,
         stop_sequence: Option<&str>,
         output_tokens: usize,
+    ) {
+        self.finish_with_usage(stream, stop_reason, stop_sequence, 0, output_tokens, 0);
+    }
+
+    pub fn finish_with_usage(
+        mut self,
+        stream: &mut TcpStream,
+        stop_reason: &str,
+        stop_sequence: Option<&str>,
+        input_tokens: usize,
+        output_tokens: usize,
+        cache_read_input_tokens: usize,
     ) {
         let _ = self.close_active(stream);
         let stop_seq_json = match stop_sequence {
             Some(s) => escape_json_str(s),
             None => "null".to_string(),
         };
+        let usage_json = if input_tokens > 0 || cache_read_input_tokens > 0 {
+            format!(
+                "{{\"input_tokens\":{input_tokens},\"output_tokens\":{output_tokens},\"cache_read_input_tokens\":{cache_read_input_tokens}}}"
+            )
+        } else {
+            format!("{{\"output_tokens\":{output_tokens}}}")
+        };
         let end_ev = format!(
-            "event: message_delta\ndata: {{\"type\":\"message_delta\",\"delta\":{{\"stop_reason\":{},\"stop_sequence\":{stop_seq_json}}},\"usage\":{{\"output_tokens\":{output_tokens}}}}}\n\nevent: message_stop\ndata: {{\"type\":\"message_stop\"}}\n\n",
+            "event: message_delta\ndata: {{\"type\":\"message_delta\",\"delta\":{{\"stop_reason\":{},\"stop_sequence\":{stop_seq_json}}},\"usage\":{usage_json}}}\n\nevent: message_stop\ndata: {{\"type\":\"message_stop\"}}\n\n",
             escape_json_str(stop_reason),
         );
         let _ = write_chunk(stream, &end_ev);
@@ -655,7 +769,7 @@ mod tests {
 
     fn mini_tok() -> BpeTokenizer {
         BpeTokenizer::from_json_str(
-            r#"{"model":{"vocab":{"hello":0,"world":1,"system":2,"user":3,"a":4," ":5},"merges":[]},"added_tokens":[]}"#,
+            r#"{"model":{"vocab":{"hello":0,"world":1,"system":2,"user":3,"a":4," ":5,"<|im_start|>":6,"<|im_end|>":7},"merges":[]},"added_tokens":[{"id":6,"content":"<|im_start|>","special":true},{"id":7,"content":"<|im_end|>","special":true}]}"#,
         )
         .unwrap()
     }
@@ -789,5 +903,54 @@ mod tests {
             }
         }
         assert!(data_count >= 9, "expected >=9 SSE data frames, got {data_count}");
+    }
+
+    #[test]
+    fn brief_b3_anthropic_rejects_image_and_document_blocks_and_reports_cached_usage() {
+        let tok = mini_tok();
+        let img_body = r#"{
+            "model": "qwen4",
+            "max_tokens": 64,
+            "messages": [{"role": "user", "content": [
+                {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "AAAA"}}
+            ]}]
+        }"#;
+        let j_img = parse_json(img_body).unwrap();
+        assert!(
+            parse_anthropic_messages_request(&j_img, &tok, 64, 0.0, DecodeMode::ExactK1, None, 0).is_err(),
+            "Anthropic image block must be rejected with 400"
+        );
+
+        let doc_body = r#"{
+            "model": "qwen4",
+            "max_tokens": 64,
+            "messages": [{"role": "user", "content": [
+                {"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": "AAAA"}}
+            ]}]
+        }"#;
+        let j_doc = parse_json(doc_body).unwrap();
+        assert!(
+            parse_anthropic_messages_request(&j_doc, &tok, 64, 0.0, DecodeMode::ExactK1, None, 0).is_err(),
+            "Anthropic document block must be rejected with 400"
+        );
+
+        // Verify Anthropic SSE reports real non-zero cache_read_input_tokens in message_start & message_delta
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let reader_thread = std::thread::spawn(move || {
+            let mut c = TcpStream::connect(addr).unwrap();
+            let mut buf = String::new();
+            let _ = c.read_to_string(&mut buf);
+            buf
+        });
+        let (mut srv, _) = listener.accept().unwrap();
+        let mut sse = AnthropicSseState::start(&mut srv, "msg_cocoon_cache", "qwen4", 290, 1024).unwrap();
+        assert!(sse.emit_text(&mut srv, "ok"));
+        sse.finish_with_usage(&mut srv, "end_turn", None, 290, 5, 1024);
+        drop(srv);
+
+        let raw = reader_thread.join().unwrap();
+        assert!(raw.contains("\"input_tokens\":290"), "expected uncached input_tokens=290: {raw}");
+        assert!(raw.contains("\"cache_read_input_tokens\":1024"), "expected cache_read_input_tokens=1024: {raw}");
     }
 }

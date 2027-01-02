@@ -1,5 +1,5 @@
 /-
-  Kvark Cocoon v1.14.0 — Pre-GPU Formal Verification Gate
+  LM Tek Hive / Kvark Cocoon v1.14.0 — Pre-GPU Formal Verification Gate
   24 GB Full-VRAM UD-Q4_K_XL Fit (`RTX 4090` / `RTX 3090`: 10,240/10,240 Experts, 0 PCIe Spills),
   Lean Qwen4-GGUF PTX Profile (`CocoonNvBackend::init_with_profile(_, true)` — zero env var, Rule R2 clean),
   Contiguous 32 MiB VMM-Aligned `WeightArena`, Server-Mode `single_kv_seq` Trim,

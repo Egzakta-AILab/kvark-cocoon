@@ -9,7 +9,7 @@
 //!
 //! Shared by:
 //! - `cocoon-rashomon` (Apache-2.0 tamper-evident `run_sha256` / `report_sha256`)
-//! - `cocoon-record` (Enterprise Tier 1 decision recorder + GDPR Art. 17 AES-256-GCM crypto-shredding)
+//! - `cocoon-record` (Tier 1 decision recorder + GDPR Art. 17 AES-256-GCM crypto-shredding)
 //! - `cocoon-verify` (Apache-2.0 offline cryptographic verifier)
 
 use crate::json::{escape_json_str, JsonValue};
@@ -1674,11 +1674,11 @@ fn b64_decode(input: &str) -> Result<Vec<u8>, String> {
         };
         vals.push(v);
     }
-    if vals.len() % 4 != 0 {
+    if !vals.len().is_multiple_of(4) {
         return Err("base64 length must be a multiple of 4".into());
     }
     let mut out = Vec::with_capacity((vals.len() / 4) * 3);
-    for q in vals.chunks_exact(4) {
+    for q in vals.as_chunks::<4>().0 {
         if q[0] >= 64 || q[1] >= 64 {
             return Err("invalid base64 padding".into());
         }
@@ -1823,7 +1823,7 @@ pub fn hex_decode(s: &str) -> Result<Vec<u8>, String> {
         }
     };
     let mut out = Vec::with_capacity(b.len() / 2);
-    for pair in b.chunks_exact(2) {
+    for pair in b.as_chunks::<2>().0 {
         out.push((val(pair[0])? << 4) | val(pair[1])?);
     }
     Ok(out)

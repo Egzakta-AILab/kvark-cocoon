@@ -1,0 +1,213 @@
+{
+  "schema": "cocoon-e1-cycle2-prediction/1",
+  "utc_timestamp": "2026-12-24T19:30:00Z",
+  "branch": "e1-dsv41-1214",
+  "base_commit_before_edits": "4a6df00f5969639546adbef0cd2ad63c4e3e2579",
+  "cycle1_reference_commits": {
+    "closure_packet": "c03fc28",
+    "ruling_filed": "4a6df00"
+  },
+  "rental_spend_at_registration_usd": 0.0,
+  "active_e1_instances": 0,
+  "invariants_preserved": [
+    "0-ULP determinism: Rashomon K1==K8 = 0 mismatches, run-twice = 0 diffs, 0/559 HTTP invariance",
+    "Host RAM RSS ~2.2x lower than ExLlamaV3 + TabbyAPI (<=106 GiB PRO 6000, <=135 GiB 4090/5090/6000 Ada)",
+    "TTFT 2K leads vs Project Maya (1.3-2.3x) and clean sweep vs llama.cpp & Magnitude on RTX 4090",
+    "Zero edits to forbidden files (ptx_sm120*, ptx_sm89*, ptx_sm86*, qwen4.rs, qwen38.rs, blocks/, cocoon-enterprise, generate_scoreboard.py, gates, README, reports/STATUS.md)",
+    "Zero Vast.ai rentals until local verification passes and owner approves Cycle 2 rental budget"
+  ],
+  "planned_files": {
+    "owned_modified": [
+      "crates/cocoon-nv/src/ptx_dsv41_exact.rs",
+      "crates/cocoon-engine/src/dsv41.rs",
+      "crates/cocoon-format/src/exl3.rs",
+      "reports/E1_STATUS.md"
+    ],
+    "owned_new": [
+      "crates/cocoon-nv/src/ptx_dsv41_batch.rs",
+      "benchmarks/repro/e1/e1_cycle2_prediction.json"
+    ],
+    "shared_minimal_edits": [
+      "crates/cocoon-nv/src/lib.rs (register ptx_dsv41_batch module + 8-warp IMMA M=2..=16 exact kernel handles)",
+      "crates/cocoon-serve-core/src/lib.rs (+3 lines: dispatch DeepSeekV41 to batch_prefill_packed_sampled)"
+    ]
+  },
+  "work_packages": [
+    {
+      "id": "WP1",
+      "name": "8-warp K-split-8 IMMA.16832 exact kernel for M=2..=16 (replacing 1-warp scalar ED8)",
+      "target_files": [
+        "crates/cocoon-nv/src/ptx_dsv41_exact.rs",
+        "crates/cocoon-nv/src/lib.rs"
+      ],
+      "root_cause": "launch_grouped_experts_5step_slots_exact and launch_dsv41_prefill_grouped_5step_exact dispatch M=2..=8 to 1-warp (block=32, zero K-split) scalar mad.lo.s32 ED8/ES8, costing +17.3 ms/step on PRO 6000 OFF B=8 (57.3 vs 40.0 ms/step BEST) and +90 ms on OFF TTFT 2K.",
+      "prediction": {
+        "local_rtx5070_exact_m4_m8_speedup_x": [2.8, 4.5],
+        "pro6000_off_b8_decode_ms_delta": [-18.0, -14.0],
+        "pro6000_off_ttft2k_ms_delta": [-110.0, -75.0],
+        "ulp_mismatches_vs_em1_and_cpu_vnni": 0
+      }
+    },
+    {
+      "id": "WP2",
+      "name": "Packed multi-sequence prefill (batch_prefill_packed_sampled)",
+      "target_files": [
+        "crates/cocoon-engine/src/dsv41.rs",
+        "crates/cocoon-nv/src/ptx_dsv41_batch.rs",
+        "crates/cocoon-serve-core/src/lib.rs"
+      ],
+      "root_cause": "cocoon-serve-core falls through to sequential 1-by-1 prefill for DeepSeekV41, streaming all 40 layers of cold experts 8 separate times (2,049-2,352 ms at B=8 on PRO 6000, triggering queues_requests=true).",
+      "prediction": {
+        "pro6000_b8_prefill_ms_before": [2049, 2352],
+        "pro6000_b8_prefill_ms_after": [850, 1100],
+        "pro6000_b8_prefill_saving_ms": [1100, 1450],
+        "queues_requests": false,
+        "ulp_mismatches_packed_vs_single_seq": 0
+      }
+    },
+    {
+      "id": "WP3",
+      "name": "Batched multi-slot Attention, RoPE, KV-store & CSA2 (ptx_dsv41_batch.rs)",
+      "target_files": [
+        "crates/cocoon-nv/src/ptx_dsv41_batch.rs",
+        "crates/cocoon-nv/src/lib.rs",
+        "crates/cocoon-engine/src/dsv41.rs"
+      ],
+      "root_cause": "batch_step_to_logits launches 320 separate KV-store, 320 RoPE(Q), and 320 MQA (4-CTA = 2.1% SM util) kernels/step, plus 32 unbatched update_csa2_kv_source calls (640 MB redundant F16 reads/step) and 400+ per-layer Vec allocs.",
+      "prediction": {
+        "launch_count_reduction_per_b8_step": "from ~1,040 attn/kv/rope launches to ~120 (-88%)",
+        "pro6000_b8_decode_ms_delta": [-8.0, -5.0],
+        "ulp_mismatches_b8_vs_b1": 0
+      }
+    },
+    {
+      "id": "WP4",
+      "name": "Boot-calibrated cpu_gbps vs pcie_gbps dual-lane split & low-barrier CpuExl3MoEPool",
+      "target_files": [
+        "crates/cocoon-engine/src/dsv41.rs"
+      ],
+      "root_cause": "Hardcoded eff_pcie_pct leaves 25 GB/s Gen4 PCIe idle on RTX 4090 OFF B=1 (0%), overloads Gen4 PCIe on RTX 6000 Ada OFF B=1 (60%), and mis-splits PRO 6000 B=1/B=8 (25%); CpuExl3MoEPool runs 4 global spin barriers/layer (160/step) across 42-64 threads whenever n_jobs>1 or run_m>1.",
+      "prediction": {
+        "local_16t_cpu_pool_n4_m1_speedup_x": [1.12, 1.30],
+        "local_16t_cpu_pool_n12_m2_speedup_x": [1.15, 1.35],
+        "rtx4090_off_b1_tpot_ms": [23.8, 25.6],
+        "rtx6000ada_off_b1_tpot_ms": [19.8, 21.5],
+        "pro6000_off_b1_tpot_ms": [11.5, 12.4],
+        "pro6000_ttft2k_ms_delta_additional": [-160.0, -90.0],
+        "ulp_mismatches_vs_baseline": 0
+      }
+    },
+    {
+      "id": "WP5",
+      "name": "Batched multi-user DSpark MTP speculative decode for B=2..=8 (BEST mode)",
+      "target_files": [
+        "crates/cocoon-engine/src/dsv41.rs",
+        "crates/cocoon-nv/src/ptx_dsv41_batch.rs"
+      ],
+      "root_cause": "batch_spec_max_b returns 1 and batch_step_sampled_mtp falls back to non-speculative 1-tok decode whenever B>1, leaving the 3.56 GiB DSpark drafter 100% idle during B=8 while Basalt uses speculative decode at B=8.",
+      "prediction": {
+        "batch_spec_max_b": 8,
+        "target_draft_k_at_b8": "3 (adaptive 2..=4 by B and remaining budget)",
+        "pro6000_best_b8_total_tok_s": [255.0, 310.0],
+        "pro6000_best_b8_per_user_tok_s": [43.0, 54.0],
+        "rtx6000ada_best_b8_total_tok_s": [145.0, 185.0],
+        "rtx5090_best_b8_total_tok_s": [135.0, 175.0],
+        "rtx4090_best_b8_total_tok_s": [105.0, 135.0],
+        "greedy_token_identity_spec_b8_vs_b1": "100% exact match (lossless target verify)"
+      }
+    }
+  ],
+  "card_level_predictions_cycle2": {
+    "rtx_pro_6000_96gb_600w_mia_2p9bpw": {
+      "cycle1_actual": {
+        "off_b1_tok_s": 71.5,
+        "off_ttft2k_ms": 1377,
+        "off_b8_total_tok_s": 105.7,
+        "off_b8_per_user_tok_s": 17.3,
+        "best_b1_tok_s": 138.1,
+        "best_ttft2k_ms": 1301,
+        "best_b8_total_tok_s": 142.6,
+        "best_b8_per_user_tok_s": 24.8
+      },
+      "cycle2_predicted": {
+        "off_b1_tok_s": [80.5, 87.0],
+        "off_ttft2k_ms": [1080, 1190],
+        "off_b8_total_tok_s": [222.0, 245.0],
+        "off_b8_per_user_tok_s": [36.5, 41.0],
+        "best_b1_tok_s": [148.0, 162.0],
+        "best_ttft2k_ms": [1060, 1180],
+        "best_b8_total_tok_s": [255.0, 310.0],
+        "best_b8_per_user_tok_s": [43.0, 54.0]
+      },
+      "strongest_cycle1_opponents_to_beat": {
+        "off_b1_tok_s": "Basalt 79.6 / Maya 77.6 / ExL3 71.6",
+        "off_ttft2k_ms": "ExL3 1203 / Basalt 1221",
+        "off_b8_total_tok_s": "Basalt 219.6 / Maya 187.9 / Magnitude 129.2 / ExL3 115.4",
+        "best_b1_tok_s": "Basalt 141.2 / ExL3 112.6 / Maya 112.9",
+        "best_ttft2k_ms": "ExL3 1267 / Basalt 1272",
+        "best_b8_total_tok_s": "Basalt 238.3 / Maya 176.0"
+      }
+    },
+    "rtx_4090_24gb_450w_joaosump_2p25bpw": {
+      "cycle1_actual": {
+        "off_b1_tok_s": 34.3,
+        "off_ttft2k_ms": 2270,
+        "off_b8_total_tok_s": 68.5,
+        "best_b1_tok_s": 49.4,
+        "best_b8_total_tok_s": 72.2
+      },
+      "cycle2_predicted": {
+        "off_b1_tok_s": [39.0, 42.0],
+        "off_ttft2k_ms": [1950, 2120],
+        "off_b8_total_tok_s": [88.0, 102.0],
+        "best_b1_tok_s": [55.0, 61.0],
+        "best_b8_total_tok_s": [105.0, 135.0]
+      },
+      "strongest_cycle1_opponents_to_beat": {
+        "off_b1_tok_s": "Maya 38.2 / ExL3 37.4",
+        "best_b1_tok_s": "ExL3 54.0 / Maya 47.4"
+      }
+    },
+    "rtx_6000_ada_48gb_300w_joaosump_2p25bpw": {
+      "cycle1_actual": {
+        "off_b1_tok_s": 42.5,
+        "off_ttft2k_ms": 2087,
+        "off_b8_total_tok_s": 84.9,
+        "best_b1_tok_s": 70.5,
+        "best_b8_total_tok_s": 91.3
+      },
+      "cycle2_predicted": {
+        "off_b1_tok_s": [46.5, 50.5],
+        "off_ttft2k_ms": [1760, 1920],
+        "off_b8_total_tok_s": [115.0, 135.0],
+        "best_b1_tok_s": [75.0, 84.0],
+        "best_b8_total_tok_s": [145.0, 185.0]
+      },
+      "strongest_cycle1_opponents_to_beat": {
+        "off_b1_tok_s": "Maya 43.3 / ExL3 39.2",
+        "off_ttft2k_ms": "ExL3 2067 / Maya 3682"
+      }
+    },
+    "rtx_5090_32gb_600w_joaosump_2p25bpw": {
+      "cycle1_actual": {
+        "off_b1_tok_s": 34.8,
+        "off_ttft2k_ms": 2555,
+        "off_b8_total_tok_s": 45.1,
+        "best_b1_tok_s": 38.6,
+        "best_b8_total_tok_s": 45.8
+      },
+      "cycle2_predicted": {
+        "off_b1_tok_s": [44.0, 52.0],
+        "off_ttft2k_ms": [2050, 2300],
+        "off_b8_total_tok_s": [105.0, 130.0],
+        "best_b1_tok_s": [58.0, 70.0],
+        "best_b8_total_tok_s": [135.0, 175.0]
+      },
+      "missing_opponents_to_measure_in_cycle2": [
+        "Basalt v0.11.0 (STQ-2.250bpw, sm_120)",
+        "Magnitude 0.3.51",
+        "llama.cpp v1.2.0"
+      ]
+    }
+  }
+}

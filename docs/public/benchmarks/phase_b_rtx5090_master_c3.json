@@ -1,0 +1,1557 @@
+{
+  "schema": "hive-phase-b-rtx5090/1",
+  "utc": "2026-12-29T21:16:38Z",
+  "card": "rtx5090",
+  "gpu_info": "NVIDIA GeForce RTX 5090, 610.57.04, 1, 16, 400.00 W, 575.00 W, 32607 MiB",
+  "binary_sha256": "187931184a708b274294094ba3794070cf94feeeef22a1f4309f1d4fa64f2ad4",
+  "opponents_installed": {
+    "flyx": {
+      "status": "installed",
+      "tag": "v0.4.3",
+      "asset": "flyx-0.4.3-linux-x86_64-cuda13.tar.gz",
+      "bin": "/tmp/opp/flyx/flyx-0.4.3-linux-x86_64-cuda13/bin/flyx",
+      "version": "flyx 0.4.3"
+    },
+    "basalt": {
+      "status": "installed",
+      "tag": "v0.12.0",
+      "asset": "basalt-v0.12.0-linux-x64.tar.gz",
+      "bin": "/tmp/opp/basalt/basalt-v0.12.0-linux-x64/bin/basalt",
+      "version": "v0.12.0 (09a63c2896)"
+    },
+    "hyperflare": {
+      "status": "installed",
+      "tag": "v0.8.0",
+      "asset": "flare-linux-amd64.tgz",
+      "bin": "/tmp/opp/flare/flare/flare",
+      "version": "flare 0.8.0"
+    },
+    "llama_cpp": {
+      "status": "installed",
+      "tag": "b13171",
+      "asset": "llama-b13171-bin-ubuntu-cuda-12.8-x64.tar.gz",
+      "bin": "/tmp/opp/llama/llama-b13171/llama-server",
+      "version": "version: 1.1.1-dev (build 13171, commit 88405c1af)\nbuilt with GNU 13.3.0 for Linux x86_64"
+    }
+  },
+  "stages": {
+    "qwen4": {
+      "stage": "qwen4",
+      "card": "rtx5090",
+      "rounds": 9,
+      "utc": "2026-12-29T21:46:29Z",
+      "boot_errors": {},
+      "invariance": {
+        "b1_vs_b8_off": {
+          "axis": "b1_vs_b8_off",
+          "label_a": "hive_off_b1",
+          "label_b": "hive_off_b8",
+          "combined_sha_a": "0b53e3f9d1cce5ef6d7ae8a222b85037b8a80974fb251abfbed5903a03391ed5",
+          "combined_sha_b": "0b53e3f9d1cce5ef6d7ae8a222b85037b8a80974fb251abfbed5903a03391ed5",
+          "request_pairs": 36,
+          "request_mismatches": 0,
+          "token_position_pairs": 2304,
+          "token_position_mismatches": 0,
+          "exact_match": true,
+          "first_diffs": [],
+          "utc": "2026-12-29T21:25:26Z"
+        },
+        "off_vs_best_spec_b1": {
+          "axis": "off_vs_best_spec_b1",
+          "label_a": "hive_off_b1",
+          "label_b": "hive_best_b1",
+          "combined_sha_a": "0b53e3f9d1cce5ef6d7ae8a222b85037b8a80974fb251abfbed5903a03391ed5",
+          "combined_sha_b": "51cec705c25e19fa3f2f2ab7c855fa0bfe271aef67dc12a254614f5ff93d20a3",
+          "request_pairs": 36,
+          "request_mismatches": 27,
+          "token_position_pairs": 2304,
+          "token_position_mismatches": 3430,
+          "exact_match": false,
+          "first_diffs": [
+            {
+              "idx": 0,
+              "sha_a": "b4c041f2fadda9d4",
+              "sha_b": "94191536c56402be",
+              "head_a": "# Crash Durability in Modern Database Storage Engines: Write-Ahead Logging, Chec",
+              "head_b": "# Crash Durability in Modern Database Storage Engines: Write-Ahead Logs, Checkpo"
+            },
+            {
+              "idx": 1,
+              "sha_a": "7c7e156593a31bf2",
+              "sha_b": "ba137a21452dd19a",
+              "head_a": "```rust\n// =====================================================================",
+              "head_b": "```rust\n// ====================================================================="
+            },
+            {
+              "idx": 2,
+              "sha_a": "f76bcb742696eb81",
+              "sha_b": "0402c9c71a315b87",
+              "head_a": "```json\n{\n  \"inventory\": [\n    {\n      \"id\": \"DC-001\",\n      \"sku\": \"GPU-A100-80",
+              "head_b": "```json\n{\n  \"inventory_count\": 12,\n  \"schema_version\": \"1.0\",\n  \"generated_at\": "
+            },
+            {
+              "idx": 3,
+              "sha_a": "1a17e325889acfa5",
+              "sha_b": "588301593ab32720",
+              "head_a": "# Crash Durability in Modern Database Storage Engines: Write-Ahead Logs, Checkpo",
+              "head_b": "# Crash Durability in Modern Database Storage Engines: Write-Ahead Logging, Chec"
+            },
+            {
+              "idx": 4,
+              "sha_a": "e6494f927e05f24e",
+              "sha_b": "a15d2813b21abcdd",
+              "head_a": "# Lock-Free Ring Buffer in Rust\n\n## Design Overview\n\n```\nProducer Thread(s)     ",
+              "head_b": "# Lock-Free Ring Buffer in Rust\n\n## Design Overview\n\n```\nProducer Thread(s)     "
+            }
+          ],
+          "utc": "2026-12-29T21:25:26Z"
+        }
+      },
+      "bands_v2_state_counts": {
+        "ahead": 2,
+        "tie": 0,
+        "behind": 2,
+        "unresolved": 0,
+        "unstable": 22
+      },
+      "banded_comparisons": {
+        "off_vs_off": {
+          "basalt_off": {
+            "ttft_2k_ms": {
+              "schema": "cocoon-gates/bands-2",
+              "rounds": 9,
+              "ours_median": 82.45,
+              "ours_max_over_min": 1.0317,
+              "theirs_median": 76.49,
+              "theirs_max_over_min": 1.0466,
+              "median_ratio": 1.0764,
+              "interval": [
+                1.0593,
+                1.0888
+              ],
+              "paired_ratios": [
+                1.0429,
+                1.0736,
+                1.0764,
+                1.089,
+                1.0593,
+                1.0795,
+                1.0648,
+                1.0888,
+                1.079
+              ],
+              "state": "behind"
+            },
+            "prose": {
+              "B=1": {
+                "tpot_ms": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 2.869,
+                  "ours_max_over_min": 1.0067,
+                  "theirs_median": 3.126,
+                  "theirs_max_over_min": 1.1287,
+                  "median_ratio": 0.9152,
+                  "interval": [
+                    0.9124,
+                    0.9211
+                  ],
+                  "paired_ratios": [
+                    0.8165,
+                    0.9211,
+                    0.9124,
+                    0.9208,
+                    0.921,
+                    0.9152,
+                    0.9133,
+                    0.9249,
+                    0.9146
+                  ],
+                  "state": "unstable"
+                },
+                "agg_tok_s": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 333.59,
+                  "ours_max_over_min": 1.0084,
+                  "theirs_median": 229.05,
+                  "theirs_max_over_min": 1.1032,
+                  "median_ratio": 0.6863,
+                  "interval": [
+                    0.6815,
+                    0.688
+                  ],
+                  "paired_ratios": [
+                    0.6252,
+                    0.6877,
+                    0.6826,
+                    0.688,
+                    0.6863,
+                    0.6839,
+                    0.6815,
+                    0.6911,
+                    0.6864
+                  ],
+                  "state": "unstable"
+                }
+              },
+              "B=8": {
+                "tpot_ms": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 4.379,
+                  "ours_max_over_min": 1.0351,
+                  "theirs_median": 5.06,
+                  "theirs_max_over_min": 1.6883,
+                  "median_ratio": 0.864,
+                  "interval": [
+                    0.8536,
+                    0.8914
+                  ],
+                  "paired_ratios": [
+                    0.512,
+                    0.8563,
+                    0.894,
+                    0.8914,
+                    0.864,
+                    0.8633,
+                    0.8536,
+                    0.8889,
+                    0.8789
+                  ],
+                  "state": "unstable"
+                },
+                "agg_tok_s": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 1746.09,
+                  "ours_max_over_min": 1.0346,
+                  "theirs_median": 514.23,
+                  "theirs_max_over_min": 1.2638,
+                  "median_ratio": 0.2944,
+                  "interval": [
+                    0.293,
+                    0.3041
+                  ],
+                  "paired_ratios": [
+                    0.2329,
+                    0.293,
+                    0.3041,
+                    0.3042,
+                    0.2944,
+                    0.2933,
+                    0.2933,
+                    0.3025,
+                    0.3005
+                  ],
+                  "state": "unstable"
+                }
+              }
+            },
+            "code": {
+              "B=1": {
+                "tpot_ms": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 2.871,
+                  "ours_max_over_min": 1.007,
+                  "theirs_median": 2.945,
+                  "theirs_max_over_min": 1.1869,
+                  "median_ratio": 0.9719,
+                  "interval": [
+                    0.931,
+                    0.9759
+                  ],
+                  "paired_ratios": [
+                    0.8239,
+                    0.9792,
+                    0.9681,
+                    0.9759,
+                    0.9698,
+                    0.9719,
+                    0.9731,
+                    0.9749,
+                    0.931
+                  ],
+                  "state": "unstable"
+                },
+                "agg_tok_s": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 333.26,
+                  "ours_max_over_min": 1.0182,
+                  "theirs_median": 239.59,
+                  "theirs_max_over_min": 1.1327,
+                  "median_ratio": 0.717,
+                  "interval": [
+                    0.7015,
+                    0.7194
+                  ],
+                  "paired_ratios": [
+                    0.6367,
+                    0.7217,
+                    0.7131,
+                    0.7194,
+                    0.7161,
+                    0.7172,
+                    0.717,
+                    0.7193,
+                    0.7015
+                  ],
+                  "state": "unstable"
+                }
+              },
+              "B=8": {
+                "tpot_ms": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 4.611,
+                  "ours_max_over_min": 1.0048,
+                  "theirs_median": 5.2,
+                  "theirs_max_over_min": 1.1811,
+                  "median_ratio": 0.8867,
+                  "interval": [
+                    0.8832,
+                    0.893
+                  ],
+                  "paired_ratios": [
+                    0.7588,
+                    0.8948,
+                    0.893,
+                    0.8919,
+                    0.8856,
+                    0.8867,
+                    0.8862,
+                    0.8832,
+                    0.8873
+                  ],
+                  "state": "unstable"
+                },
+                "agg_tok_s": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 1663.8,
+                  "ours_max_over_min": 1.0071,
+                  "theirs_median": 505.76,
+                  "theirs_max_over_min": 1.0609,
+                  "median_ratio": 0.3042,
+                  "interval": [
+                    0.3026,
+                    0.3046
+                  ],
+                  "paired_ratios": [
+                    0.288,
+                    0.3046,
+                    0.3045,
+                    0.3054,
+                    0.3042,
+                    0.3042,
+                    0.3042,
+                    0.3026,
+                    0.3046
+                  ],
+                  "state": "unstable"
+                }
+              }
+            },
+            "structured": {
+              "B=1": {
+                "tpot_ms": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 2.872,
+                  "ours_max_over_min": 1.0063,
+                  "theirs_median": 2.864,
+                  "theirs_max_over_min": 1.0501,
+                  "median_ratio": 1.0021,
+                  "interval": [
+                    0.9812,
+                    1.0192
+                  ],
+                  "paired_ratios": [
+                    0.9719,
+                    1.0192,
+                    0.9969,
+                    1.021,
+                    0.9962,
+                    1.0021,
+                    1.0135,
+                    1.017,
+                    0.9812
+                  ],
+                  "state": "unstable"
+                },
+                "agg_tok_s": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 332.52,
+                  "ours_max_over_min": 1.0103,
+                  "theirs_median": 315.64,
+                  "theirs_max_over_min": 1.0607,
+                  "median_ratio": 0.9457,
+                  "interval": [
+                    0.929,
+                    0.9647
+                  ],
+                  "paired_ratios": [
+                    0.9087,
+                    0.9647,
+                    0.9422,
+                    0.9659,
+                    0.9403,
+                    0.9457,
+                    0.9538,
+                    0.9644,
+                    0.929
+                  ],
+                  "state": "unstable"
+                }
+              },
+              "B=8": {
+                "tpot_ms": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 4.115,
+                  "ours_max_over_min": 1.0095,
+                  "theirs_median": 4.592,
+                  "theirs_max_over_min": 1.0401,
+                  "median_ratio": 0.8922,
+                  "interval": [
+                    0.8856,
+                    0.9044
+                  ],
+                  "paired_ratios": [
+                    0.8756,
+                    0.8961,
+                    0.8856,
+                    0.8922,
+                    0.9171,
+                    0.8913,
+                    0.9044,
+                    0.8985,
+                    0.8911
+                  ],
+                  "state": "ahead"
+                },
+                "agg_tok_s": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 1840.13,
+                  "ours_max_over_min": 1.0161,
+                  "theirs_median": 1171.52,
+                  "theirs_max_over_min": 1.0188,
+                  "median_ratio": 0.6358,
+                  "interval": [
+                    0.6315,
+                    0.6421
+                  ],
+                  "paired_ratios": [
+                    0.6278,
+                    0.6367,
+                    0.6358,
+                    0.6333,
+                    0.6315,
+                    0.632,
+                    0.6421,
+                    0.6441,
+                    0.6379
+                  ],
+                  "state": "ahead"
+                }
+              }
+            }
+          }
+        },
+        "best_vs_best": {
+          "basalt_best": {
+            "ttft_2k_ms": {
+              "schema": "cocoon-gates/bands-2",
+              "rounds": 9,
+              "ours_median": 82.12,
+              "ours_max_over_min": 1.0088,
+              "theirs_median": 77.98,
+              "theirs_max_over_min": 1.0283,
+              "median_ratio": 1.0507,
+              "interval": [
+                1.0434,
+                1.0663
+              ],
+              "paired_ratios": [
+                1.0504,
+                1.0533,
+                1.0709,
+                1.0396,
+                1.0507,
+                1.047,
+                1.0569,
+                1.0663,
+                1.0434
+              ],
+              "state": "behind"
+            },
+            "prose": {
+              "B=1": {
+                "tpot_ms": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 2.059,
+                  "ours_max_over_min": 1.0029,
+                  "theirs_median": 1.916,
+                  "theirs_max_over_min": 1.1218,
+                  "median_ratio": 1.0746,
+                  "interval": [
+                    1.0069,
+                    1.0854
+                  ],
+                  "paired_ratios": [
+                    1.0069,
+                    1.0746,
+                    0.9721,
+                    1.0854,
+                    1.0636,
+                    1.0906,
+                    1.0786,
+                    1.0785,
+                    1.0701
+                  ],
+                  "state": "unstable"
+                },
+                "agg_tok_s": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 456.68,
+                  "ours_max_over_min": 1.0054,
+                  "theirs_median": 429.62,
+                  "theirs_max_over_min": 1.0998,
+                  "median_ratio": 0.9411,
+                  "interval": [
+                    0.8984,
+                    0.9452
+                  ],
+                  "paired_ratios": [
+                    0.8984,
+                    0.9411,
+                    0.8641,
+                    0.9444,
+                    0.9306,
+                    0.9504,
+                    0.9442,
+                    0.9452,
+                    0.9331
+                  ],
+                  "state": "unstable"
+                }
+              },
+              "B=8": {
+                "tpot_ms": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 4.098,
+                  "ours_max_over_min": 1.0044,
+                  "theirs_median": 4.367,
+                  "theirs_max_over_min": 1.1991,
+                  "median_ratio": 0.9379,
+                  "interval": [
+                    0.831,
+                    0.9586
+                  ],
+                  "paired_ratios": [
+                    0.831,
+                    0.9538,
+                    0.8121,
+                    0.9358,
+                    0.9506,
+                    0.9743,
+                    0.9379,
+                    0.9586,
+                    0.9206
+                  ],
+                  "state": "unstable"
+                },
+                "agg_tok_s": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 1777.13,
+                  "ours_max_over_min": 1.0119,
+                  "theirs_median": 1428.56,
+                  "theirs_max_over_min": 1.2016,
+                  "median_ratio": 0.8034,
+                  "interval": [
+                    0.7347,
+                    0.8396
+                  ],
+                  "paired_ratios": [
+                    0.7107,
+                    0.7915,
+                    0.7347,
+                    0.7904,
+                    0.8396,
+                    0.8448,
+                    0.8233,
+                    0.8228,
+                    0.8034
+                  ],
+                  "state": "unstable"
+                }
+              }
+            },
+            "code": {
+              "B=1": {
+                "tpot_ms": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 1.73,
+                  "ours_max_over_min": 1.0023,
+                  "theirs_median": 1.642,
+                  "theirs_max_over_min": 1.1108,
+                  "median_ratio": 1.0542,
+                  "interval": [
+                    0.9791,
+                    1.0574
+                  ],
+                  "paired_ratios": [
+                    0.952,
+                    1.0549,
+                    0.9791,
+                    1.053,
+                    1.0594,
+                    1.0561,
+                    1.0542,
+                    1.0574,
+                    1.0159
+                  ],
+                  "state": "unstable"
+                },
+                "agg_tok_s": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 536.71,
+                  "ours_max_over_min": 1.0031,
+                  "theirs_median": 494.83,
+                  "theirs_max_over_min": 1.0863,
+                  "median_ratio": 0.9219,
+                  "interval": [
+                    0.8711,
+                    0.9247
+                  ],
+                  "paired_ratios": [
+                    0.8509,
+                    0.9259,
+                    0.8711,
+                    0.9247,
+                    0.9232,
+                    0.922,
+                    0.9219,
+                    0.9181,
+                    0.8881
+                  ],
+                  "state": "unstable"
+                }
+              },
+              "B=8": {
+                "tpot_ms": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 3.934,
+                  "ours_max_over_min": 1.0048,
+                  "theirs_median": 4.053,
+                  "theirs_max_over_min": 1.1733,
+                  "median_ratio": 0.9715,
+                  "interval": [
+                    0.9166,
+                    0.9845
+                  ],
+                  "paired_ratios": [
+                    0.9166,
+                    0.9894,
+                    0.8431,
+                    0.983,
+                    0.9706,
+                    0.9554,
+                    0.9845,
+                    0.9806,
+                    0.9715
+                  ],
+                  "state": "unstable"
+                },
+                "agg_tok_s": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 1847.12,
+                  "ours_max_over_min": 1.014,
+                  "theirs_median": 1532.27,
+                  "theirs_max_over_min": 1.1711,
+                  "median_ratio": 0.831,
+                  "interval": [
+                    0.8048,
+                    0.8788
+                  ],
+                  "paired_ratios": [
+                    0.8048,
+                    0.8173,
+                    0.7485,
+                    0.8815,
+                    0.8443,
+                    0.8418,
+                    0.8081,
+                    0.8788,
+                    0.831
+                  ],
+                  "state": "unstable"
+                }
+              }
+            },
+            "structured": {
+              "B=1": {
+                "tpot_ms": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 1.043,
+                  "ours_max_over_min": 1.0019,
+                  "theirs_median": 1.03,
+                  "theirs_max_over_min": 1.0926,
+                  "median_ratio": 1.0126,
+                  "interval": [
+                    0.9886,
+                    1.0146
+                  ],
+                  "paired_ratios": [
+                    1.0048,
+                    1.0166,
+                    0.9313,
+                    1.0136,
+                    0.9962,
+                    1.0136,
+                    1.0126,
+                    1.0146,
+                    0.9886
+                  ],
+                  "state": "unstable"
+                },
+                "agg_tok_s": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 756.62,
+                  "ours_max_over_min": 1.0088,
+                  "theirs_median": 733.95,
+                  "theirs_max_over_min": 1.0688,
+                  "median_ratio": 0.9668,
+                  "interval": [
+                    0.9512,
+                    0.9758
+                  ],
+                  "paired_ratios": [
+                    0.9611,
+                    0.981,
+                    0.9196,
+                    0.9721,
+                    0.9668,
+                    0.9663,
+                    0.9727,
+                    0.9758,
+                    0.9512
+                  ],
+                  "state": "unstable"
+                }
+              },
+              "B=8": {
+                "tpot_ms": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 2.184,
+                  "ours_max_over_min": 1.0051,
+                  "theirs_median": 2.03,
+                  "theirs_max_over_min": 1.1226,
+                  "median_ratio": 1.0739,
+                  "interval": [
+                    1.0303,
+                    1.0904
+                  ],
+                  "paired_ratios": [
+                    1.0303,
+                    1.0901,
+                    0.971,
+                    1.0904,
+                    1.0739,
+                    1.0951,
+                    1.0663,
+                    1.0845,
+                    1.053
+                  ],
+                  "state": "unstable"
+                },
+                "agg_tok_s": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 3003.84,
+                  "ours_max_over_min": 1.0161,
+                  "theirs_median": 2088.13,
+                  "theirs_max_over_min": 1.0634,
+                  "median_ratio": 0.6958,
+                  "interval": [
+                    0.664,
+                    0.7032
+                  ],
+                  "paired_ratios": [
+                    0.7115,
+                    0.7025,
+                    0.6636,
+                    0.7019,
+                    0.6873,
+                    0.6958,
+                    0.664,
+                    0.6952,
+                    0.7032
+                  ],
+                  "state": "unstable"
+                }
+              }
+            }
+          }
+        }
+      },
+      "pro6000_b64_probe": null
+    },
+    "qwen38": {
+      "stage": "qwen38",
+      "card": "rtx5090",
+      "rounds": 9,
+      "utc": "2026-12-29T22:28:07Z",
+      "boot_errors": {},
+      "invariance": {
+        "b1_vs_b8_off": {
+          "axis": "b1_vs_b8_off",
+          "label_a": "hive_off_b1",
+          "label_b": "hive_off_b8",
+          "combined_sha_a": "1139fd2b5aec072732f39ff840857b04893279a529f8f639c8f60845b11c8d5f",
+          "combined_sha_b": "1139fd2b5aec072732f39ff840857b04893279a529f8f639c8f60845b11c8d5f",
+          "request_pairs": 36,
+          "request_mismatches": 0,
+          "token_position_pairs": 2304,
+          "token_position_mismatches": 0,
+          "exact_match": true,
+          "first_diffs": [],
+          "utc": "2026-12-29T21:55:19Z"
+        },
+        "off_vs_best_spec_b1": {
+          "axis": "off_vs_best_spec_b1",
+          "label_a": "hive_off_b1",
+          "label_b": "hive_best_b1",
+          "combined_sha_a": "1139fd2b5aec072732f39ff840857b04893279a529f8f639c8f60845b11c8d5f",
+          "combined_sha_b": "1139fd2b5aec072732f39ff840857b04893279a529f8f639c8f60845b11c8d5f",
+          "request_pairs": 36,
+          "request_mismatches": 0,
+          "token_position_pairs": 2304,
+          "token_position_mismatches": 0,
+          "exact_match": true,
+          "first_diffs": [],
+          "utc": "2026-12-29T21:55:19Z"
+        }
+      },
+      "bands_v2_state_counts": {
+        "ahead": 22,
+        "tie": 1,
+        "behind": 2,
+        "unresolved": 0,
+        "unstable": 1
+      },
+      "banded_comparisons": {
+        "off_vs_off": {
+          "basalt_off": {
+            "ttft_2k_ms": {
+              "schema": "cocoon-gates/bands-2",
+              "rounds": 9,
+              "ours_median": 192.57,
+              "ours_max_over_min": 1.0066,
+              "theirs_median": 194.86,
+              "theirs_max_over_min": 1.0097,
+              "median_ratio": 0.987,
+              "interval": [
+                0.9838,
+                0.9909
+              ],
+              "paired_ratios": [
+                0.9855,
+                0.9862,
+                0.9939,
+                0.9838,
+                0.9907,
+                0.987,
+                0.9891,
+                0.9835,
+                0.9909
+              ],
+              "state": "tie"
+            },
+            "prose": {
+              "B=1": {
+                "tpot_ms": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 10.022,
+                  "ours_max_over_min": 1.0003,
+                  "theirs_median": 10.389,
+                  "theirs_max_over_min": 1.0084,
+                  "median_ratio": 0.9648,
+                  "interval": [
+                    0.96,
+                    0.9659
+                  ],
+                  "paired_ratios": [
+                    0.9652,
+                    0.9582,
+                    0.965,
+                    0.96,
+                    0.9663,
+                    0.96,
+                    0.9659,
+                    0.9602,
+                    0.9648
+                  ],
+                  "state": "ahead"
+                },
+                "agg_tok_s": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 98.58,
+                  "ours_max_over_min": 1.0005,
+                  "theirs_median": 92.0,
+                  "theirs_max_over_min": 1.008,
+                  "median_ratio": 0.9334,
+                  "interval": [
+                    0.9285,
+                    0.934
+                  ],
+                  "paired_ratios": [
+                    0.9334,
+                    0.927,
+                    0.9335,
+                    0.9285,
+                    0.9345,
+                    0.9287,
+                    0.934,
+                    0.9286,
+                    0.9335
+                  ],
+                  "state": "ahead"
+                }
+              },
+              "B=8": {
+                "tpot_ms": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 11.373,
+                  "ours_max_over_min": 1.0018,
+                  "theirs_median": 13.164,
+                  "theirs_max_over_min": 1.0073,
+                  "median_ratio": 0.8635,
+                  "interval": [
+                    0.862,
+                    0.8651
+                  ],
+                  "paired_ratios": [
+                    0.8635,
+                    0.8609,
+                    0.8651,
+                    0.862,
+                    0.8657,
+                    0.8623,
+                    0.8647,
+                    0.8626,
+                    0.8645
+                  ],
+                  "state": "ahead"
+                },
+                "agg_tok_s": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 683.14,
+                  "ours_max_over_min": 1.0023,
+                  "theirs_median": 461.61,
+                  "theirs_max_over_min": 1.0145,
+                  "median_ratio": 0.6759,
+                  "interval": [
+                    0.6703,
+                    0.6777
+                  ],
+                  "paired_ratios": [
+                    0.6754,
+                    0.6693,
+                    0.6779,
+                    0.6709,
+                    0.6774,
+                    0.6703,
+                    0.6777,
+                    0.6759,
+                    0.6777
+                  ],
+                  "state": "ahead"
+                }
+              }
+            },
+            "code": {
+              "B=1": {
+                "tpot_ms": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 10.023,
+                  "ours_max_over_min": 1.0008,
+                  "theirs_median": 10.414,
+                  "theirs_max_over_min": 1.0096,
+                  "median_ratio": 0.963,
+                  "interval": [
+                    0.9568,
+                    0.9641
+                  ],
+                  "paired_ratios": [
+                    0.9633,
+                    0.9553,
+                    0.963,
+                    0.9589,
+                    0.9641,
+                    0.9568,
+                    0.9641,
+                    0.9592,
+                    0.9638
+                  ],
+                  "state": "ahead"
+                },
+                "agg_tok_s": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 98.56,
+                  "ours_max_over_min": 1.001,
+                  "theirs_median": 91.68,
+                  "theirs_max_over_min": 1.0096,
+                  "median_ratio": 0.9304,
+                  "interval": [
+                    0.9248,
+                    0.9314
+                  ],
+                  "paired_ratios": [
+                    0.9304,
+                    0.9232,
+                    0.9306,
+                    0.9268,
+                    0.9315,
+                    0.9248,
+                    0.9313,
+                    0.9269,
+                    0.9314
+                  ],
+                  "state": "ahead"
+                }
+              },
+              "B=8": {
+                "tpot_ms": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 11.381,
+                  "ours_max_over_min": 1.0015,
+                  "theirs_median": 13.152,
+                  "theirs_max_over_min": 1.0093,
+                  "median_ratio": 0.8647,
+                  "interval": [
+                    0.8627,
+                    0.8659
+                  ],
+                  "paired_ratios": [
+                    0.8657,
+                    0.8631,
+                    0.8651,
+                    0.8641,
+                    0.8671,
+                    0.8627,
+                    0.8647,
+                    0.8602,
+                    0.8659
+                  ],
+                  "state": "ahead"
+                },
+                "agg_tok_s": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 682.91,
+                  "ours_max_over_min": 1.0022,
+                  "theirs_median": 461.34,
+                  "theirs_max_over_min": 1.0086,
+                  "median_ratio": 0.6757,
+                  "interval": [
+                    0.6732,
+                    0.6782
+                  ],
+                  "paired_ratios": [
+                    0.6782,
+                    0.6757,
+                    0.6784,
+                    0.6771,
+                    0.6732,
+                    0.6754,
+                    0.6771,
+                    0.6735,
+                    0.6729
+                  ],
+                  "state": "ahead"
+                }
+              }
+            },
+            "structured": {
+              "B=1": {
+                "tpot_ms": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 10.033,
+                  "ours_max_over_min": 1.0015,
+                  "theirs_median": 10.453,
+                  "theirs_max_over_min": 1.011,
+                  "median_ratio": 0.9588,
+                  "interval": [
+                    0.9548,
+                    0.9612
+                  ],
+                  "paired_ratios": [
+                    0.9588,
+                    0.9525,
+                    0.9606,
+                    0.9548,
+                    0.9612,
+                    0.9565,
+                    0.9629,
+                    0.9556,
+                    0.9604
+                  ],
+                  "state": "ahead"
+                },
+                "agg_tok_s": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 98.45,
+                  "ours_max_over_min": 1.0015,
+                  "theirs_median": 91.9,
+                  "theirs_max_over_min": 1.0103,
+                  "median_ratio": 0.9325,
+                  "interval": [
+                    0.9286,
+                    0.9351
+                  ],
+                  "paired_ratios": [
+                    0.9325,
+                    0.9266,
+                    0.9345,
+                    0.929,
+                    0.9351,
+                    0.9305,
+                    0.9358,
+                    0.9286,
+                    0.9345
+                  ],
+                  "state": "ahead"
+                }
+              },
+              "B=8": {
+                "tpot_ms": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 11.387,
+                  "ours_max_over_min": 1.0015,
+                  "theirs_median": 13.053,
+                  "theirs_max_over_min": 1.0065,
+                  "median_ratio": 0.8717,
+                  "interval": [
+                    0.8699,
+                    0.8733
+                  ],
+                  "paired_ratios": [
+                    0.8723,
+                    0.8699,
+                    0.8731,
+                    0.8699,
+                    0.8737,
+                    0.8702,
+                    0.8717,
+                    0.869,
+                    0.8733
+                  ],
+                  "state": "ahead"
+                },
+                "agg_tok_s": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 679.07,
+                  "ours_max_over_min": 1.0023,
+                  "theirs_median": 486.45,
+                  "theirs_max_over_min": 1.022,
+                  "median_ratio": 0.7161,
+                  "interval": [
+                    0.7139,
+                    0.7174
+                  ],
+                  "paired_ratios": [
+                    0.7159,
+                    0.7174,
+                    0.7171,
+                    0.7142,
+                    0.7173,
+                    0.7038,
+                    0.7161,
+                    0.7139,
+                    0.7196
+                  ],
+                  "state": "ahead"
+                }
+              }
+            }
+          }
+        },
+        "best_vs_best": {
+          "basalt_best": {
+            "ttft_2k_ms": {
+              "schema": "cocoon-gates/bands-2",
+              "rounds": 9,
+              "ours_median": 193.2,
+              "ours_max_over_min": 1.0091,
+              "theirs_median": 199.54,
+              "theirs_max_over_min": 1.0055,
+              "median_ratio": 0.969,
+              "interval": [
+                0.9671,
+                0.9723
+              ],
+              "paired_ratios": [
+                0.9644,
+                0.9733,
+                0.9723,
+                0.9671,
+                0.9697,
+                0.9686,
+                0.969,
+                0.9713,
+                0.9687
+              ],
+              "state": "ahead"
+            },
+            "prose": {
+              "B=1": {
+                "tpot_ms": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 3.731,
+                  "ours_max_over_min": 1.0046,
+                  "theirs_median": 3.553,
+                  "theirs_max_over_min": 1.0037,
+                  "median_ratio": 1.05,
+                  "interval": [
+                    1.0492,
+                    1.0515
+                  ],
+                  "paired_ratios": [
+                    1.0467,
+                    1.05,
+                    1.0524,
+                    1.0501,
+                    1.0513,
+                    1.0498,
+                    1.0499,
+                    1.0515,
+                    1.0492
+                  ],
+                  "state": "behind"
+                },
+                "agg_tok_s": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 256.31,
+                  "ours_max_over_min": 1.0047,
+                  "theirs_median": 244.04,
+                  "theirs_max_over_min": 1.0036,
+                  "median_ratio": 0.9519,
+                  "interval": [
+                    0.9506,
+                    0.953
+                  ],
+                  "paired_ratios": [
+                    0.949,
+                    0.9519,
+                    0.954,
+                    0.9526,
+                    0.9522,
+                    0.9518,
+                    0.9506,
+                    0.953,
+                    0.9517
+                  ],
+                  "state": "ahead"
+                }
+              },
+              "B=8": {
+                "tpot_ms": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 7.814,
+                  "ours_max_over_min": 1.0081,
+                  "theirs_median": 9.191,
+                  "theirs_max_over_min": 1.0662,
+                  "median_ratio": 0.8513,
+                  "interval": [
+                    0.831,
+                    0.8622
+                  ],
+                  "paired_ratios": [
+                    0.8629,
+                    0.85,
+                    0.831,
+                    0.8525,
+                    0.8619,
+                    0.8494,
+                    0.8513,
+                    0.8128,
+                    0.8622
+                  ],
+                  "state": "unstable"
+                },
+                "agg_tok_s": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 825.17,
+                  "ours_max_over_min": 1.0051,
+                  "theirs_median": 590.5,
+                  "theirs_max_over_min": 1.0417,
+                  "median_ratio": 0.7149,
+                  "interval": [
+                    0.7123,
+                    0.7255
+                  ],
+                  "paired_ratios": [
+                    0.7036,
+                    0.7123,
+                    0.719,
+                    0.7149,
+                    0.7209,
+                    0.713,
+                    0.7149,
+                    0.7255,
+                    0.7335
+                  ],
+                  "state": "ahead"
+                }
+              }
+            },
+            "code": {
+              "B=1": {
+                "tpot_ms": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 3.699,
+                  "ours_max_over_min": 1.0022,
+                  "theirs_median": 3.996,
+                  "theirs_max_over_min": 1.003,
+                  "median_ratio": 0.9253,
+                  "interval": [
+                    0.9243,
+                    0.9266
+                  ],
+                  "paired_ratios": [
+                    0.9249,
+                    0.9253,
+                    0.9243,
+                    0.9268,
+                    0.9236,
+                    0.9259,
+                    0.9254,
+                    0.9251,
+                    0.9266
+                  ],
+                  "state": "ahead"
+                },
+                "agg_tok_s": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 258.45,
+                  "ours_max_over_min": 1.003,
+                  "theirs_median": 220.18,
+                  "theirs_max_over_min": 1.0038,
+                  "median_ratio": 0.8516,
+                  "interval": [
+                    0.851,
+                    0.8531
+                  ],
+                  "paired_ratios": [
+                    0.8516,
+                    0.8518,
+                    0.851,
+                    0.8531,
+                    0.8507,
+                    0.8523,
+                    0.8511,
+                    0.8514,
+                    0.8533
+                  ],
+                  "state": "ahead"
+                }
+              },
+              "B=8": {
+                "tpot_ms": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 7.484,
+                  "ours_max_over_min": 1.0165,
+                  "theirs_median": 9.979,
+                  "theirs_max_over_min": 1.0429,
+                  "median_ratio": 0.7525,
+                  "interval": [
+                    0.7296,
+                    0.7561
+                  ],
+                  "paired_ratios": [
+                    0.7525,
+                    0.7533,
+                    0.7261,
+                    0.7602,
+                    0.7468,
+                    0.7544,
+                    0.7296,
+                    0.7326,
+                    0.7561
+                  ],
+                  "state": "ahead"
+                },
+                "agg_tok_s": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 857.14,
+                  "ours_max_over_min": 1.0081,
+                  "theirs_median": 557.23,
+                  "theirs_max_over_min": 1.021,
+                  "median_ratio": 0.6506,
+                  "interval": [
+                    0.6468,
+                    0.6529
+                  ],
+                  "paired_ratios": [
+                    0.6515,
+                    0.646,
+                    0.6468,
+                    0.6522,
+                    0.6506,
+                    0.6584,
+                    0.6473,
+                    0.6499,
+                    0.6529
+                  ],
+                  "state": "ahead"
+                }
+              }
+            },
+            "structured": {
+              "B=1": {
+                "tpot_ms": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 1.984,
+                  "ours_max_over_min": 1.003,
+                  "theirs_median": 1.757,
+                  "theirs_max_over_min": 1.0086,
+                  "median_ratio": 1.1286,
+                  "interval": [
+                    1.1266,
+                    1.1318
+                  ],
+                  "paired_ratios": [
+                    1.1288,
+                    1.1277,
+                    1.1286,
+                    1.1286,
+                    1.1304,
+                    1.1318,
+                    1.1326,
+                    1.1266,
+                    1.1246
+                  ],
+                  "state": "behind"
+                },
+                "agg_tok_s": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 460.59,
+                  "ours_max_over_min": 1.004,
+                  "theirs_median": 443.56,
+                  "theirs_max_over_min": 1.0077,
+                  "median_ratio": 0.963,
+                  "interval": [
+                    0.9609,
+                    0.9652
+                  ],
+                  "paired_ratios": [
+                    0.9617,
+                    0.9606,
+                    0.9653,
+                    0.963,
+                    0.9651,
+                    0.9652,
+                    0.9649,
+                    0.9619,
+                    0.9609
+                  ],
+                  "state": "ahead"
+                }
+              },
+              "B=8": {
+                "tpot_ms": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 5.399,
+                  "ours_max_over_min": 1.0072,
+                  "theirs_median": 6.904,
+                  "theirs_max_over_min": 1.044,
+                  "median_ratio": 0.782,
+                  "interval": [
+                    0.7643,
+                    0.7942
+                  ],
+                  "paired_ratios": [
+                    0.7775,
+                    0.7643,
+                    0.782,
+                    0.7942,
+                    0.7653,
+                    0.7875,
+                    0.7904,
+                    0.7959,
+                    0.7631
+                  ],
+                  "state": "ahead"
+                },
+                "agg_tok_s": {
+                  "schema": "cocoon-gates/bands-2",
+                  "rounds": 9,
+                  "ours_median": 1143.01,
+                  "ours_max_over_min": 1.0068,
+                  "theirs_median": 755.03,
+                  "theirs_max_over_min": 1.0185,
+                  "median_ratio": 0.6605,
+                  "interval": [
+                    0.6553,
+                    0.6653
+                  ],
+                  "paired_ratios": [
+                    0.6605,
+                    0.6601,
+                    0.6553,
+                    0.6563,
+                    0.6653,
+                    0.6671,
+                    0.6549,
+                    0.6641,
+                    0.6632
+                  ],
+                  "state": "ahead"
+                }
+              }
+            }
+          }
+        }
+      },
+      "pro6000_b64_probe": null
+    }
+  }
+}

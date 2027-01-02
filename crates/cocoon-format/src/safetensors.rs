@@ -316,24 +316,30 @@ impl SafeTensorsFile {
                 if raw.len() != numel * 2 {
                     return Err(FormatError::InvalidShape("bf16 byte length mismatch".into()));
                 }
-                raw.chunks_exact(2)
-                    .map(|c| u16::from_le_bytes([c[0], c[1]]))
+                raw.as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|c| u16::from_le_bytes(*c))
                     .collect()
             }
             SafeDtype::F16 => {
                 if raw.len() != numel * 2 {
                     return Err(FormatError::InvalidShape("f16 byte length mismatch".into()));
                 }
-                raw.chunks_exact(2)
-                    .map(|c| f32_to_bf16(f16_to_f32(u16::from_le_bytes([c[0], c[1]]))))
+                raw.as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|c| f32_to_bf16(f16_to_f32(u16::from_le_bytes(*c))))
                     .collect()
             }
             SafeDtype::F32 => {
                 if raw.len() != numel * 4 {
                     return Err(FormatError::InvalidShape("f32 byte length mismatch".into()));
                 }
-                raw.chunks_exact(4)
-                    .map(|c| f32_to_bf16(f32::from_le_bytes([c[0], c[1], c[2], c[3]])))
+                raw.as_chunks::<4>()
+                    .0
+                    .iter()
+                    .map(|c| f32_to_bf16(f32::from_le_bytes(*c)))
                     .collect()
             }
             other => {

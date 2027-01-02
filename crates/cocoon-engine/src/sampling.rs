@@ -17,12 +17,23 @@ pub struct SampleSpec {
     pub top_p: f32,
     /// Top-k cutoff (`0` disables).
     pub top_k: usize,
+    /// Min-p threshold relative to the top token probability (`0.0` disables; `(0.0, 1.0]`).
+    pub min_p: f32,
+    /// OpenAI presence penalty subtracted once per previously emitted token (`0.0` disables).
+    pub presence_penalty: f32,
+    /// OpenAI frequency penalty subtracted per occurrence of previously emitted tokens (`0.0` disables).
+    pub frequency_penalty: f32,
+    /// Repetition penalty (`1.0` disables; `> 1.0` discourages repeats).
+    pub repetition_penalty: f32,
     /// Per-request deterministic PRNG seed.
     pub seed: u64,
     /// Return selected token's exact logprob (`logprobs: true`).
     pub want_logprobs: bool,
     /// Number of top alternative token logprobs to return (`0..=20`, OpenAI `top_logprobs`).
     pub top_logprobs: usize,
+    /// Optional registered [`LogitConstraintGuard`] handle (`0` = none) carrying `logit_bias`,
+    /// per-sequence emitted token counts, and/or [`cocoon_grammar::JsonGrammarState`].
+    pub logit_proc_id: u64,
 }
 
 impl Default for SampleSpec {
@@ -31,20 +42,38 @@ impl Default for SampleSpec {
             temperature: 0.0,
             top_p: 1.0,
             top_k: 0,
+            min_p: 0.0,
+            presence_penalty: 0.0,
+            frequency_penalty: 0.0,
+            repetition_penalty: 1.0,
             seed: 42,
             want_logprobs: false,
             top_logprobs: 0,
+            logit_proc_id: 0,
         }
     }
 }
 
 impl SampleSpec {
-    /// True when the GPU must run `q4_logits_lse_filter_f32` (sampling or logprobs requested).
-    /// When false (`temperature <= 0 && !want_logprobs && top_logprobs == 0`), engines stay on
-    /// the zero-overhead pure-argmax fast path!
+    /// True when per-sequence logit transforms (`logit_bias`, penalties, or `response_format`
+    /// JSON/JSON-Schema grammar masking) require full-row logit processing.
+    #[inline]
+    pub fn has_logit_transforms(&self) -> bool {
+        self.logit_proc_id != 0
+            || self.presence_penalty != 0.0
+            || self.frequency_penalty != 0.0
+            || (self.repetition_penalty - 1.0).abs() > 1e-6
+    }
+
+    /// True when the GPU must run `q4_logits_lse_filter_f32` (sampling, logprobs, or logit transforms).
+    /// When false (`temperature <= 0 && !want_logprobs && top_logprobs == 0 && !has_logit_transforms()`),
+    /// engines stay on the zero-overhead pure-argmax fast path!
     #[inline]
     pub fn needs_lse(&self) -> bool {
-        self.temperature > 0.0 || self.want_logprobs || self.top_logprobs > 0
+        self.temperature > 0.0
+            || self.want_logprobs
+            || self.top_logprobs > 0
+            || self.has_logit_transforms()
     }
 
     /// Logit margin below `max_logit` to keep in the GPU candidate filter kernel.
@@ -207,6 +236,166 @@ pub fn deterministic_u01(seed: u64, step_idx: u64) -> f64 {
     ((h >> 11) as f64) * (1.0 / ((1u64 << 53) as f64))
 }
 
+/// Derive a deterministic per-choice seed for OpenAI `n > 1` completions.
+/// Choice `0` preserves `base_seed` verbatim so `n = 1` and choice `0` of `n > 1` are bit-identical.
+#[inline]
+pub fn derive_choice_seed(base_seed: u64, choice_idx: usize) -> u64 {
+    if choice_idx == 0 {
+        base_seed
+    } else {
+        let mix = (choice_idx as u64)
+            .wrapping_mul(0x9E37_79B9_7F4A_7C15)
+            .wrapping_add(0xBF58_476D_1CE4_E5B9);
+        splitmix64(base_seed ^ mix)
+    }
+}
+
+/// Per-sequence deterministic logit constraints (`logit_bias`, emitted token counts for penalties,
+/// and optional `response_format` JSON / JSON-Schema DFA grammar).
+#[derive(Debug, Clone, Default)]
+pub struct SequenceLogitConstraints {
+    pub logit_bias: Vec<(u32, f32)>,
+    pub seen_counts: std::collections::HashMap<u32, u32>,
+    pub grammar: Option<cocoon_grammar::JsonGrammarState>,
+}
+
+impl SequenceLogitConstraints {
+    pub fn new(
+        mut logit_bias: Vec<(u32, f32)>,
+        prompt_tokens_for_rep: Option<&[u32]>,
+        grammar: Option<cocoon_grammar::JsonGrammarState>,
+    ) -> Self {
+        logit_bias.sort_unstable_by_key(|&(tid, _)| tid);
+        let mut seen_counts = std::collections::HashMap::new();
+        if let Some(ptoks) = prompt_tokens_for_rep {
+            for &t in ptoks {
+                *seen_counts.entry(t).or_insert(0) += 1;
+            }
+        }
+        Self {
+            logit_bias,
+            seen_counts,
+            grammar,
+        }
+    }
+
+    /// Record one emitted token into `seen_counts` and advance any active JSON grammar state.
+    pub fn record_emitted(&mut self, token_id: u32) {
+        *self.seen_counts.entry(token_id).or_insert(0) += 1;
+        if let Some(ref mut g) = self.grammar {
+            g.advance_token(token_id);
+        }
+    }
+}
+
+/// Apply per-sequence penalties, `logit_bias`, and JSON/JSON-Schema grammar mask in canonical
+/// order (`repetition_penalty -> presence/frequency_penalty -> logit_bias -> grammar mask`).
+/// 100% row-independent (`B=1 == B=N` exact `0-ULP` batch invariance).
+pub fn apply_logit_constraints(
+    logits: &mut [f32],
+    spec: SampleSpec,
+    c: &SequenceLogitConstraints,
+) {
+    let rp = spec.repetition_penalty;
+    let has_rp = rp.is_finite() && rp > 0.0 && (rp - 1.0).abs() > 1e-6;
+    let pp = spec.presence_penalty;
+    let fp = spec.frequency_penalty;
+    let has_pf = (pp.is_finite() && pp != 0.0) || (fp.is_finite() && fp != 0.0);
+    if has_rp || has_pf {
+        for (&tid, &cnt) in &c.seen_counts {
+            if cnt == 0 {
+                continue;
+            }
+            if let Some(slot) = logits.get_mut(tid as usize) {
+                if slot.is_finite() {
+                    if has_rp {
+                        if *slot > 0.0 {
+                            *slot /= rp;
+                        } else {
+                            *slot *= rp;
+                        }
+                    }
+                    if has_pf {
+                        *slot -= pp + fp * (cnt as f32);
+                    }
+                }
+            }
+        }
+    }
+    for &(tid, bias) in &c.logit_bias {
+        if bias.is_finite() {
+            if let Some(slot) = logits.get_mut(tid as usize) {
+                if slot.is_finite() {
+                    *slot += bias;
+                }
+            }
+        }
+    }
+    if let Some(ref g) = c.grammar {
+        g.apply_logit_mask(logits);
+    }
+}
+
+static NEXT_LOGIT_PROC_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+static LOGIT_PROC_REGISTRY: std::sync::OnceLock<
+    std::sync::Mutex<std::collections::HashMap<u64, SequenceLogitConstraints>>,
+> = std::sync::OnceLock::new();
+
+fn logit_proc_registry(
+) -> &'static std::sync::Mutex<std::collections::HashMap<u64, SequenceLogitConstraints>> {
+    LOGIT_PROC_REGISTRY.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
+}
+
+/// RAII handle owning one [`SequenceLogitConstraints`] slot in the global constraint registry.
+/// Unregisters automatically on drop so disconnected or failed requests never leak memory.
+#[derive(Debug)]
+pub struct LogitConstraintGuard {
+    id: u64,
+}
+
+impl LogitConstraintGuard {
+    pub fn register(constraints: SequenceLogitConstraints) -> Self {
+        let id = NEXT_LOGIT_PROC_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let mut reg = logit_proc_registry().lock().unwrap_or_else(|e| e.into_inner());
+        reg.insert(id, constraints);
+        Self { id }
+    }
+
+    #[inline]
+    pub fn id(&self) -> u64 {
+        self.id
+    }
+}
+
+impl Drop for LogitConstraintGuard {
+    fn drop(&mut self) {
+        if self.id != 0 {
+            let mut reg = logit_proc_registry().lock().unwrap_or_else(|e| e.into_inner());
+            reg.remove(&self.id);
+        }
+    }
+}
+
+fn apply_registered_constraints(id: u64, spec: SampleSpec, logits: &mut [f32]) {
+    if id == 0 {
+        return;
+    }
+    let reg = logit_proc_registry().lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(c) = reg.get(&id) {
+        apply_logit_constraints(logits, spec, c);
+    }
+}
+
+fn record_registered_emitted_token(id: u64, token_id: u32) {
+    if id == 0 {
+        return;
+    }
+    let mut reg = logit_proc_registry().lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(c) = reg.get_mut(&id) {
+        c.record_emitted(token_id);
+    }
+}
+
 /// Sample one token and compute exact `T=1.0` logprobs from pre-filtered GPU candidates +
 /// exact full-vocab `max_logit`, `sum_exp_t1`, and `sum_exp_t`.
 ///
@@ -289,15 +478,37 @@ pub fn sample_from_candidates(
         return None;
     }
 
+    // Min-p filtering: keep tokens with p_i >= min_p * p_max (equiv. w_i >= min_p * w_max).
+    let mut min_p_len = weights.len();
+    if spec.min_p > 0.0 && spec.min_p <= 1.0 && !weights.is_empty() {
+        let w_thresh = (spec.min_p as f64) * weights[0].0;
+        // If the smallest retained candidate is still above w_thresh and top_k == 0,
+        // the GPU filter window may have cut off valid min_p tokens -> fall back to full row.
+        if spec.top_k == 0 && weights.last().is_some_and(|last| last.0 >= w_thresh) && sum_w < denom_full * 0.999999 {
+            return None;
+        }
+        min_p_len = weights.iter().take_while(|&&(w, _, _)| w >= w_thresh).count().max(1);
+    }
+    let active_weights = &weights[..min_p_len];
+    let active_sum_w: f64 = if min_p_len == weights.len() {
+        sum_w
+    } else {
+        active_weights.iter().map(|&(w, _, _)| w).sum()
+    };
+
     // Nucleus (top_p) truncation over sorted probabilities
-    let mut keep_n = weights.len();
-    let mut keep_sum = sum_w;
+    let mut keep_n = active_weights.len();
+    let mut keep_sum = active_sum_w;
     if spec.top_p > 0.0 && spec.top_p < 1.0 {
-        let base_denom = if spec.top_k > 0 { sum_w } else { denom_full };
+        let base_denom = if spec.top_k > 0 || min_p_len < weights.len() {
+            active_sum_w
+        } else {
+            denom_full
+        };
         let target = (spec.top_p as f64) * base_denom;
         let mut cum = 0.0f64;
         keep_n = 0;
-        for &(w, _, _) in &weights {
+        for &(w, _, _) in active_weights {
             cum += w;
             keep_n += 1;
             if cum >= target {
@@ -310,9 +521,9 @@ pub fn sample_from_candidates(
 
     let u = deterministic_u01(spec.seed, step_idx) * keep_sum;
     let mut acc = 0.0f64;
-    let mut chosen_tid = weights[0].1;
-    let mut chosen_logit = weights[0].2;
-    for &(w, tid, l) in &weights[..keep_n] {
+    let mut chosen_tid = active_weights[0].1;
+    let mut chosen_logit = active_weights[0].2;
+    for &(w, tid, l) in &active_weights[..keep_n] {
         acc += w;
         chosen_tid = tid;
         chosen_logit = l;
@@ -456,14 +667,30 @@ pub fn sample_from_full_logits_with_lse(
         sum_w += w;
         weights.push((w, tid, l));
     }
+    if weights.is_empty() {
+        return SampledToken::greedy_only(best_tid);
+    }
 
-    let mut keep_n = weights.len();
-    let mut keep_sum = sum_w;
+    // Min-p filtering: keep tokens with p_i >= min_p * p_max.
+    let mut min_p_len = weights.len();
+    if spec.min_p > 0.0 && spec.min_p <= 1.0 {
+        let w_thresh = (spec.min_p as f64) * weights[0].0;
+        min_p_len = weights.iter().take_while(|&&(w, _, _)| w >= w_thresh).count().max(1);
+    }
+    let active_weights = &weights[..min_p_len];
+    let active_sum_w: f64 = if min_p_len == weights.len() {
+        sum_w
+    } else {
+        active_weights.iter().map(|&(w, _, _)| w).sum()
+    };
+
+    let mut keep_n = active_weights.len();
+    let mut keep_sum = active_sum_w;
     if spec.top_p > 0.0 && spec.top_p < 1.0 {
-        let target = (spec.top_p as f64) * sum_w;
+        let target = (spec.top_p as f64) * active_sum_w;
         let mut cum = 0.0f64;
         keep_n = 0;
-        for &(w, _, _) in &weights {
+        for &(w, _, _) in active_weights {
             cum += w;
             keep_n += 1;
             if cum >= target {
@@ -476,9 +703,9 @@ pub fn sample_from_full_logits_with_lse(
 
     let u = deterministic_u01(spec.seed, step_idx) * keep_sum;
     let mut acc = 0.0f64;
-    let mut chosen_tid = weights[0].1;
-    let mut chosen_logit = weights[0].2;
-    for &(w, tid, l) in &weights[..keep_n] {
+    let mut chosen_tid = active_weights[0].1;
+    let mut chosen_logit = active_weights[0].2;
+    for &(w, tid, l) in &active_weights[..keep_n] {
         acc += w;
         chosen_tid = tid;
         chosen_logit = l;
@@ -710,6 +937,21 @@ impl GpuLogitsSampler {
             };
 
             let spec = specs[row];
+            // Constrained row (response_format JSON/JSON-Schema, logit_bias, or penalties):
+            // download exact row logits, apply deterministic 0-ULP transforms in canonical order,
+            // sample on full transformed distribution, and advance state (0-ULP B=1 == B=N).
+            if spec.has_logit_transforms() {
+                if full_row_buf.len() != vocab {
+                    full_row_buf.resize(vocab, 0.0);
+                }
+                let row_ptr = d_logits + (row * vocab * 4) as u64;
+                nv.drv.download(row_ptr, &mut full_row_buf)?;
+                apply_registered_constraints(spec.logit_proc_id, spec, &mut full_row_buf);
+                let tok = sample_from_full_logits_with_lse(&full_row_buf, spec, step_idxs[row], None);
+                record_registered_emitted_token(spec.logit_proc_id, tok.token_id);
+                out.push(tok);
+                continue;
+            }
             // Fast path: greedy with optional logprob and no top_logprobs needs zero candidates.
             if spec.temperature <= 0.0 && (!spec.want_logprobs || spec.top_logprobs == 0) && max_v.is_finite() {
                 let lp = if spec.want_logprobs {
@@ -1127,6 +1369,7 @@ mod tests {
             seed: 12345,
             want_logprobs: true,
             top_logprobs: 3,
+            ..SampleSpec::default()
         };
         let a = sample_from_full_logits(&logits, spec, 0);
         let b = sample_from_full_logits(&logits, spec, 0);
@@ -1166,6 +1409,7 @@ mod tests {
             seed: 42,
             want_logprobs: true,
             top_logprobs: 5,
+            ..SampleSpec::default()
         };
         let full2 = sample_from_full_logits(&logits2, spec2, 7);
         let mx2 = 10.0f64;
@@ -1197,6 +1441,7 @@ mod tests {
             seed: 42,
             want_logprobs: true,
             top_logprobs: 0,
+            ..SampleSpec::default()
         };
         let spec5 = SampleSpec {
             top_logprobs: 5,
@@ -1250,6 +1495,7 @@ mod tests {
                     seed: 1000 + bi as u64,
                     want_logprobs: bi % 3 == 0,
                     top_logprobs: if bi % 3 == 0 { 5 } else { 0 },
+                    ..SampleSpec::default()
                 });
                 step_idxs.push((10 + s) as u64);
             }
@@ -1403,6 +1649,7 @@ mod tests {
                     seed: 700 + case as u64,
                     want_logprobs: true,
                     top_logprobs: 5,
+                    ..SampleSpec::default()
                 };
                 if temp <= 0.0 {
                     let out = sample_from_full_logits(&logits, spec, 0);
@@ -1455,5 +1702,66 @@ mod tests {
             mismatches, 0,
             "Amendment 8 A3.4 sampler parity vs vLLM PyTorch reference: {mismatches}/{total_draws} mismatches"
         );
+    }
+
+    #[test]
+    fn sprint2_min_p_penalties_logit_bias_choice_seeds_and_grammar_0ulp() {
+        // 1. min_p filters low-probability tail tokens cleanly in both full & candidate paths
+        let mut logits = vec![-20.0f32; 64];
+        logits[1] = 10.0; // w = 1.0
+        logits[2] = 9.3;  // exp(-0.7) = 0.4966 >= 0.25
+        logits[3] = 7.0;  // exp(-3.0) = 0.0498 < 0.25 -> filtered by min_p=0.25!
+        let spec_mp = SampleSpec {
+            temperature: 1.0,
+            top_p: 1.0,
+            top_k: 0,
+            min_p: 0.25,
+            seed: 99,
+            ..SampleSpec::default()
+        };
+        for step in 0..64u64 {
+            let tok = sample_from_full_logits(&logits, spec_mp, step).token_id;
+            assert!(tok == 1 || tok == 2, "min_p=0.25 allowed tail token {tok}");
+        }
+
+        // 2. Penalties + logit_bias transform logits deterministically (0-ULP order-independent)
+        let mut l2 = vec![-5.0f32; 16];
+        l2[4] = 4.0;
+        l2[5] = 3.5;
+        l2[6] = 1.0;
+        let spec_pen = SampleSpec {
+            presence_penalty: 0.5,
+            frequency_penalty: 0.25,
+            repetition_penalty: 2.0,
+            ..SampleSpec::default()
+        };
+        let mut c = SequenceLogitConstraints::new(vec![(6, 5.0)], None, None);
+        c.record_emitted(4);
+        c.record_emitted(4); // count=2 -> 4.0/2.0 - (0.5 + 0.5) = 1.0
+        apply_logit_constraints(&mut l2, spec_pen, &c);
+        assert!((l2[4] - 1.0).abs() < 1e-6, "got {}", l2[4]);
+        assert!((l2[5] - 3.5).abs() < 1e-6);
+        assert!((l2[6] - 6.0).abs() < 1e-6);
+
+        // 3. Choice seeds: choice 0 == base_seed, choice 1..4 distinct
+        assert_eq!(derive_choice_seed(42, 0), 42);
+        let s1 = derive_choice_seed(42, 1);
+        let s2 = derive_choice_seed(42, 2);
+        assert_ne!(s1, 42);
+        assert_ne!(s1, s2);
+
+        // 4. RAII LogitConstraintGuard registers & cleans up cleanly
+        let guard = LogitConstraintGuard::register(c);
+        let gid = guard.id();
+        assert_ne!(gid, 0);
+        let mut l3 = vec![0.0f32; 16];
+        l3[4] = 4.0;
+        apply_registered_constraints(gid, spec_pen, &mut l3);
+        assert!((l3[4] - 1.0).abs() < 1e-6);
+        drop(guard);
+        let mut l4 = vec![0.0f32; 16];
+        l4[4] = 4.0;
+        apply_registered_constraints(gid, spec_pen, &mut l4);
+        assert!((l4[4] - 4.0).abs() < 1e-6, "dropped guard must be unregistered");
     }
 }

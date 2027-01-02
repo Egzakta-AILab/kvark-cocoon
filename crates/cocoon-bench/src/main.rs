@@ -285,10 +285,10 @@ fn main() {
     for tok in 0..draft_k {
         for layer in 0..num_layers {
             // Zipfian-like hot cluster + token-dependent expert routing
-            for e in 0..num_experts {
+            for (e, slot) in logits.iter_mut().enumerate().take(num_experts) {
                 let hot_bias = if e < 48 { 2.5 } else { 0.0 };
                 let tok_var = (((tok * 131 + layer * 17 + e * 7) % 100) as f32) * 0.015;
-                logits[e] = hot_bias + tok_var;
+                *slot = hot_bias + tok_var;
             }
             // Chen & Yao k/2 drafting: activate 8 of 16 experts renormalized over top-32!
             let drafted = route_chen_yao_k2(&logits, 8, 32);

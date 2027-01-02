@@ -40,6 +40,123 @@ impl Qwen4ExpBlockEngine {
         }
     }
 
+    pub fn batch_slot_pos(&self, sid: usize) -> usize {
+        self.batch_pool.slot_pos.get(sid).copied().unwrap_or(0)
+    }
+
+    pub fn kv_pool_stats(&self) -> (usize, usize, usize, usize) {
+        let free_slots = self.batch_pool.slot_used.iter().filter(|&&u| !u).count();
+        (self.batch_pool.max_batch, free_slots, 0, self.max_seq)
+    }
+
+    pub fn batch_save_slot_to_ram(
+        &self,
+        sid: usize,
+    ) -> Result<Option<crate::blocks::paged_batch::PreemptedSlotRamState>, BackendError> {
+        if sid >= self.batch_pool.max_batch {
+            return Err(BackendError::Shape(format!("Invalid slot id {sid}")));
+        }
+        self.nv.drv.sync_stream(self.stream)?;
+        let pos = self.batch_pool.slot_pos[sid];
+        let s_u64 = sid as u64;
+        let mut linear_layers = Vec::with_capacity(self.batch_pool.conv_states.len());
+        for li in 0..self.batch_pool.conv_states.len() {
+            let mut cb = vec![0u8; self.batch_pool.conv_stride as usize];
+            let mut gb = vec![0u8; self.batch_pool.gdn_stride as usize];
+            self.nv.drv.download(self.batch_pool.conv_states[li] + s_u64 * self.batch_pool.conv_stride, &mut cb)?;
+            self.nv.drv.download(self.batch_pool.gdn_states[li] + s_u64 * self.batch_pool.gdn_stride, &mut gb)?;
+            linear_layers.push((cb, gb));
+        }
+        let mut ple_conv_bytes = vec![0u8; self.batch_pool.ple_conv_stride as usize];
+        self.nv.drv.download(
+            self.batch_pool.ple_conv_states + s_u64 * self.batch_pool.ple_conv_stride,
+            &mut ple_conv_bytes,
+        )?;
+        let active_kv_bytes = pos * self.cfg.full_kv_dim() * 2;
+        let mut full_layers = Vec::with_capacity(self.batch_pool.k_caches.len());
+        for fi in 0..self.batch_pool.k_caches.len() {
+            let mut kb = vec![0u8; active_kv_bytes];
+            let mut vb = vec![0u8; active_kv_bytes];
+            if active_kv_bytes > 0 {
+                self.nv.drv.download(self.batch_pool.k_caches[fi] + s_u64 * self.batch_pool.kv_stride, &mut kb)?;
+                self.nv.drv.download(self.batch_pool.v_caches[fi] + s_u64 * self.batch_pool.kv_stride, &mut vb)?;
+            }
+            full_layers.push(crate::blocks::paged_batch::PreemptedFullLayerRam {
+                k_blocks: vec![kb],
+                v_blocks: vec![vb],
+                k_scale_blocks: Vec::new(),
+                v_scale_blocks: Vec::new(),
+                qsa_k_blocks: Vec::new(),
+                qsa_raw_k_tail: Vec::new(),
+            });
+        }
+        Ok(Some(crate::blocks::paged_batch::PreemptedSlotRamState {
+            pos,
+            has_decoded: pos > 0,
+            ple_tok_hist: self.batch_pool.slot_ple_hist[sid],
+            ple_conv_bytes,
+            linear_layers,
+            full_layers,
+            mtp_h_bytes: Vec::new(),
+            mtp_kv_layer: None,
+            gdn_parity: None,
+        }))
+    }
+
+    pub fn batch_restore_slot_from_ram(
+        &mut self,
+        sid: usize,
+        state: &crate::blocks::paged_batch::PreemptedSlotRamState,
+    ) -> Result<bool, BackendError> {
+        if sid >= self.batch_pool.max_batch {
+            return Err(BackendError::Shape(format!("Invalid slot id {sid}")));
+        }
+        if state.linear_layers.len() != self.batch_pool.conv_states.len()
+            || state.full_layers.len() != self.batch_pool.k_caches.len()
+        {
+            return Err(BackendError::Shape("Qwen4ExpBlockEngine restore layer mismatch".into()));
+        }
+        let s_u64 = sid as u64;
+        for (li, (cb, gb)) in state.linear_layers.iter().enumerate() {
+            self.nv.drv.upload_into_stream(
+                self.batch_pool.conv_states[li] + s_u64 * self.batch_pool.conv_stride,
+                cb,
+                self.stream,
+            )?;
+            self.nv.drv.upload_into_stream(
+                self.batch_pool.gdn_states[li] + s_u64 * self.batch_pool.gdn_stride,
+                gb,
+                self.stream,
+            )?;
+        }
+        if !state.ple_conv_bytes.is_empty() {
+            self.nv.drv.upload_into_stream(
+                self.batch_pool.ple_conv_states + s_u64 * self.batch_pool.ple_conv_stride,
+                &state.ple_conv_bytes,
+                self.stream,
+            )?;
+        }
+        for (fi, fl) in state.full_layers.iter().enumerate() {
+            if let (Some(kb), Some(vb)) = (fl.k_blocks.first(), fl.v_blocks.first()) {
+                if !kb.is_empty() {
+                    self.nv.drv.upload_into_stream(
+                        self.batch_pool.k_caches[fi] + s_u64 * self.batch_pool.kv_stride,
+                        kb,
+                        self.stream,
+                    )?;
+                    self.nv.drv.upload_into_stream(
+                        self.batch_pool.v_caches[fi] + s_u64 * self.batch_pool.kv_stride,
+                        vb,
+                        self.stream,
+                    )?;
+                }
+            }
+        }
+        self.batch_pool.slot_pos[sid] = state.pos;
+        self.batch_pool.slot_ple_hist[sid] = state.ple_tok_hist;
+        Ok(true)
+    }
+
     pub fn batch_reset_slot(&mut self, sid: usize) -> Result<(), BackendError> {
         if sid >= self.batch_pool.max_batch {
             return Err(BackendError::Shape(format!("Invalid slot id {sid}")));

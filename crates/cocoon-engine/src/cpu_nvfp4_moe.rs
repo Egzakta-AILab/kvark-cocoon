@@ -368,6 +368,8 @@ unsafe fn load_4scales(s_ptr: *const u8, e4m3_lut: &[f32; 256]) -> std::arch::x8
 
 /// Fused 2-row dot product (`r_cnt == 1`, `sk == 4`) — shares `xe/xo` loads between `row_a` and `row_b`
 /// (e.g., `gate[row]` and `up[row]`) with zero `fmaf` calls, zero YMM spills, and exact 0-ULP GPU tree order!
+/// w2-r37 (Lean 4 Wave2Laptop8GbR37.lean): When `n_chunks == 4` (100% of Qwen4 H=2048 Gate/Up),
+/// folds `(q=0 + q=2)` into 2 live YMMs before `(q=1 + q=3)` (max 4 acc YMMs vs 8 -> 0 YMM spills!).
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2,fma")]
 #[inline]
@@ -388,6 +390,56 @@ unsafe fn dot_2rows_sk4_r1_avx2(
     let mask_0f = _mm256_set1_epi8(0x0F);
     let mut wsum_a = [0.0f32; 4];
     let mut wsum_b = [0.0f32; 4];
+
+    if n_chunks == 4 {
+        let z = _mm256_setzero_ps();
+        for w in 0..4usize {
+            let g_base = w << 5;
+            let eval_q = |q: usize| -> (__m256, __m256) {
+                let g0 = g_base + (q << 3);
+                let g4 = g0 + 4;
+                let off0 = g0 << 3;
+                let off4 = g4 << 3;
+                let (da_lo, db_lo) = dot4_groups_2rows_r1_avx2(
+                    wa_row.add(off0), wb_row.add(off0), xe_ptr.add(off0), xo_ptr.add(off0),
+                    lut_i8, mask_0f,
+                );
+                let (da_hi, db_hi) = dot4_groups_2rows_r1_avx2(
+                    wa_row.add(off4), wb_row.add(off4), xe_ptr.add(off4), xo_ptr.add(off4),
+                    lut_i8, mask_0f,
+                );
+                let da8 = _mm256_insertf128_ps::<1>(_mm256_castps128_ps256(da_lo), da_hi);
+                let db8 = _mm256_insertf128_ps::<1>(_mm256_castps128_ps256(db_lo), db_hi);
+                let sca8 = _mm256_insertf128_ps::<1>(
+                    _mm256_castps128_ps256(load_4scales(sa_row.add(g0), e4m3_lut)),
+                    load_4scales(sa_row.add(g4), e4m3_lut),
+                );
+                let scb8 = _mm256_insertf128_ps::<1>(
+                    _mm256_castps128_ps256(load_4scales(sb_row.add(g0), e4m3_lut)),
+                    load_4scales(sb_row.add(g4), e4m3_lut),
+                );
+                (_mm256_fmadd_ps(da8, sca8, z), _mm256_fmadd_ps(db8, scb8, z))
+            };
+            let (la0, lb0) = eval_q(0);
+            let (la2, lb2) = eval_q(2);
+            let a0 = _mm256_add_ps(la0, la2);
+            let b0 = _mm256_add_ps(lb0, lb2);
+            let (la1, lb1) = eval_q(1);
+            let (la3, lb3) = eval_q(3);
+            let ba = _mm256_add_ps(a0, _mm256_add_ps(la1, la3));
+            let bb = _mm256_add_ps(b0, _mm256_add_ps(lb1, lb3));
+            let ca = _mm_add_ps(_mm256_castps256_ps128(ba), _mm256_extractf128_ps(ba, 1));
+            let da = _mm_add_ps(ca, _mm_movehl_ps(ca, ca));
+            wsum_a[w] = _mm_cvtss_f32(_mm_add_ss(da, _mm_shuffle_ps(da, da, 1)));
+            let cb = _mm_add_ps(_mm256_castps256_ps128(bb), _mm256_extractf128_ps(bb, 1));
+            let db = _mm_add_ps(cb, _mm_movehl_ps(cb, cb));
+            wsum_b[w] = _mm_cvtss_f32(_mm_add_ss(db, _mm_shuffle_ps(db, db, 1)));
+        }
+        return (
+            (wsum_a[0] + wsum_a[1]) + (wsum_a[2] + wsum_a[3]),
+            (wsum_b[0] + wsum_b[1]) + (wsum_b[2] + wsum_b[3]),
+        );
+    }
 
     for w in 0..4usize {
         let mut la = [_mm256_setzero_ps(); 4];
@@ -434,6 +486,7 @@ unsafe fn dot_2rows_sk4_r1_avx2(
 
 /// Fused 2-row dot product (`r_cnt == 1`, `sk == 1`, used by `down_proj`) — shares `ae/ao`
 /// across 2 adjacent output rows with zero `fmaf` calls, zero YMM spills, and exact 0-ULP GPU tree order!
+/// w2-r37: Zero-spill `n_chunks == 1` fast path (`I=512`, 100% of Qwen4 Down).
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2,fma")]
 #[inline]
@@ -452,6 +505,52 @@ unsafe fn dot_2rows_sk1_r1_avx2(
     let lut128 = _mm_setr_epi8(0, 1, 2, 3, 4, 6, 8, 12, 0, -1, -2, -3, -4, -6, -8, -12);
     let lut_i8 = _mm256_broadcastsi128_si256(lut128);
     let mask_0f = _mm256_set1_epi8(0x0F);
+
+    if n_chunks == 1 {
+        let z = _mm256_setzero_ps();
+        let eval_q = |q: usize| -> (__m256, __m256) {
+            let g0 = q << 3;
+            let g4 = g0 + 4;
+            let off0 = g0 << 3;
+            let off4 = g4 << 3;
+            let (da_lo, db_lo) = dot4_groups_2rows_r1_avx2(
+                wa_row.add(off0), wb_row.add(off0), xe_ptr.add(off0), xo_ptr.add(off0),
+                lut_i8, mask_0f,
+            );
+            let (da_hi, db_hi) = dot4_groups_2rows_r1_avx2(
+                wa_row.add(off4), wb_row.add(off4), xe_ptr.add(off4), xo_ptr.add(off4),
+                lut_i8, mask_0f,
+            );
+            let da8 = _mm256_insertf128_ps::<1>(_mm256_castps128_ps256(da_lo), da_hi);
+            let db8 = _mm256_insertf128_ps::<1>(_mm256_castps128_ps256(db_lo), db_hi);
+            let sca8 = _mm256_insertf128_ps::<1>(
+                _mm256_castps128_ps256(load_4scales(sa_row.add(g0), e4m3_lut)),
+                load_4scales(sa_row.add(g4), e4m3_lut),
+            );
+            let scb8 = _mm256_insertf128_ps::<1>(
+                _mm256_castps128_ps256(load_4scales(sb_row.add(g0), e4m3_lut)),
+                load_4scales(sb_row.add(g4), e4m3_lut),
+            );
+            (_mm256_fmadd_ps(da8, sca8, z), _mm256_fmadd_ps(db8, scb8, z))
+        };
+        let (la0, lb0) = eval_q(0);
+        let (la2, lb2) = eval_q(2);
+        let a0 = _mm256_add_ps(la0, la2);
+        let b0 = _mm256_add_ps(lb0, lb2);
+        let (la1, lb1) = eval_q(1);
+        let (la3, lb3) = eval_q(3);
+        let ba = _mm256_add_ps(a0, _mm256_add_ps(la1, la3));
+        let bb = _mm256_add_ps(b0, _mm256_add_ps(lb1, lb3));
+        let ca = _mm_add_ps(_mm256_castps256_ps128(ba), _mm256_extractf128_ps(ba, 1));
+        let da = _mm_add_ps(ca, _mm_movehl_ps(ca, ca));
+        let cb = _mm_add_ps(_mm256_castps256_ps128(bb), _mm256_extractf128_ps(bb, 1));
+        let db = _mm_add_ps(cb, _mm_movehl_ps(cb, cb));
+        return (
+            _mm_cvtss_f32(_mm_add_ss(da, _mm_shuffle_ps(da, da, 1))),
+            _mm_cvtss_f32(_mm_add_ss(db, _mm_shuffle_ps(db, db, 1))),
+        );
+    }
+
     let mut la = [_mm256_setzero_ps(); 4];
     let mut lb = [_mm256_setzero_ps(); 4];
 
@@ -1516,6 +1615,68 @@ unsafe fn dot_2rows_i32_r1_avx2(
     )
 }
 
+/// Zero-spill single-row x `R`-token (`R = 2..=8`) Exact-`i32` AVX2 `vpmaddubsw+vpmaddwd` dot product
+/// (Lean 4 `Wave2Laptop8GbR34.lean` Theorem 5): uses `q`-outer (`0..4`), `ch`-inner (`0..n_chunks`)
+/// so only `R` (`<= 8`) live YMM accumulators exist (down from `8 * R <= 64` in the old fused 2-row
+/// implementation -> zero YMM stack spills!), while preserving exact per-lane `ch = 0..n_chunks` FMA
+/// evaluation order (100% 0-ULP bit-identical to GPU `ptx_sm120_fast18.rs`!).
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2,fma")]
+#[inline]
+unsafe fn dot_1row_i32_rn_avx2<const R: usize>(
+    w_row: *const u8,
+    s_row: *const u8,
+    xe_ptrs: &[*const i8; 8],
+    xo_ptrs: &[*const i8; 8],
+    xs_ptrs: &[*const f32; 8],
+    xb_ptrs: &[*const i32; 8],
+    k_dim: usize,
+    e4m3_half_lut: &[f32; 256],
+    out: &mut [f32; 8],
+) {
+    use std::arch::x86_64::*;
+    let n_chunks = k_dim >> 9;
+    let lut128 = _mm_setr_epi8(12, 13, 14, 15, 16, 18, 20, 24, 12, 11, 10, 9, 8, 6, 4, 0);
+    let lut_u8 = _mm256_broadcastsi128_si256(lut128);
+    let mask_0f = _mm256_set1_epi8(0x0F);
+    let ones_i16 = _mm256_set1_epi16(1);
+    let perm_idx = _mm256_setr_epi32(0, 1, 4, 5, 2, 3, 6, 7);
+    let mut lq = [[_mm256_setzero_ps(); 4]; R];
+
+    for q in 0..4usize {
+        let mut acc = [_mm256_setzero_ps(); R];
+        for ch in 0..n_chunks {
+            let g0 = (ch << 5) + (q << 3);
+            let off = g0 << 3;
+            let r0 = _mm256_loadu_si256(w_row.add(off) as *const __m256i);
+            let r1 = _mm256_loadu_si256(w_row.add(off + 32) as *const __m256i);
+            let we0 = _mm256_shuffle_epi8(lut_u8, _mm256_and_si256(r0, mask_0f));
+            let wo0 = _mm256_shuffle_epi8(lut_u8, _mm256_and_si256(_mm256_srli_epi16(r0, 4), mask_0f));
+            let we1 = _mm256_shuffle_epi8(lut_u8, _mm256_and_si256(r1, mask_0f));
+            let wo1 = _mm256_shuffle_epi8(lut_u8, _mm256_and_si256(_mm256_srli_epi16(r1, 4), mask_0f));
+            let fws = load_8scales_half(s_row.add(g0), e4m3_half_lut);
+            for r in 0..R {
+                let d8 = dot8_groups_i32_1tok_avx2(
+                    we0, wo0, we1, wo1,
+                    (*xe_ptrs.get_unchecked(r)).add(off),
+                    (*xo_ptrs.get_unchecked(r)).add(off),
+                    (*xb_ptrs.get_unchecked(r)).add(g0),
+                    ones_i16, perm_idx,
+                );
+                let fsc = _mm256_mul_ps(fws, _mm256_loadu_ps((*xs_ptrs.get_unchecked(r)).add(g0)));
+                let slot = acc.get_unchecked_mut(r);
+                *slot = _mm256_fmadd_ps(d8, fsc, *slot);
+            }
+        }
+        for r in 0..R {
+            *lq.get_unchecked_mut(r).get_unchecked_mut(q) = *acc.get_unchecked(r);
+        }
+    }
+    for r in 0..R {
+        *out.get_unchecked_mut(r) = reduce32_avx2(lq[r][0], lq[r][1], lq[r][2], lq[r][3]);
+    }
+}
+
 /// Exact-`i32` 2-row x `R`-token (`R = 2..=8`) AVX2 `vpmaddubsw+vpmaddwd` dot product:
 /// unpacks each 64-byte weight cache line ONCE and reuses it across ALL `R` tokens!
 /// 100% 0-ULP bit-identical to GPU `sm120_nvfp4_moe_ptrtbl_i32_gu_f32` & `down_f32`!
@@ -1536,71 +1697,8 @@ unsafe fn dot_2rows_i32_rn_avx2<const R: usize>(
     out_a: &mut [f32; 8],
     out_b: &mut [f32; 8],
 ) {
-    use std::arch::x86_64::*;
-    let n_chunks = k_dim >> 9;
-    let lut128 = _mm_setr_epi8(12, 13, 14, 15, 16, 18, 20, 24, 12, 11, 10, 9, 8, 6, 4, 0);
-    let lut_u8 = _mm256_broadcastsi128_si256(lut128);
-    let mask_0f = _mm256_set1_epi8(0x0F);
-    let ones_i16 = _mm256_set1_epi16(1);
-    let perm_idx = _mm256_setr_epi32(0, 1, 4, 5, 2, 3, 6, 7);
-    let mut la = [[_mm256_setzero_ps(); 4]; R];
-    let mut lb = [[_mm256_setzero_ps(); 4]; R];
-
-    for ch in 0..n_chunks {
-        let g_base = ch << 5;
-        for q in 0..4usize {
-            let g0 = g_base + (q << 3);
-            let off = g0 << 3;
-            if off + 256 < (k_dim >> 1) {
-                _mm_prefetch::<_MM_HINT_T0>(wa_row.add(off + 256) as *const i8);
-                _mm_prefetch::<_MM_HINT_T0>(wb_row.add(off + 256) as *const i8);
-            }
-            // Row A: unpack 64 B (128 weights) ONCE, run across all R tokens
-            let ra0 = _mm256_loadu_si256(wa_row.add(off) as *const __m256i);
-            let ra1 = _mm256_loadu_si256(wa_row.add(off + 32) as *const __m256i);
-            let wea0 = _mm256_shuffle_epi8(lut_u8, _mm256_and_si256(ra0, mask_0f));
-            let woa0 = _mm256_shuffle_epi8(lut_u8, _mm256_and_si256(_mm256_srli_epi16(ra0, 4), mask_0f));
-            let wea1 = _mm256_shuffle_epi8(lut_u8, _mm256_and_si256(ra1, mask_0f));
-            let woa1 = _mm256_shuffle_epi8(lut_u8, _mm256_and_si256(_mm256_srli_epi16(ra1, 4), mask_0f));
-            let fwsa = load_8scales_half(sa_row.add(g0), e4m3_half_lut);
-            for r in 0..R {
-                let da8 = dot8_groups_i32_1tok_avx2(
-                    wea0, woa0, wea1, woa1,
-                    (*xe_ptrs.get_unchecked(r)).add(off),
-                    (*xo_ptrs.get_unchecked(r)).add(off),
-                    (*xb_ptrs.get_unchecked(r)).add(g0),
-                    ones_i16, perm_idx,
-                );
-                let fsc = _mm256_mul_ps(fwsa, _mm256_loadu_ps((*xs_ptrs.get_unchecked(r)).add(g0)));
-                let slot = la.get_unchecked_mut(r).get_unchecked_mut(q);
-                *slot = _mm256_fmadd_ps(da8, fsc, *slot);
-            }
-            // Row B: unpack 64 B (128 weights) ONCE, run across all R tokens
-            let rb0 = _mm256_loadu_si256(wb_row.add(off) as *const __m256i);
-            let rb1 = _mm256_loadu_si256(wb_row.add(off + 32) as *const __m256i);
-            let web0 = _mm256_shuffle_epi8(lut_u8, _mm256_and_si256(rb0, mask_0f));
-            let wob0 = _mm256_shuffle_epi8(lut_u8, _mm256_and_si256(_mm256_srli_epi16(rb0, 4), mask_0f));
-            let web1 = _mm256_shuffle_epi8(lut_u8, _mm256_and_si256(rb1, mask_0f));
-            let wob1 = _mm256_shuffle_epi8(lut_u8, _mm256_and_si256(_mm256_srli_epi16(rb1, 4), mask_0f));
-            let fwsb = load_8scales_half(sb_row.add(g0), e4m3_half_lut);
-            for r in 0..R {
-                let db8 = dot8_groups_i32_1tok_avx2(
-                    web0, wob0, web1, wob1,
-                    (*xe_ptrs.get_unchecked(r)).add(off),
-                    (*xo_ptrs.get_unchecked(r)).add(off),
-                    (*xb_ptrs.get_unchecked(r)).add(g0),
-                    ones_i16, perm_idx,
-                );
-                let fsc = _mm256_mul_ps(fwsb, _mm256_loadu_ps((*xs_ptrs.get_unchecked(r)).add(g0)));
-                let slot = lb.get_unchecked_mut(r).get_unchecked_mut(q);
-                *slot = _mm256_fmadd_ps(db8, fsc, *slot);
-            }
-        }
-    }
-    for r in 0..R {
-        *out_a.get_unchecked_mut(r) = reduce32_avx2(la[r][0], la[r][1], la[r][2], la[r][3]);
-        *out_b.get_unchecked_mut(r) = reduce32_avx2(lb[r][0], lb[r][1], lb[r][2], lb[r][3]);
-    }
+    dot_1row_i32_rn_avx2::<R>(wa_row, sa_row, xe_ptrs, xo_ptrs, xs_ptrs, xb_ptrs, k_dim, e4m3_half_lut, out_a);
+    dot_1row_i32_rn_avx2::<R>(wb_row, sb_row, xe_ptrs, xo_ptrs, xs_ptrs, xb_ptrs, k_dim, e4m3_half_lut, out_b);
 }
 
 #[cfg(target_arch = "x86_64")]
@@ -1733,22 +1831,289 @@ fn dot_row_i32_scalar(
     }
 }
 
+/// GPU ready flag values in `HybridMailbox::gpu_ready[layer]`.
+pub const HYBRID_GPU_PENDING: u32 = 0;
+pub const HYBRID_GPU_READY: u32 = 1;
+pub const HYBRID_GPU_ABORTED: u32 = 2;
+
+/// CPU completion flag values in `HybridMailbox::cpu_done[layer]`.
+pub const HYBRID_CPU_PENDING: u32 = 0;
+pub const HYBRID_CPU_DONE: u32 = 1;
+pub const HYBRID_CPU_ABORT: u32 = 2;
+
+/// Persistent per-layer fault status bitmask returned by `HybridMailbox::layer_status`.
+pub const HYBRID_LAYER_STATUS_OK: u32 = 0;
+pub const HYBRID_LAYER_ERR_GPU_TIMEOUT: u32 = 1;
+pub const HYBRID_LAYER_ERR_CPU_ABORT: u32 = 2;
+
+/// Default GPU spin-poll limit (~1.25 s at 500 ns/poll), matching `ptx_sm120_fast4.rs:1274`.
+pub const HYBRID_MAILBOX_DEFAULT_MAX_POLLS: u32 = 2_500_000;
+
+/// Exact byte layout of a `HybridMailbox` backing buffer.
+/// All alignment and pairwise non-overlap invariants are formally machine-checked in
+/// `proofs/hybrid_mailbox_timeout_safety.lean`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HybridMailboxLayout {
+    pub num_layers: usize,
+    pub max_m: usize,
+    pub h: usize,
+    pub top_k: usize,
+    pub nl_bytes: usize,
+    pub pairs_bytes: usize,
+    pub off_gpu_ready: usize,
+    pub off_cpu_done: usize,
+    pub off_cold_count: usize,
+    pub off_gpu_timeout: usize,
+    pub off_gpu_abort: usize,
+    pub off_step_abort: usize,
+    pub off_eids: usize,
+    pub off_wts: usize,
+    pub off_cold_pairs: usize,
+    pub off_x: usize,
+    pub x_bytes: usize,
+    pub off_cold_out: usize,
+    pub cold_out_bytes: usize,
+    pub total_bytes: usize,
+}
+
+impl HybridMailboxLayout {
+    pub fn compute(num_layers: usize, max_m: usize, h: usize, top_k: usize) -> Self {
+        let nl_bytes = (num_layers * 4).div_ceil(256) * 256;
+        let max_pairs = max_m * top_k;
+        let pairs_bytes = (max_pairs * 4).div_ceil(256) * 256;
+        let off_gpu_ready = 0usize;
+        let off_cpu_done = off_gpu_ready + nl_bytes;
+        let off_cold_count = off_cpu_done + nl_bytes;
+        let off_gpu_timeout = off_cold_count + nl_bytes;
+        let off_gpu_abort = off_gpu_timeout + nl_bytes;
+        let off_step_abort = off_gpu_abort + nl_bytes;
+        let off_eids = off_step_abort + 256;
+        let off_wts = off_eids + pairs_bytes;
+        let off_cold_pairs = off_wts + pairs_bytes;
+        let off_x = (off_cold_pairs + pairs_bytes).div_ceil(4096) * 4096;
+        let x_bytes = (max_m * h * 4).div_ceil(256) * 256;
+        let off_cold_out = off_x + x_bytes;
+        let cold_out_bytes = max_pairs * h * 4;
+        let total_bytes = off_cold_out + cold_out_bytes;
+        Self {
+            num_layers,
+            max_m,
+            h,
+            top_k,
+            nl_bytes,
+            pairs_bytes,
+            off_gpu_ready,
+            off_cpu_done,
+            off_cold_count,
+            off_gpu_timeout,
+            off_gpu_abort,
+            off_step_abort,
+            off_eids,
+            off_wts,
+            off_cold_pairs,
+            off_x,
+            x_bytes,
+            off_cold_out,
+            cold_out_bytes,
+            total_bytes,
+        }
+    }
+}
+
+/// Abort all pending layers (`cpu_done == PENDING -> ABORT`) and set `step_abort = 1`.
+///
+/// # Safety
+/// `cpu_done_base` must point to `num_layers` properly aligned `AtomicU32` words and
+/// `step_abort_ptr` must point to a properly aligned `AtomicU32`, both valid for the call.
+#[inline]
+unsafe fn abort_remaining_layers_raw(
+    cpu_done_base: *const AtomicU32,
+    step_abort_ptr: *const AtomicU32,
+    num_layers: usize,
+    _from_layer: usize,
+) {
+    (*step_abort_ptr).store(1, Ordering::Release);
+    for l in 0..num_layers {
+        let _ = (*cpu_done_base.add(l)).compare_exchange(
+            HYBRID_CPU_PENDING,
+            HYBRID_CPU_ABORT,
+            Ordering::Release,
+            Ordering::Relaxed,
+        );
+    }
+    std::sync::atomic::fence(Ordering::SeqCst);
+}
+
+#[inline]
+unsafe fn reset_step_flags_raw(base: *const u8, layout: &HybridMailboxLayout) {
+    let ready = base.add(layout.off_gpu_ready) as *const AtomicU32;
+    let done = base.add(layout.off_cpu_done) as *const AtomicU32;
+    let cnt = base.add(layout.off_cold_count) as *const AtomicU32;
+    let to = base.add(layout.off_gpu_timeout) as *const AtomicU32;
+    let ab = base.add(layout.off_gpu_abort) as *const AtomicU32;
+    let sa = &*(base.add(layout.off_step_abort) as *const AtomicU32);
+    for l in 0..layout.num_layers {
+        (*ready.add(l)).store(HYBRID_GPU_PENDING, Ordering::Relaxed);
+        (*done.add(l)).store(HYBRID_CPU_PENDING, Ordering::Relaxed);
+        (*cnt.add(l)).store(0, Ordering::Relaxed);
+        (*to.add(l)).store(0, Ordering::Relaxed);
+        (*ab.add(l)).store(0, Ordering::Relaxed);
+    }
+    sa.store(0, Ordering::Relaxed);
+    std::sync::atomic::fence(Ordering::SeqCst);
+}
+
+#[inline]
+unsafe fn layer_status_raw(base: *const u8, layout: &HybridMailboxLayout, layer: usize) -> u32 {
+    debug_assert!(layer < layout.num_layers);
+    let to = &*(base.add(layout.off_gpu_timeout + layer * 4) as *const AtomicU32);
+    let ab = &*(base.add(layout.off_gpu_abort + layer * 4) as *const AtomicU32);
+    let done = &*(base.add(layout.off_cpu_done + layer * 4) as *const AtomicU32);
+    let mut mask = HYBRID_LAYER_STATUS_OK;
+    if to.load(Ordering::Acquire) != 0 {
+        mask |= HYBRID_LAYER_ERR_GPU_TIMEOUT;
+    }
+    if ab.load(Ordering::Acquire) != 0 || done.load(Ordering::Acquire) == HYBRID_CPU_ABORT {
+        mask |= HYBRID_LAYER_ERR_CPU_ABORT;
+    }
+    mask
+}
+
+#[inline]
+unsafe fn step_aborted_raw(base: *const u8, layout: &HybridMailboxLayout) -> bool {
+    let sa = &*(base.add(layout.off_step_abort) as *const AtomicU32);
+    sa.load(Ordering::Acquire) != 0
+}
+
+#[inline]
+unsafe fn check_step_errors_raw(
+    base: *const u8,
+    layout: &HybridMailboxLayout,
+) -> Result<(), BackendError> {
+    std::sync::atomic::fence(Ordering::Acquire);
+    let mut first_timeout: Option<usize> = None;
+    let mut timeout_count = 0usize;
+    let mut first_abort: Option<usize> = None;
+    let mut abort_count = 0usize;
+    for l in 0..layout.num_layers {
+        let st = layer_status_raw(base, layout, l);
+        if (st & HYBRID_LAYER_ERR_GPU_TIMEOUT) != 0 {
+            if first_timeout.is_none() {
+                first_timeout = Some(l);
+            }
+            timeout_count += 1;
+        }
+        if (st & HYBRID_LAYER_ERR_CPU_ABORT) != 0 {
+            if first_abort.is_none() {
+                first_abort = Some(l);
+            }
+            abort_count += 1;
+        }
+    }
+    if let Some(l) = first_timeout {
+        return Err(BackendError::Device(format!(
+            "HybridMailbox GPU timeout persisted at layer {l} (timeout_layers={timeout_count}, abort_layers={abort_count}); refusing to emit tokens"
+        )));
+    }
+    if let Some(l) = first_abort {
+        return Err(BackendError::Device(format!(
+            "HybridMailbox step aborted at layer {l} (abort_layers={abort_count}); refusing to emit tokens"
+        )));
+    }
+    if step_aborted_raw(base, layout) {
+        return Err(BackendError::Device(
+            "HybridMailbox step_abort flag persisted; refusing to emit tokens".into(),
+        ));
+    }
+    Ok(())
+}
+
+#[inline]
+unsafe fn wait_gpu_ready_raw(
+    base: *const u8,
+    layout: &HybridMailboxLayout,
+    layer: usize,
+    timeout_ms: u64,
+) -> Result<(), BackendError> {
+    debug_assert!(layer < layout.num_layers);
+    let flag = &*(base.add(layout.off_gpu_ready + layer * 4) as *const AtomicU32);
+    let sa = &*(base.add(layout.off_step_abort) as *const AtomicU32);
+    let done_base = base.add(layout.off_cpu_done) as *const AtomicU32;
+    let mut spins = 0u32;
+    let t0 = std::time::Instant::now();
+    loop {
+        let v = flag.load(Ordering::Acquire);
+        if v == HYBRID_GPU_READY {
+            if sa.load(Ordering::Acquire) != 0 {
+                abort_remaining_layers_raw(done_base, sa as *const AtomicU32, layout.num_layers, layer);
+                return Err(check_step_errors_raw(base, layout).unwrap_err());
+            }
+            return Ok(());
+        }
+        if v != HYBRID_GPU_PENDING {
+            abort_remaining_layers_raw(done_base, sa as *const AtomicU32, layout.num_layers, layer);
+            return Err(BackendError::Device(format!(
+                "HybridMailbox GPU aborted before layer {layer} (gpu_ready={v}); releasing remaining layers"
+            )));
+        }
+        std::hint::spin_loop();
+        spins = spins.wrapping_add(1);
+        if (spins & 0xFF) == 0 && sa.load(Ordering::Acquire) != 0 {
+            abort_remaining_layers_raw(done_base, sa as *const AtomicU32, layout.num_layers, layer);
+            return Err(check_step_errors_raw(base, layout).unwrap_err());
+        }
+        if (spins & 0xFFFF) == 0 && t0.elapsed().as_millis() as u64 > timeout_ms {
+            abort_remaining_layers_raw(done_base, sa as *const AtomicU32, layout.num_layers, layer);
+            return Err(BackendError::Device(format!(
+                "HybridMailbox timeout waiting for GPU layer {layer} after {timeout_ms}ms; released remaining layers"
+            )));
+        }
+    }
+}
+
+/// RAII abort guard for `drive_hybrid_mailbox`: releases all remaining GPU layers on ANY early
+/// error return or panic unless explicitly disarmed after every layer succeeds.
+pub struct HybridMailboxStepGuard {
+    cpu_done_base: *const AtomicU32,
+    step_abort_ptr: *const AtomicU32,
+    num_layers: usize,
+    cur_layer: usize,
+    armed: bool,
+}
+
+impl HybridMailboxStepGuard {
+    #[inline]
+    pub fn set_layer(&mut self, layer: usize) {
+        self.cur_layer = layer;
+    }
+
+    #[inline]
+    pub fn disarm(&mut self) {
+        self.armed = false;
+    }
+}
+
+impl Drop for HybridMailboxStepGuard {
+    fn drop(&mut self) {
+        if self.armed {
+            // SAFETY: Guard is scoped strictly within the lifetime of its parent mailbox buffer.
+            unsafe {
+                abort_remaining_layers_raw(
+                    self.cpu_done_base,
+                    self.step_abort_ptr,
+                    self.num_layers,
+                    self.cur_layer,
+                );
+            }
+        }
+    }
+}
+
 /// Zero-sync `DEVICEMAP` GPU<->CPU mailbox enabling single-CUDA-Graph Hybrid GPU+CPU MoE
 /// execution with zero WDDM/CUDA stream synchronizations per layer.
 pub struct HybridMailbox {
     buf: PinnedHostBuf,
-    num_layers: usize,
-    max_m: usize,
-    h: usize,
-    top_k: usize,
-    off_gpu_ready: usize,
-    off_cpu_done: usize,
-    off_cold_count: usize,
-    off_eids: usize,
-    off_wts: usize,
-    off_cold_pairs: usize,
-    off_x: usize,
-    off_cold_out: usize,
+    layout: HybridMailboxLayout,
 }
 
 impl HybridMailbox {
@@ -1759,166 +2124,185 @@ impl HybridMailbox {
         h: usize,
         top_k: usize,
     ) -> Result<Self, BackendError> {
-        let nl_bytes = (num_layers * 4).div_ceil(256) * 256;
-        let max_pairs = max_m * top_k;
-        let pairs_bytes = (max_pairs * 4).div_ceil(256) * 256;
-        let off_gpu_ready = 0usize;
-        let off_cpu_done = off_gpu_ready + nl_bytes;
-        let off_cold_count = off_cpu_done + nl_bytes;
-        let off_eids = off_cold_count + nl_bytes;
-        let off_wts = off_eids + pairs_bytes;
-        let off_cold_pairs = off_wts + pairs_bytes;
-        let off_x = (off_cold_pairs + pairs_bytes).div_ceil(4096) * 4096;
-        let x_bytes = (max_m * h * 4).div_ceil(256) * 256;
-        let off_cold_out = off_x + x_bytes;
-        let cold_out_bytes = max_pairs * h * 4;
-        let total = off_cold_out + cold_out_bytes;
-        let mut buf = drv.alloc_pinned_host_mapped(total)?;
+        let layout = HybridMailboxLayout::compute(num_layers, max_m, h, top_k);
+        let mut buf = drv.alloc_pinned_host_mapped(layout.total_bytes)?;
         if buf.dev_ptr() == 0 {
             return Err(BackendError::Unavailable(
                 "HybridMailbox requires DEVICEMAP pinned host memory".into(),
             ));
         }
         buf.as_mut_slice().fill(0);
-        Ok(Self {
-            buf,
-            num_layers,
-            max_m,
-            h,
-            top_k,
-            off_gpu_ready,
-            off_cpu_done,
-            off_cold_count,
-            off_eids,
-            off_wts,
-            off_cold_pairs,
-            off_x,
-            off_cold_out,
-        })
+        Ok(Self { buf, layout })
+    }
+
+    #[inline]
+    pub fn layout(&self) -> &HybridMailboxLayout {
+        &self.layout
     }
 
     #[inline]
     pub fn dev_gpu_ready(&self, layer: usize) -> CuDevicePtr {
-        debug_assert!(layer < self.num_layers);
-        self.buf.dev_ptr() + (self.off_gpu_ready + layer * 4) as u64
+        debug_assert!(layer < self.layout.num_layers);
+        self.buf.dev_ptr() + (self.layout.off_gpu_ready + layer * 4) as u64
     }
 
     #[inline]
     pub fn dev_cpu_done(&self, layer: usize) -> CuDevicePtr {
-        debug_assert!(layer < self.num_layers);
-        self.buf.dev_ptr() + (self.off_cpu_done + layer * 4) as u64
+        debug_assert!(layer < self.layout.num_layers);
+        self.buf.dev_ptr() + (self.layout.off_cpu_done + layer * 4) as u64
     }
 
     #[inline]
     pub fn dev_cold_count(&self, layer: usize) -> CuDevicePtr {
-        debug_assert!(layer < self.num_layers);
-        self.buf.dev_ptr() + (self.off_cold_count + layer * 4) as u64
+        debug_assert!(layer < self.layout.num_layers);
+        self.buf.dev_ptr() + (self.layout.off_cold_count + layer * 4) as u64
+    }
+
+    #[inline]
+    pub fn dev_gpu_timeout(&self, layer: usize) -> CuDevicePtr {
+        debug_assert!(layer < self.layout.num_layers);
+        self.buf.dev_ptr() + (self.layout.off_gpu_timeout + layer * 4) as u64
+    }
+
+    #[inline]
+    pub fn dev_gpu_abort(&self, layer: usize) -> CuDevicePtr {
+        debug_assert!(layer < self.layout.num_layers);
+        self.buf.dev_ptr() + (self.layout.off_gpu_abort + layer * 4) as u64
+    }
+
+    #[inline]
+    pub fn dev_step_abort(&self) -> CuDevicePtr {
+        self.buf.dev_ptr() + self.layout.off_step_abort as u64
     }
 
     #[inline]
     pub fn dev_eids(&self) -> CuDevicePtr {
-        self.buf.dev_ptr() + self.off_eids as u64
+        self.buf.dev_ptr() + self.layout.off_eids as u64
     }
 
     #[inline]
     pub fn dev_wts(&self) -> CuDevicePtr {
-        self.buf.dev_ptr() + self.off_wts as u64
+        self.buf.dev_ptr() + self.layout.off_wts as u64
     }
 
     #[inline]
     pub fn dev_cold_pairs(&self) -> CuDevicePtr {
-        self.buf.dev_ptr() + self.off_cold_pairs as u64
+        self.buf.dev_ptr() + self.layout.off_cold_pairs as u64
     }
 
     #[inline]
     pub fn dev_x(&self) -> CuDevicePtr {
-        self.buf.dev_ptr() + self.off_x as u64
+        self.buf.dev_ptr() + self.layout.off_x as u64
     }
 
     #[inline]
     pub fn dev_cold_out(&self) -> CuDevicePtr {
-        self.buf.dev_ptr() + self.off_cold_out as u64
+        self.buf.dev_ptr() + self.layout.off_cold_out as u64
     }
 
     #[inline]
     pub fn reset_step_flags(&self) {
         let base = self.buf.as_ptr() as *const u8;
+        unsafe { reset_step_flags_raw(base, &self.layout) };
+    }
+
+    /// Arm an RAII abort guard that releases all remaining GPU layers if the CPU side returns an
+    /// error or panics mid-step. Caller must ensure the guard drops before `self` is dropped.
+    #[inline]
+    pub fn arm_step_abort_guard(&self) -> HybridMailboxStepGuard {
+        let base = self.buf.as_ptr() as *const u8;
         unsafe {
-            let ready = base.add(self.off_gpu_ready) as *const AtomicU32;
-            let done = base.add(self.off_cpu_done) as *const AtomicU32;
-            for l in 0..self.num_layers {
-                (*ready.add(l)).store(0, Ordering::Relaxed);
-                (*done.add(l)).store(0, Ordering::Relaxed);
+            HybridMailboxStepGuard {
+                cpu_done_base: base.add(self.layout.off_cpu_done) as *const AtomicU32,
+                step_abort_ptr: base.add(self.layout.off_step_abort) as *const AtomicU32,
+                num_layers: self.layout.num_layers,
+                cur_layer: 0,
+                armed: true,
             }
         }
-        std::sync::atomic::fence(Ordering::SeqCst);
+    }
+
+    /// Release all pending GPU layers immediately (`step_abort = 1`, `cpu_done[pending] = ABORT`).
+    #[inline]
+    pub fn abort_remaining_layers(&self, from_layer: usize) {
+        let base = self.buf.as_ptr() as *const u8;
+        unsafe {
+            abort_remaining_layers_raw(
+                base.add(self.layout.off_cpu_done) as *const AtomicU32,
+                base.add(self.layout.off_step_abort) as *const AtomicU32,
+                self.layout.num_layers,
+                from_layer,
+            );
+        }
+    }
+
+    /// Persistent per-layer fault bitmask (`HYBRID_LAYER_STATUS_OK`, `HYBRID_LAYER_ERR_GPU_TIMEOUT`,
+    /// `HYBRID_LAYER_ERR_CPU_ABORT`).
+    #[inline]
+    pub fn layer_status(&self, layer: usize) -> u32 {
+        unsafe { layer_status_raw(self.buf.as_ptr() as *const u8, &self.layout, layer) }
+    }
+
+    #[inline]
+    pub fn step_aborted(&self) -> bool {
+        unsafe { step_aborted_raw(self.buf.as_ptr() as *const u8, &self.layout) }
+    }
+
+    /// Verify zero persistent GPU timeouts or aborts occurred on any layer in the current step.
+    /// Must be checked BEFORE emitting or committing tokens.
+    #[inline]
+    pub fn check_step_errors(&self) -> Result<(), BackendError> {
+        unsafe { check_step_errors_raw(self.buf.as_ptr() as *const u8, &self.layout) }
     }
 
     /// Spin-wait until GPU layer `layer` has written `x`, `eids`, `wts` and released `gpu_ready[layer]`.
     #[inline]
     pub fn wait_gpu_ready(&self, layer: usize, timeout_ms: u64) -> Result<(), BackendError> {
-        debug_assert!(layer < self.num_layers);
-        let flag = unsafe {
-            &*(self.buf.as_ptr() as *const u8)
-                .add(self.off_gpu_ready + layer * 4)
-                .cast::<AtomicU32>()
-        };
-        let mut spins = 0u32;
-        let t0 = std::time::Instant::now();
-        while flag.load(Ordering::Acquire) == 0 {
-            std::hint::spin_loop();
-            spins = spins.wrapping_add(1);
-            if (spins & 0xFFFF) == 0 && t0.elapsed().as_millis() as u64 > timeout_ms {
-                return Err(BackendError::Device(format!(
-                    "HybridMailbox timeout waiting for GPU layer {layer} after {timeout_ms}ms"
-                )));
-            }
-        }
-        Ok(())
+        unsafe { wait_gpu_ready_raw(self.buf.as_ptr() as *const u8, &self.layout, layer, timeout_ms) }
     }
 
-    /// Publish `cold_count[layer]` and release `cpu_done[layer] = 1` for GPU `wait_scatter_cold`.
+    /// Publish `cold_count[layer]` and release `cpu_done[layer] = 1` for GPU `wait_scatter_cold_v2`.
     #[inline]
     pub fn signal_cpu_done(&self, layer: usize, n_cold: u32) {
-        debug_assert!(layer < self.num_layers);
+        debug_assert!(layer < self.layout.num_layers);
         unsafe {
             let base = self.buf.as_ptr() as *const u8;
-            let cnt = &*(base.add(self.off_cold_count + layer * 4) as *const AtomicU32);
+            let cnt = &*(base.add(self.layout.off_cold_count + layer * 4) as *const AtomicU32);
             cnt.store(n_cold, Ordering::Relaxed);
-            let done = &*(base.add(self.off_cpu_done + layer * 4) as *const AtomicU32);
-            done.store(1, Ordering::Release);
+            let done = &*(base.add(self.layout.off_cpu_done + layer * 4) as *const AtomicU32);
+            done.store(HYBRID_CPU_DONE, Ordering::Release);
         }
     }
 
     #[inline]
     pub fn eids_slice(&self, m: usize) -> &[u32] {
-        debug_assert!(m <= self.max_m);
+        debug_assert!(m <= self.layout.max_m);
         unsafe {
             std::slice::from_raw_parts(
-                (self.buf.as_ptr() as *const u8).add(self.off_eids) as *const u32,
-                m * self.top_k,
+                (self.buf.as_ptr() as *const u8).add(self.layout.off_eids) as *const u32,
+                m * self.layout.top_k,
             )
         }
     }
 
     #[inline]
     pub fn wts_slice(&self, m: usize) -> &[f32] {
-        debug_assert!(m <= self.max_m);
+        debug_assert!(m <= self.layout.max_m);
         unsafe {
             std::slice::from_raw_parts(
-                (self.buf.as_ptr() as *const u8).add(self.off_wts) as *const f32,
-                m * self.top_k,
+                (self.buf.as_ptr() as *const u8).add(self.layout.off_wts) as *const f32,
+                m * self.layout.top_k,
             )
         }
     }
 
     #[inline]
     pub fn x_slice(&self, m: usize) -> &[f32] {
-        debug_assert!(m <= self.max_m);
+        debug_assert!(m <= self.layout.max_m);
         unsafe {
             std::slice::from_raw_parts(
-                (self.buf.as_ptr() as *const u8).add(self.off_x) as *const f32,
-                m * self.h,
+                (self.buf.as_ptr() as *const u8).add(self.layout.off_x) as *const f32,
+                m * self.layout.h,
             )
         }
     }
@@ -1927,19 +2311,19 @@ impl HybridMailbox {
     pub fn cold_pairs_mut(&mut self) -> &mut [u32] {
         unsafe {
             std::slice::from_raw_parts_mut(
-                (self.buf.as_mut_ptr() as *mut u8).add(self.off_cold_pairs) as *mut u32,
-                self.max_m * self.top_k,
+                (self.buf.as_mut_ptr() as *mut u8).add(self.layout.off_cold_pairs) as *mut u32,
+                self.layout.max_m * self.layout.top_k,
             )
         }
     }
 
     #[inline]
     pub fn cold_out_mut(&mut self, n_cold: usize) -> &mut [f32] {
-        debug_assert!(n_cold <= self.max_m * self.top_k);
+        debug_assert!(n_cold <= self.layout.max_m * self.layout.top_k);
         unsafe {
             std::slice::from_raw_parts_mut(
-                (self.buf.as_mut_ptr() as *mut u8).add(self.off_cold_out) as *mut f32,
-                n_cold * self.h,
+                (self.buf.as_mut_ptr() as *mut u8).add(self.layout.off_cold_out) as *mut f32,
+                n_cold * self.layout.h,
             )
         }
     }
@@ -1947,15 +2331,201 @@ impl HybridMailbox {
     /// Disjoint mutable access to `cold_out` while reading `x` (non-overlapping offsets in `buf`).
     #[inline]
     pub fn x_and_cold_out_mut(&mut self, m: usize, n_cold: usize) -> (&[f32], &mut [f32]) {
-        debug_assert!(m <= self.max_m && n_cold <= self.max_m * self.top_k);
+        debug_assert!(m <= self.layout.max_m && n_cold <= self.layout.max_m * self.layout.top_k);
         let base = self.buf.as_mut_ptr() as *mut u8;
         unsafe {
-            let x = std::slice::from_raw_parts(base.add(self.off_x) as *const f32, m * self.h);
+            let x = std::slice::from_raw_parts(base.add(self.layout.off_x) as *const f32, m * self.layout.h);
             let out = std::slice::from_raw_parts_mut(
-                base.add(self.off_cold_out) as *mut f32,
-                n_cold * self.h,
+                base.add(self.layout.off_cold_out) as *mut f32,
+                n_cold * self.layout.h,
             );
             (x, out)
+        }
+    }
+}
+
+/// Pure host-RAM `HybridMailbox` sharing the exact same `HybridMailboxLayout` and atomic
+/// handshake/abort/error state machine as `HybridMailbox`, usable in zero-GPU deterministic tests.
+pub struct HostHybridMailbox {
+    raw: Vec<u8>,
+    base_off: usize,
+    layout: HybridMailboxLayout,
+}
+
+// SAFETY: All cross-thread control flags are accessed via `AtomicU32` with Release/Acquire/SeqCst;
+// payload slots obey the single-owner GPU<->CPU handshake.
+unsafe impl Send for HostHybridMailbox {}
+unsafe impl Sync for HostHybridMailbox {}
+
+impl HostHybridMailbox {
+    pub fn new(num_layers: usize, max_m: usize, h: usize, top_k: usize) -> Self {
+        let layout = HybridMailboxLayout::compute(num_layers, max_m, h, top_k);
+        let raw = vec![0u8; layout.total_bytes + 4096];
+        let ptr = raw.as_ptr() as usize;
+        let base_off = (4096 - (ptr & 4095)) & 4095;
+        Self { raw, base_off, layout }
+    }
+
+    #[inline]
+    fn base_ptr(&self) -> *const u8 {
+        unsafe { self.raw.as_ptr().add(self.base_off) }
+    }
+
+    #[inline]
+    pub fn layout(&self) -> &HybridMailboxLayout {
+        &self.layout
+    }
+
+    #[inline]
+    pub fn reset_step_flags(&self) {
+        unsafe { reset_step_flags_raw(self.base_ptr(), &self.layout) };
+    }
+
+    #[inline]
+    pub fn arm_step_abort_guard(&self) -> HybridMailboxStepGuard {
+        let base = self.base_ptr();
+        unsafe {
+            HybridMailboxStepGuard {
+                cpu_done_base: base.add(self.layout.off_cpu_done) as *const AtomicU32,
+                step_abort_ptr: base.add(self.layout.off_step_abort) as *const AtomicU32,
+                num_layers: self.layout.num_layers,
+                cur_layer: 0,
+                armed: true,
+            }
+        }
+    }
+
+    #[inline]
+    pub fn abort_remaining_layers(&self, from_layer: usize) {
+        let base = self.base_ptr();
+        unsafe {
+            abort_remaining_layers_raw(
+                base.add(self.layout.off_cpu_done) as *const AtomicU32,
+                base.add(self.layout.off_step_abort) as *const AtomicU32,
+                self.layout.num_layers,
+                from_layer,
+            );
+        }
+    }
+
+    #[inline]
+    pub fn layer_status(&self, layer: usize) -> u32 {
+        unsafe { layer_status_raw(self.base_ptr(), &self.layout, layer) }
+    }
+
+    #[inline]
+    pub fn step_aborted(&self) -> bool {
+        unsafe { step_aborted_raw(self.base_ptr(), &self.layout) }
+    }
+
+    #[inline]
+    pub fn check_step_errors(&self) -> Result<(), BackendError> {
+        unsafe { check_step_errors_raw(self.base_ptr(), &self.layout) }
+    }
+
+    #[inline]
+    pub fn wait_gpu_ready(&self, layer: usize, timeout_ms: u64) -> Result<(), BackendError> {
+        unsafe { wait_gpu_ready_raw(self.base_ptr(), &self.layout, layer, timeout_ms) }
+    }
+
+    #[inline]
+    pub fn signal_cpu_done(&self, layer: usize, n_cold: u32) {
+        debug_assert!(layer < self.layout.num_layers);
+        unsafe {
+            let base = self.base_ptr();
+            let cnt = &*(base.add(self.layout.off_cold_count + layer * 4) as *const AtomicU32);
+            cnt.store(n_cold, Ordering::Relaxed);
+            let done = &*(base.add(self.layout.off_cpu_done + layer * 4) as *const AtomicU32);
+            done.store(HYBRID_CPU_DONE, Ordering::Release);
+        }
+    }
+
+    /// Mirrors `sm120_hybrid_signal_cpu_v2` on host memory: if `step_abort != 0`, publishes
+    /// `HYBRID_GPU_ABORTED` without touching payload; otherwise publishes `HYBRID_GPU_READY`.
+    #[inline]
+    pub fn gpu_signal_layer_v2(&self, layer: usize) -> u32 {
+        debug_assert!(layer < self.layout.num_layers);
+        unsafe {
+            let base = self.base_ptr();
+            let sa = &*(base.add(self.layout.off_step_abort) as *const AtomicU32);
+            let ready = &*(base.add(self.layout.off_gpu_ready + layer * 4) as *const AtomicU32);
+            let val = if sa.load(Ordering::Acquire) != 0 {
+                HYBRID_GPU_ABORTED
+            } else {
+                HYBRID_GPU_READY
+            };
+            ready.store(val, Ordering::Release);
+            val
+        }
+    }
+
+    /// Mirrors one CTA of `sm120_hybrid_wait_scatter_cold_v2` on host memory.
+    /// Returns `Ok(n_cold)` on clean `HYBRID_CPU_DONE`, or `Err(fault_mask)` on timeout/abort.
+    pub fn gpu_wait_layer_v2_cta(
+        &self,
+        layer: usize,
+        timeout: std::time::Duration,
+    ) -> Result<u32, u32> {
+        debug_assert!(layer < self.layout.num_layers);
+        unsafe {
+            let base = self.base_ptr();
+            let done = &*(base.add(self.layout.off_cpu_done + layer * 4) as *const AtomicU32);
+            let cnt = &*(base.add(self.layout.off_cold_count + layer * 4) as *const AtomicU32);
+            let to = &*(base.add(self.layout.off_gpu_timeout + layer * 4) as *const AtomicU32);
+            let ab = &*(base.add(self.layout.off_gpu_abort + layer * 4) as *const AtomicU32);
+            let sa = &*(base.add(self.layout.off_step_abort) as *const AtomicU32);
+            let t0 = std::time::Instant::now();
+            let mut polls = 0u32;
+            loop {
+                let v = done.load(Ordering::Acquire);
+                if v == HYBRID_CPU_DONE {
+                    return Ok(cnt.load(Ordering::Acquire));
+                }
+                if v != HYBRID_CPU_PENDING {
+                    ab.store(1, Ordering::Release);
+                    sa.store(1, Ordering::Release);
+                    return Err(HYBRID_LAYER_ERR_CPU_ABORT);
+                }
+                if (polls & 63) == 0 && sa.load(Ordering::Acquire) != 0 {
+                    ab.store(1, Ordering::Release);
+                    sa.store(1, Ordering::Release);
+                    return Err(HYBRID_LAYER_ERR_CPU_ABORT);
+                }
+                if t0.elapsed() >= timeout {
+                    to.store(1, Ordering::Release);
+                    sa.store(1, Ordering::Release);
+                    return Err(HYBRID_LAYER_ERR_GPU_TIMEOUT);
+                }
+                polls = polls.wrapping_add(1);
+                std::thread::yield_now();
+            }
+        }
+    }
+
+    #[inline]
+    pub fn cpu_done_raw(&self, layer: usize) -> u32 {
+        debug_assert!(layer < self.layout.num_layers);
+        unsafe {
+            let done = &*(self.base_ptr().add(self.layout.off_cpu_done + layer * 4) as *const AtomicU32);
+            done.load(Ordering::Acquire)
+        }
+    }
+
+    #[inline]
+    pub fn write_cold_out_u32(&self, slot: usize, val: u32) {
+        debug_assert!(slot < self.layout.max_m * self.layout.top_k * self.layout.h);
+        unsafe {
+            let p = self.base_ptr().add(self.layout.off_cold_out) as *const AtomicU32;
+            (*p.add(slot)).store(val, Ordering::Release);
+        }
+    }
+
+    #[inline]
+    pub fn read_cold_out_u32(&self, slot: usize) -> u32 {
+        debug_assert!(slot < self.layout.max_m * self.layout.top_k * self.layout.h);
+        unsafe {
+            let p = self.base_ptr().add(self.layout.off_cold_out) as *const AtomicU32;
+            (*p.add(slot)).load(Ordering::Acquire)
         }
     }
 }
@@ -2224,7 +2794,12 @@ impl CpuMoePool {
                 // on Core Ultra 9 285H (14 fast P+E cores) proves 12T beats 10T and 8T across
                 // code (+13.4%), structured (+7.4%), and prose (+2.7%) while leaving 4 cores for WDDM.
                 if let Some((_, fast_cpus)) = fast_topo {
-                    if fast_cpus >= 12 {
+                    if fast_cpus >= 14 {
+                        // w2-r40 (Lean 4 Wave2BlackwellR40.lean): Live Core Ultra 9 285H (14 fast P+E + 2 LP-E)
+                        // sweep proved 8T is the U-shaped optimum (code 4.46 ms vs 14T 8.09 ms, 12T 5.93 ms,
+                        // 10T 4.67 ms, 6T 4.96 ms): leaves 6 fast P+E + 2 LP-E cores free for WDDM/OS scheduling.
+                        8
+                    } else if fast_cpus >= 12 {
                         ((fast_cpus * 3) / 4).clamp(8, 12)
                     } else {
                         ((fast_cpus * 3) / 5).clamp(6, 10)
@@ -2533,13 +3108,16 @@ impl CpuMoePool {
             static NO_FUSED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
             !*NO_FUSED.get_or_init(|| std::env::var("COCOON_CPU_MOE_NO_FUSED").ok().as_deref() == Some("1"))
         };
+        // w2-r34 (Lean 4 Wave2Laptop8GbR34.lean Theorem 5): Match FP32 `4 * num_threads` (`48`)
+        // threshold so `12..47` cold experts on M=8 verify use fine-grained two-phase work-stealing
+        // (eliminates P/E-core single-expert stragglers: -4.3 ms/step, +6.6% structured_tool, 0-ULP!).
         let fused_min_jobs_i32 = {
             static FUSED_MIN_I32: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
             *FUSED_MIN_I32.get_or_init(|| {
                 std::env::var("COCOON_CPU_MOE_FUSED_MIN_JOBS")
                     .ok()
                     .and_then(|v| v.parse().ok())
-                    .unwrap_or_else(|| self.num_threads().max(1))
+                    .unwrap_or_else(|| self.num_threads().saturating_mul(4).max(1))
             })
         };
         if allow_fused && i_dim <= 512 && jobs.len() >= fused_min_jobs_i32 {
@@ -2679,7 +3257,9 @@ fn worker_loop(shared: Arc<PoolShared>) {
         std::env::var("COCOON_CPU_MOE_SPIN_US")
             .ok()
             .and_then(|v| v.parse::<u128>().ok())
-            .unwrap_or(if cfg!(windows) { 250 } else { 20_000 })
+            // w2-r37 (Lean 4 Wave2Laptop8GbR37.lean): avg wait_gpu = 276 us/layer (> old 250 us!).
+            // 1500 us eliminates all 40 per-layer Windows Condvar kernel wakeups while idling <= 1.5 ms.
+            .unwrap_or(if cfg!(windows) { 1_500 } else { 20_000 })
     });
     let mut seen_ep = 0u64;
     loop {
@@ -3206,6 +3786,19 @@ unsafe fn exec_chunk_avx2(
             let ae_dst = ae_base.add(job.act_slots[0] * i_half);
             let ao_dst = ao_base.add(job.act_slots[0] * i_half);
             for row in row0..row1 {
+                if row + 2 < row1 {
+                    use std::arch::x86_64::{_mm_prefetch, _MM_HINT_T0};
+                    let pf_w = (row + 2) * h_half;
+                    let pf_s = (row + 2) * h_g;
+                    let mut off = 0usize;
+                    while off < h_half {
+                        _mm_prefetch::<_MM_HINT_T0>(wg_base.add(pf_w + off) as *const i8);
+                        _mm_prefetch::<_MM_HINT_T0>(wu_base.add(pf_w + off) as *const i8);
+                        off += 128;
+                    }
+                    _mm_prefetch::<_MM_HINT_T0>(sg_base.add(pf_s) as *const i8);
+                    _mm_prefetch::<_MM_HINT_T0>(su_base.add(pf_s) as *const i8);
+                }
                 let w_off = row * h_half;
                 let s_off = row * h_g;
                 let (g_raw, u_raw) = dot_2rows_sk4_r1_avx2(
@@ -3237,6 +3830,19 @@ unsafe fn exec_chunk_avx2(
         let mut g_out = [0.0f32; 8];
         let mut u_out = [0.0f32; 8];
         for row in row0..row1 {
+            if row + 2 < row1 {
+                use std::arch::x86_64::{_mm_prefetch, _MM_HINT_T0};
+                let pf_w = (row + 2) * h_half;
+                let pf_s = (row + 2) * h_g;
+                let mut off = 0usize;
+                while off < h_half {
+                    _mm_prefetch::<_MM_HINT_T0>(wg_base.add(pf_w + off) as *const i8);
+                    _mm_prefetch::<_MM_HINT_T0>(wu_base.add(pf_w + off) as *const i8);
+                    off += 128;
+                }
+                _mm_prefetch::<_MM_HINT_T0>(sg_base.add(pf_s) as *const i8);
+                _mm_prefetch::<_MM_HINT_T0>(su_base.add(pf_s) as *const i8);
+            }
             let w_off = row * h_half;
             let s_off = row * h_g;
             dot_2rows_sk_rn_avx2(wg_base.add(w_off), sg_base.add(s_off), wu_base.add(w_off), su_base.add(s_off), &xe_ptrs, &xo_ptrs, r_cnt, ctx.h_dim, 4, e4m3_lut, &mut g_out, &mut u_out);
@@ -3269,6 +3875,18 @@ unsafe fn exec_chunk_avx2(
             let wt = job.weights[0];
             let mut row = row0;
             while row + 1 < row1 {
+                if row + 5 < row1 {
+                    use std::arch::x86_64::{_mm_prefetch, _MM_HINT_T0};
+                    let pf_w0 = (row + 4) * i_half;
+                    let pf_w1 = (row + 5) * i_half;
+                    let mut off = 0usize;
+                    while off < i_half {
+                        _mm_prefetch::<_MM_HINT_T0>(wd_base.add(pf_w0 + off) as *const i8);
+                        _mm_prefetch::<_MM_HINT_T0>(wd_base.add(pf_w1 + off) as *const i8);
+                        off += 128;
+                    }
+                    _mm_prefetch::<_MM_HINT_T0>(sd_base.add((row + 4) * i_g) as *const i8);
+                }
                 let (da, db) = dot_2rows_sk1_r1_avx2(
                     wd_base.add(row * i_half),
                     sd_base.add(row * i_g),
@@ -4345,6 +4963,7 @@ mod tests {
                     mb.dev_cold_out(),
                     d_tmp,
                     h as u32,
+                    m as u32,
                     stream,
                 )
                 .unwrap();
@@ -4412,6 +5031,106 @@ mod tests {
             for p in [d_x, d_eids, d_wts, d_tmp] {
                 nv.drv.free(p);
             }
+        }
+        nv.drv.destroy_stream(stream);
+    }
+
+    /// Live GPU PTX v2 roundtrip + timeout + CPU-abort verification (`ptx_hybrid_mailbox_v2.rs`).
+    /// Exercises real `sm120_hybrid_signal_cpu_v2` + `sm120_hybrid_wait_scatter_cold_v2` inside a
+    /// captured CUDA Graph (skipping cleanly when no CUDA device is available).
+    #[test]
+    fn test_sm120_hybrid_mailbox_v2_gpu_roundtrip_and_timeout() {
+        let Ok(nv) = cocoon_nv::CocoonNvBackend::init(0) else {
+            return;
+        };
+        if nv.fn_sm120_hybrid_signal_cpu_v2.is_none()
+            || nv.fn_sm120_hybrid_wait_scatter_cold_v2.is_none()
+        {
+            eprintln!("skipping mailbox v2 GPU test: v2 PTX functions unavailable");
+            return;
+        }
+        let stream = nv.drv.create_stream().unwrap();
+        let n_layers = 4usize;
+        let h = 256usize;
+        let top_k = 8usize;
+        let m = 1usize;
+        let mut mb = HybridMailbox::alloc(&nv.drv, n_layers, m, h, top_k).unwrap();
+        let x_h = vec![1.0f32; m * h];
+        let eids_h: Vec<u32> = (0..top_k as u32).collect();
+        let wts_h = vec![0.125f32; top_k];
+        let d_x = nv.drv.upload(&x_h).unwrap();
+        let d_eids = nv.drv.upload(&eids_h).unwrap();
+        let d_wts = nv.drv.upload(&wts_h).unwrap();
+        let d_tmp = nv.drv.alloc(m * top_k * h * 4).unwrap();
+
+        // Capture a short-timeout graph (max_polls = 2000 ~ 1 ms) to verify persistent timeout reporting.
+        nv.drv.sync_stream(stream).unwrap();
+        nv.drv.begin_capture(stream).unwrap();
+        for l in 0..n_layers {
+            nv.launch_sm120_hybrid_signal_cpu_v2(
+                d_x,
+                d_eids,
+                d_wts,
+                mb.dev_x(),
+                mb.dev_eids(),
+                mb.dev_wts(),
+                mb.dev_gpu_ready(l),
+                mb.dev_step_abort(),
+                m as u32,
+                h as u32,
+                top_k as u32,
+                stream,
+            )
+            .unwrap();
+            nv.launch_sm120_hybrid_wait_scatter_cold_v2(
+                mb.dev_cpu_done(l),
+                mb.dev_cold_count(l),
+                mb.dev_cold_pairs(),
+                mb.dev_cold_out(),
+                d_tmp,
+                mb.dev_gpu_timeout(l),
+                mb.dev_gpu_abort(l),
+                mb.dev_step_abort(),
+                h as u32,
+                2_000,
+                stream,
+            )
+            .unwrap();
+        }
+        let graph = nv.drv.end_capture(stream).unwrap();
+        let exec = nv.drv.instantiate_graph(graph).unwrap();
+        nv.drv.destroy_graph(graph);
+
+        // 1. Clean path: zero faults
+        mb.reset_step_flags();
+        nv.drv.launch_graph(exec, stream).unwrap();
+        let _ = nv.drv.stream_query(stream).unwrap();
+        for l in 0..n_layers {
+            mb.wait_gpu_ready(l, 2000).unwrap();
+            mb.cold_pairs_mut()[0] = 0;
+            mb.cold_out_mut(1)[0] = f32::from_bits(0x3f80_0000 ^ (l as u32));
+            mb.signal_cpu_done(l, 1);
+        }
+        nv.drv.sync_stream(stream).unwrap();
+        mb.check_step_errors().unwrap();
+
+        // 2. Timeout path: intentionally delay layer 1 -> layer 1 records persistent GPU timeout,
+        //    layers 2..4 short-circuit via step_abort, and check_step_errors() returns Err!
+        mb.reset_step_flags();
+        nv.drv.launch_graph(exec, stream).unwrap();
+        let _ = nv.drv.stream_query(stream).unwrap();
+        mb.wait_gpu_ready(0, 2000).unwrap();
+        mb.signal_cpu_done(0, 0);
+        mb.wait_gpu_ready(1, 2000).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        nv.drv.sync_stream(stream).unwrap();
+        assert_ne!(mb.layer_status(1) & HYBRID_LAYER_ERR_GPU_TIMEOUT, 0);
+        assert!(mb.step_aborted());
+        assert!(mb.check_step_errors().is_err());
+
+        nv.drv.destroy_graph_exec(exec);
+        for p in [d_x, d_eids, d_wts, d_tmp] {
+            nv.drv.free(p);
         }
         nv.drv.destroy_stream(stream);
     }

@@ -31,7 +31,7 @@ use crate::qwen4::{
 use cocoon_core::BackendError;
 use cocoon_format::json::parse_json;
 use cocoon_format::safetensors::SafeDtype;
-use cocoon_nv::driver::{CuDevicePtr, CuGraphExec, CuStream};
+use cocoon_nv::driver::{CuDevicePtr, CuEvent, CuGraphExec, CuStream, PinnedHostBuf};
 use cocoon_nv::CocoonNvBackend;
 use std::fs;
 use std::path::Path;
@@ -611,6 +611,13 @@ pub struct Qwen38Engine {
     boundary_next_all_fp8: bool,
     pp_tail: Option<Qwen38PpTail>,
     stream: CuStream,
+    stream_aux: CuStream,
+    ev_aux_fork: CuEvent,
+    ev_aux_join: CuEvent,
+    ev_df_ingest: CuEvent,
+    df_ingest_pending: bool,
+    ev_rb_done: CuEvent,
+    rb_pending: bool,
     pub vram_allocated_bytes: usize,
     max_seq: usize,
 
@@ -715,6 +722,8 @@ pub struct Qwen38Engine {
     b1_s0_rollback_graphs: Vec<Option<CuGraphExec>>,
     s0_restore_graphs: Vec<Option<CuGraphExec>>,
     s0_replay_step_graphs: Vec<Vec<Option<CuGraphExec>>>,
+    /// Persistent 8 KiB pinned host buffer (Verify [0..2304) disjoint from Rollback [2560..5120); Lean 4 verified).
+    h_ver_pinned: Option<PinnedHostBuf>,
     sam_pool: crate::blocks::SamLookupPool,
 }
 
@@ -785,9 +794,16 @@ impl Drop for Qwen38Engine {
                 self.nv.drv.free(p);
             }
         }
+        self.h_ver_pinned = None;
         if let Some(ref mut sampler) = self.sampler {
             sampler.free(&self.nv);
         }
+        let _ = self.nv.drv.sync_stream(self.stream_aux);
+        self.nv.drv.destroy_event(self.ev_aux_fork);
+        self.nv.drv.destroy_event(self.ev_aux_join);
+        self.nv.drv.destroy_event(self.ev_df_ingest);
+        self.nv.drv.destroy_event(self.ev_rb_done);
+        self.nv.drv.destroy_stream(self.stream_aux);
         self.nv.drv.destroy_stream(self.stream);
     }
 }
@@ -1152,6 +1168,11 @@ impl Qwen38Engine {
         let mut cfg = Qwen38Config::from_dir(dir)?;
         let repo = ShardRepo::open(dir)?;
         let stream = nv.drv.create_stream()?;
+        let stream_aux = nv.drv.create_stream()?;
+        let ev_aux_fork = nv.drv.create_fast_event()?;
+        let ev_aux_join = nv.drv.create_fast_event()?;
+        let ev_df_ingest = nv.drv.create_fast_event()?;
+        let ev_rb_done = nv.drv.create_fast_event()?;
 
         let tp_world = tp_topo.world_size();
         let tp_r = tp_rank.as_ref().map(|t| t.rank as usize).unwrap_or(0);
@@ -1811,9 +1832,9 @@ impl Qwen38Engine {
                         Some("bf16") | Some("fp16") => crate::blocks::dflash2::DFlash2Precision::Bf16,
                         Some("fp8") | Some("e4m3") => crate::blocks::dflash2::DFlash2Precision::Fp8,
                         Some("nvfp4") | Some("fp4") => crate::blocks::dflash2::DFlash2Precision::NvFp4,
-                        // cycle3-r98: On Blackwell MXF4 (`mxf4_decode_active()`), NVFP4 DFlash2
-                        // beats both FP8 and BF16 across prose/code/structured (+3-4% wall tok/s,
-                        // -700 MiB VRAM, zero AL loss); keep FP8 on Ada sm_89 (RTX 4090 50/52 ahead).
+                        // Wave 2 (w2-r25 R25.1): Reverted w2-r23 R23.5 FP8 default — exact arena_b probe
+                        // on clean 575W RTX 5090 proved NVFP4 DFlash2 beats FP8 across all 3 Qwen3.8 B=1
+                        // workloads (+19.6% structured 498.2 vs 416.4, +2.7% code, +0.7% prose).
                         _ if !nv.use_hopper_wgmma && nv.mxf4_decode_active() => {
                             crate::blocks::dflash2::DFlash2Precision::NvFp4
                         }
@@ -1982,6 +2003,7 @@ impl Qwen38Engine {
             crate::model_spec::QuantScheme::Bf16
         };
         let spec = crate::model_spec::ModelSpec::from_qwen38(&cfg, quant);
+        let h_ver_pinned = nv.drv.alloc_pinned_host(8192).ok();
         let mut eng = Self {
             cfg,
             spec,
@@ -2004,6 +2026,13 @@ impl Qwen38Engine {
             boundary_next_all_fp8,
             pp_tail: None,
             stream,
+            stream_aux,
+            ev_aux_fork,
+            ev_aux_join,
+            ev_df_ingest,
+            df_ingest_pending: false,
+            ev_rb_done,
+            rb_pending: false,
             vram_allocated_bytes: vram_bytes,
             max_seq,
             embed_tokens_bf16,
@@ -2105,6 +2134,7 @@ impl Qwen38Engine {
             b1_s0_rollback_graphs: Vec::new(),
             s0_restore_graphs: Vec::new(),
             s0_replay_step_graphs: Vec::new(),
+            h_ver_pinned,
             sam_pool: crate::blocks::SamLookupPool::new(0, max_seq),
         };
         eng.reset_state()?;
@@ -2579,6 +2609,39 @@ impl Qwen38Engine {
     }
 
     #[inline]
+    fn ab_overlap_enabled(&self, m: u32) -> bool {
+        let sm_maj = cocoon_core::CocoonBackend::capabilities(&self.nv).compute_capability.0;
+        ((!self.nv.is_prefill_phase(m) && m <= 64) || sm_maj >= 12) && !self.nv.use_hopper_wgmma && {
+            static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+            *ON.get_or_init(|| std::env::var("COCOON_Q38_AB_OVERLAP").ok().as_deref() != Some("0"))
+        }
+    }
+
+    #[inline]
+    fn wait_df_ingest(&mut self) -> Result<(), BackendError> {
+        if self.df_ingest_pending {
+            self.nv.drv.stream_wait_event(self.stream, self.ev_df_ingest)?;
+            self.df_ingest_pending = false;
+        }
+        Ok(())
+    }
+
+    #[inline]
+    fn wait_rb_done(&mut self) -> Result<(), BackendError> {
+        if self.rb_pending {
+            self.nv.drv.stream_wait_event(self.stream, self.ev_rb_done)?;
+            self.rb_pending = false;
+        }
+        Ok(())
+    }
+
+    #[inline]
+    fn wait_aux_all(&mut self) -> Result<(), BackendError> {
+        self.wait_df_ingest()?;
+        self.wait_rb_done()
+    }
+
+    #[inline]
     #[allow(clippy::too_many_arguments)]
     fn launch_smalln_ab(
         &self,
@@ -2592,6 +2655,24 @@ impl Qwen38Engine {
         nv_h: u32,
         h: u32,
     ) -> Result<(), BackendError> {
+        self.launch_smalln_ab_on_stream(d_xn, in_xbf16, d_wa, d_oa, d_wb, d_ob, m, nv_h, h, self.stream)
+    }
+
+    #[inline]
+    #[allow(clippy::too_many_arguments)]
+    fn launch_smalln_ab_on_stream(
+        &self,
+        d_xn: CuDevicePtr,
+        in_xbf16: bool,
+        d_wa: CuDevicePtr,
+        d_oa: CuDevicePtr,
+        d_wb: CuDevicePtr,
+        d_ob: CuDevicePtr,
+        m: u32,
+        nv_h: u32,
+        h: u32,
+        stream: CuStream,
+    ) -> Result<(), BackendError> {
         if in_xbf16
             && self.nv.launch_blocks_bf16_smalln_sk_wgmma(
                 self.nv.d_bf16_x,
@@ -2603,7 +2684,7 @@ impl Qwen38Engine {
                 m,
                 nv_h,
                 h,
-                self.stream,
+                stream,
             )?
         {
             return Ok(());
@@ -2618,7 +2699,7 @@ impl Qwen38Engine {
             m,
             nv_h,
             h,
-            self.stream,
+            stream,
         )
     }
 
@@ -2880,6 +2961,24 @@ impl Qwen38Engine {
                 let d_qkv_dst = if save_recurrent { ls.d_qkv_save } else { self.d_qkv };
                 let d_a_dst = if save_recurrent { ls.d_a_save } else { self.d_a };
                 let d_b_dst = if save_recurrent { ls.d_b_save } else { self.d_b };
+                let ab_forked = self.ab_overlap_enabled(m);
+                if ab_forked {
+                    self.nv.drv.record_event_on_stream(self.ev_aux_fork, self.stream)?;
+                    self.nv.drv.stream_wait_event(self.stream_aux, self.ev_aux_fork)?;
+                    self.launch_smalln_ab_on_stream(
+                        d_xn,
+                        in_preq.1,
+                        lw.in_proj_a,
+                        d_a_dst,
+                        lw.in_proj_b,
+                        d_b_dst,
+                        m,
+                        nv_h,
+                        h,
+                        self.stream_aux,
+                    )?;
+                    self.nv.drv.record_event_on_stream(self.ev_aux_join, self.stream_aux)?;
+                }
                 DenseLinearBlock::forward_multi3_gpu_preq_ktree(
                     &self.nv,
                     d_xn,
@@ -2898,18 +2997,23 @@ impl Qwen38Engine {
                     self.tp_chunk_out_bytes,
                     self.stream,
                 )?;
-                self.launch_smalln_ab(
-                    d_xn,
-                    in_preq.1,
-                    lw.in_proj_a,
-                    d_a_dst,
-                    lw.in_proj_b,
-                    d_b_dst,
-                    m,
-                    nv_h,
-                    h,
-                )?;
+                if !ab_forked {
+                    self.launch_smalln_ab(
+                        d_xn,
+                        in_preq.1,
+                        lw.in_proj_a,
+                        d_a_dst,
+                        lw.in_proj_b,
+                        d_b_dst,
+                        m,
+                        nv_h,
+                        h,
+                    )?;
+                }
                 self.nv.launch_q4_conv1d_silu(d_qkv_dst, ls.d_conv_state, lw.conv1d_w, self.d_qkv_conv, m, conv_dim, self.stream)?;
+                if ab_forked {
+                    self.nv.drv.stream_wait_event(self.stream, self.ev_aux_join)?;
+                }
                 GdnRecurrentBlock::new(nv_h, 128, 128).forward_gpu(
                     &self.nv,
                     self.d_qkv_conv,
@@ -3671,8 +3775,8 @@ impl Qwen38Engine {
         if prompt_tokens.is_empty() {
             return Err(BackendError::Shape("empty prompt".into()));
         }
-        // Core B=1 fast path: delegate to single-slot Paged Batch pool (BF16 GDN + captured B=1 CUDA Graph,
-        // 0-ULP identical to Enterprise B=1 and ~16% faster than the legacy non-paged path).
+        // Single-stream B=1 fast path: delegate to single-slot Paged Batch pool (BF16 GDN + captured B=1 CUDA Graph,
+        // 0-ULP identical to batched B=1 and ~16% faster than the legacy non-paged path).
         if self.mtp_steps == 0 {
             return self.generate_sampled_paged_single(prompt_tokens, params, on_token);
         }
@@ -3929,10 +4033,10 @@ impl Qwen38Engine {
         Ok(make_stats(gen_count, decode_ms, draft_acc, draft_total))
     }
 
-    /// Single-slot paged execution for Core `B=1` serving: reuses the exact Block-Library
+    /// Single-slot paged execution for single-stream `B=1` serving: reuses the exact Block-Library
     /// Paged Batch Pool (`batch_prepare_with_cap(1)` -> `batch_prefill_chunk_sampled` ->
     /// `batch_step_sampled`) with BF16 GDN state and captured `B=1` CUDA Graph, achieving
-    /// 0-ULP Core == Enterprise parity and full Hopper TMA decode speed.
+    /// 0-ULP single-stream == batched parity and full Hopper TMA decode speed.
     fn generate_sampled_paged_single<F>(
         &mut self,
         prompt_tokens: &[u32],
@@ -4110,7 +4214,102 @@ impl Qwen38Engine {
             .unwrap_or(0)
     }
 
+    pub fn batch_slot_blocks_held(&self, sid: usize) -> usize {
+        self.paged_kv
+            .as_ref()
+            .map(|p| p.slot_blocks_held(sid))
+            .unwrap_or(0)
+    }
+
+    /// Snapshot slot `sid`'s exact GPU state (Paged KV blocks + GDN/Conv1D states) into CPU RAM
+    /// so preemption frees VRAM blocks and resume restores bit-identical state.
+    pub fn batch_save_slot_to_ram(
+        &self,
+        sid: usize,
+    ) -> Result<Option<crate::blocks::paged_batch::PreemptedSlotRamState>, BackendError> {
+        if self.pp_tail.is_some() || self.tp_pool.is_some() {
+            return Ok(None);
+        }
+        let Some(ref bt) = self.batch_graph_table else {
+            return Ok(None);
+        };
+        let Some(ref pkv) = self.paged_kv else {
+            return Ok(None);
+        };
+        let pos = bt.slot_pos.get(sid).copied().unwrap_or(0);
+        if pos == 0 {
+            return Ok(None);
+        }
+        self.nv.drv.sync_stream(self.stream)?;
+        let conv_dim = self.cfg.linear_num_key_heads * self.cfg.linear_key_head_dim * 2
+            + self.cfg.linear_num_value_heads * self.cfg.linear_value_head_dim;
+        let conv_stride = 3 * conv_dim * 4;
+        let gdn_stride = self.cfg.linear_num_value_heads * 128 * 128 * if self.gdn_state_bf16 { 2 } else { 4 };
+        let mut linear_layers = Vec::new();
+        for pool in &self.batch_layer_pools {
+            if let BatchLayerPool::Linear { d_conv_base, d_gdn_base } = pool {
+                let mut cb = vec![0u8; conv_stride];
+                let mut gb = vec![0u8; gdn_stride];
+                self.nv.drv.download(*d_conv_base + (sid * conv_stride) as u64, &mut cb)?;
+                self.nv.drv.download(*d_gdn_base + (sid * gdn_stride) as u64, &mut gb)?;
+                linear_layers.push((cb, gb));
+            }
+        }
+        let full_layers = pkv.save_slot_blocks_to_ram(&self.nv, sid, self.stream)?;
+        Ok(Some(crate::blocks::paged_batch::PreemptedSlotRamState {
+            pos,
+            has_decoded: true,
+            ple_tok_hist: [0, 0],
+            ple_conv_bytes: Vec::new(),
+            linear_layers,
+            full_layers,
+            mtp_h_bytes: Vec::new(),
+            mtp_kv_layer: None,
+            gdn_parity: None,
+        }))
+    }
+
+    /// Restore a previously preempted slot's exact KV + GDN + Conv1D state from CPU RAM.
+    pub fn batch_restore_slot_from_ram(
+        &mut self,
+        sid: usize,
+        state: &crate::blocks::paged_batch::PreemptedSlotRamState,
+    ) -> Result<bool, BackendError> {
+        if self.pp_tail.is_some() || self.tp_pool.is_some() {
+            return Ok(false);
+        }
+        if self.batch_graph_table.is_none() || self.paged_kv.is_none() {
+            return Ok(false);
+        }
+        self.batch_free_slot(sid);
+        let conv_dim = self.cfg.linear_num_key_heads * self.cfg.linear_key_head_dim * 2
+            + self.cfg.linear_num_value_heads * self.cfg.linear_value_head_dim;
+        let conv_stride = 3 * conv_dim * 4;
+        let gdn_stride = self.cfg.linear_num_value_heads * 128 * 128 * if self.gdn_state_bf16 { 2 } else { 4 };
+        if let Some(ref mut pkv) = self.paged_kv {
+            pkv.restore_slot_blocks_from_ram(&self.nv, sid, state.pos, &state.full_layers, self.stream)?;
+        }
+        let mut lin_i = 0usize;
+        for pool in &self.batch_layer_pools {
+            if let BatchLayerPool::Linear { d_conv_base, d_gdn_base } = pool {
+                if let Some((cb, gb)) = state.linear_layers.get(lin_i) {
+                    self.nv.drv.upload_into_stream(*d_conv_base + (sid * conv_stride) as u64, cb, self.stream)?;
+                    self.nv.drv.upload_into_stream(*d_gdn_base + (sid * gdn_stride) as u64, gb, self.stream)?;
+                }
+                lin_i += 1;
+            }
+        }
+        self.nv.drv.sync_stream(self.stream)?;
+        if let Some(ref mut bt) = self.batch_graph_table {
+            if sid < bt.slot_pos.len() {
+                bt.slot_pos[sid] = state.pos;
+            }
+        }
+        Ok(true)
+    }
+
     pub fn batch_free_slot(&mut self, sid: usize) {
+        let _ = self.wait_aux_all();
         self.sam_pool.reset_slot(sid);
         if let Some(ref mut df) = self.dflash2 {
             df.reset_stream(sid);
@@ -4425,6 +4624,7 @@ impl Qwen38Engine {
     }
 
     pub fn batch_reset_slot(&mut self, sid: usize) -> Result<(), BackendError> {
+        self.wait_aux_all()?;
         self.sam_pool.reset_slot(sid);
         if let Some(ref mut df) = self.dflash2 {
             df.reset_stream(sid);
@@ -4543,6 +4743,24 @@ impl Qwen38Engine {
             };
             match (&self.layers[l].attn, &self.batch_layer_pools[l]) {
                 (AttnWeights::Linear(lw), BatchLayerPool::Linear { d_conv_base, d_gdn_base }) => {
+                    let ab_forked = self.ab_overlap_enabled(m_u32);
+                    if ab_forked {
+                        self.nv.drv.record_event_on_stream(self.ev_aux_fork, self.stream)?;
+                        self.nv.drv.stream_wait_event(self.stream_aux, self.ev_aux_fork)?;
+                        self.launch_smalln_ab_on_stream(
+                            self.d_xn,
+                            preq.1,
+                            lw.in_proj_a,
+                            self.d_a,
+                            lw.in_proj_b,
+                            self.d_b,
+                            m_u32,
+                            nv_h,
+                            h_u32,
+                            self.stream_aux,
+                        )?;
+                        self.nv.drv.record_event_on_stream(self.ev_aux_join, self.stream_aux)?;
+                    }
                     DenseLinearBlock::forward_multi3_gpu_preq_ktree(
                         &self.nv,
                         self.d_xn,
@@ -4561,17 +4779,19 @@ impl Qwen38Engine {
                         self.tp_chunk_out_bytes,
                         self.stream,
                     )?;
-                    self.launch_smalln_ab(
-                        self.d_xn,
-                        preq.1,
-                        lw.in_proj_a,
-                        self.d_a,
-                        lw.in_proj_b,
-                        self.d_b,
-                        m_u32,
-                        nv_h,
-                        h_u32,
-                    )?;
+                    if !ab_forked {
+                        self.launch_smalln_ab(
+                            self.d_xn,
+                            preq.1,
+                            lw.in_proj_a,
+                            self.d_a,
+                            lw.in_proj_b,
+                            self.d_b,
+                            m_u32,
+                            nv_h,
+                            h_u32,
+                        )?;
+                    }
                     self.nv.launch_q4_conv1d_silu_batched(
                         self.d_qkv,
                         *d_conv_base,
@@ -4583,6 +4803,9 @@ impl Qwen38Engine {
                         conv_stride,
                         self.stream,
                     )?;
+                    if ab_forked {
+                        self.nv.drv.stream_wait_event(self.stream, self.ev_aux_join)?;
+                    }
                     self.nv.launch_q38_gdn_step_batched_ex(
                         self.d_qkv_conv,
                         self.d_a,
@@ -4840,6 +5063,7 @@ impl Qwen38Engine {
         specs: &[SampleSpec],
         step_idxs: &[u64],
     ) -> Result<Vec<SampledToken>, BackendError> {
+        self.wait_aux_all()?;
         if self.pp_tail.is_some() {
             let sched = PpMicroBatchSchedule::plan(sids.len(), self.pp_topo.gpu_count());
             let n_mb = sched.micro_ranges.len();
@@ -4995,7 +5219,20 @@ impl Qwen38Engine {
         }
         if let Some(tokens) = tokens_opt {
             if self.d_embed_bf16 != 0 {
-                self.nv.drv.upload_into_stream(self.d_tok_ids, tokens, self.stream)?;
+                if let Some(ref mut hb) = self.h_ver_pinned {
+                    let b_bytes = tokens.len() * 4;
+                    if b_bytes <= 512 && hb.len() >= 512 {
+                        let ptr = hb.as_mut_ptr();
+                        unsafe {
+                            std::ptr::copy_nonoverlapping(tokens.as_ptr(), ptr as *mut u32, tokens.len());
+                            self.nv.drv.upload_async_raw(self.d_tok_ids, ptr as *const std::ffi::c_void, b_bytes, self.stream)?;
+                        }
+                    } else {
+                        self.nv.drv.upload_into_stream(self.d_tok_ids, tokens, self.stream)?;
+                    }
+                } else {
+                    self.nv.drv.upload_into_stream(self.d_tok_ids, tokens, self.stream)?;
+                }
             } else {
                 let h = self.cfg.hidden_size;
                 let mut h_emb = vec![0.0f32; b * h];
@@ -5012,7 +5249,7 @@ impl Qwen38Engine {
 
         // Ensure physical KV blocks exist for each active slot's next token before graph execution
         {
-            let bt = self.batch_graph_table.as_ref().unwrap();
+            let bt = self.batch_graph_table.as_mut().unwrap();
             let pkv = self.paged_kv.as_mut().unwrap();
             for &sid in sids {
                 pkv.ensure_tokens(&self.nv, sid, bt.slot_pos[sid] + 1, self.stream)?;
@@ -5201,6 +5438,24 @@ impl Qwen38Engine {
             };
             match (&self.layers[l].attn, &self.batch_layer_pools[l]) {
                 (AttnWeights::Linear(lw), BatchLayerPool::Linear { d_conv_base, d_gdn_base }) => {
+                    let ab_forked = self.ab_overlap_enabled(m_u32);
+                    if ab_forked {
+                        self.nv.drv.record_event_on_stream(self.ev_aux_fork, self.stream)?;
+                        self.nv.drv.stream_wait_event(self.stream_aux, self.ev_aux_fork)?;
+                        self.launch_smalln_ab_on_stream(
+                            self.d_xn,
+                            preq.1,
+                            lw.in_proj_a,
+                            self.d_a,
+                            lw.in_proj_b,
+                            self.d_b,
+                            m_u32,
+                            nv_h,
+                            h_u32,
+                            self.stream_aux,
+                        )?;
+                        self.nv.drv.record_event_on_stream(self.ev_aux_join, self.stream_aux)?;
+                    }
                     DenseLinearBlock::forward_multi3_gpu_preq_ktree(
                         &self.nv,
                         self.d_xn,
@@ -5219,38 +5474,27 @@ impl Qwen38Engine {
                         self.tp_chunk_out_bytes,
                         self.stream,
                     )?;
-                    self.launch_smalln_ab(
-                        self.d_xn,
-                        preq.1,
-                        lw.in_proj_a,
-                        self.d_a,
-                        lw.in_proj_b,
-                        self.d_b,
-                        m_u32,
-                        nv_h,
-                        h_u32,
-                    )?;
+                    if !ab_forked {
+                        self.launch_smalln_ab(
+                            self.d_xn,
+                            preq.1,
+                            lw.in_proj_a,
+                            self.d_a,
+                            lw.in_proj_b,
+                            self.d_b,
+                            m_u32,
+                            nv_h,
+                            h_u32,
+                        )?;
+                    }
                     if self.dflash2_verify_use_s0 {
                         if k > 1 {
                             let save_rows = (k - 1) * b;
                             let cd_usize = self.cfg.conv_dim();
-                            let nv_usize = self.cfg.linear_num_value_heads;
                             self.nv.drv.copy_dtod_async(
                                 self.d_ver_save_qkv[l],
                                 self.d_qkv + (b * cd_usize * 4) as u64,
                                 save_rows * cd_usize * 4,
-                                self.stream,
-                            )?;
-                            self.nv.drv.copy_dtod_async(
-                                self.d_ver_save_a[l],
-                                self.d_a + (b * nv_usize * 4) as u64,
-                                save_rows * nv_usize * 4,
-                                self.stream,
-                            )?;
-                            self.nv.drv.copy_dtod_async(
-                                self.d_ver_save_b[l],
-                                self.d_b + (b * nv_usize * 4) as u64,
-                                save_rows * nv_usize * 4,
                                 self.stream,
                             )?;
                         }
@@ -5268,6 +5512,25 @@ impl Qwen38Engine {
                             conv_stride,
                             self.stream,
                         )?;
+                        if ab_forked {
+                            self.nv.drv.stream_wait_event(self.stream, self.ev_aux_join)?;
+                        }
+                        if k > 1 {
+                            let save_rows = (k - 1) * b;
+                            let nv_usize = self.cfg.linear_num_value_heads;
+                            self.nv.drv.copy_dtod_async(
+                                self.d_ver_save_a[l],
+                                self.d_a + (b * nv_usize * 4) as u64,
+                                save_rows * nv_usize * 4,
+                                self.stream,
+                            )?;
+                            self.nv.drv.copy_dtod_async(
+                                self.d_ver_save_b[l],
+                                self.d_b + (b * nv_usize * 4) as u64,
+                                save_rows * nv_usize * 4,
+                                self.stream,
+                            )?;
+                        }
                         self.nv.launch_sm120_dflash2_gdn_verify_k_s0(
                             self.d_qkv_conv,
                             self.d_a,
@@ -5302,6 +5565,9 @@ impl Qwen38Engine {
                             conv_stride,
                             self.stream,
                         )?;
+                        if ab_forked {
+                            self.nv.drv.stream_wait_event(self.stream, self.ev_aux_join)?;
+                        }
                         if self.gdn_state_bf16 {
                             self.nv.launch_dflash2_gdn_verify_k_bf16s(
                                 self.d_qkv_conv,
@@ -5566,6 +5832,24 @@ impl Qwen38Engine {
             };
             match (&self.layers[l].attn, &self.batch_layer_pools[l]) {
                 (AttnWeights::Linear(lw), BatchLayerPool::Linear { d_conv_base, d_gdn_base }) => {
+                    let ab_forked = self.ab_overlap_enabled(m_u32);
+                    if ab_forked {
+                        self.nv.drv.record_event_on_stream(self.ev_aux_fork, self.stream)?;
+                        self.nv.drv.stream_wait_event(self.stream_aux, self.ev_aux_fork)?;
+                        self.launch_smalln_ab_on_stream(
+                            self.d_xn,
+                            preq.1,
+                            lw.in_proj_a,
+                            self.d_a,
+                            lw.in_proj_b,
+                            self.d_b,
+                            m_u32,
+                            nv_h,
+                            h_u32,
+                            self.stream_aux,
+                        )?;
+                        self.nv.drv.record_event_on_stream(self.ev_aux_join, self.stream_aux)?;
+                    }
                     DenseLinearBlock::forward_multi3_gpu_preq_ktree(
                         &self.nv,
                         self.d_xn,
@@ -5584,17 +5868,19 @@ impl Qwen38Engine {
                         self.tp_chunk_out_bytes,
                         self.stream,
                     )?;
-                    self.launch_smalln_ab(
-                        self.d_xn,
-                        preq.1,
-                        lw.in_proj_a,
-                        self.d_a,
-                        lw.in_proj_b,
-                        self.d_b,
-                        m_u32,
-                        nv_h,
-                        h_u32,
-                    )?;
+                    if !ab_forked {
+                        self.launch_smalln_ab(
+                            self.d_xn,
+                            preq.1,
+                            lw.in_proj_a,
+                            self.d_a,
+                            lw.in_proj_b,
+                            self.d_b,
+                            m_u32,
+                            nv_h,
+                            h_u32,
+                        )?;
+                    }
                     self.nv.launch_sm120_dflash2_conv1d_silu_verify_k_s0_f32(
                         self.d_qkv,
                         *d_conv_base,
@@ -5609,6 +5895,9 @@ impl Qwen38Engine {
                         conv_stride,
                         self.stream,
                     )?;
+                    if ab_forked {
+                        self.nv.drv.stream_wait_event(self.stream, self.ev_aux_join)?;
+                    }
                     self.nv.launch_sm120_dflash2_gdn_verify_k_s0(
                         self.d_qkv_conv,
                         self.d_a,
@@ -5772,6 +6061,7 @@ impl Qwen38Engine {
         step_idx: u64,
         rem_budget: usize,
     ) -> Result<(Vec<Vec<SampledToken>>, u64, u64), BackendError> {
+        self.wait_rb_done()?;
         let base_pos = self.batch_graph_table.as_ref().unwrap().slot_pos[sid];
         let row_cap = self.logits_max_batch.min(self.prefill_chunk);
         let cfg_width = self.solospec.as_ref().unwrap().cfg.width;
@@ -5972,6 +6262,7 @@ impl Qwen38Engine {
         step_idxs: &[u64],
         rem_budgets: &[usize],
     ) -> Result<(Vec<Vec<SampledToken>>, u64, u64), BackendError> {
+        self.wait_df_ingest()?;
         let b = sids.len();
         if b == 0 {
             return Ok((Vec::new(), 0, 0));
@@ -6072,6 +6363,7 @@ impl Qwen38Engine {
             _ => self.spec_telemetry.mode_steps_off += 1,
         }
         if k == 0 {
+            self.wait_rb_done()?;
             let one = self.batch_step_sampled(sids, tokens, specs, step_idxs)?;
             return Ok((one.into_iter().map(|t| vec![t]).collect(), 0, 0));
         }
@@ -6116,10 +6408,17 @@ impl Qwen38Engine {
                     _ => None,
                 }
             });
-            static DUAL_BS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-            let dual_bs = *DUAL_BS.get_or_init(|| {
-                std::env::var("COCOON_Q38_DUAL_BS").ok().as_deref() != Some("0")
-            });
+            static DUAL_BS: std::sync::OnceLock<Option<bool>> = std::sync::OnceLock::new();
+            let sm_maj_q38 = cocoon_core::CocoonBackend::capabilities(&self.nv).compute_capability.0;
+            let _ = sm_maj_q38;
+            let dual_bs = (*DUAL_BS.get_or_init(|| {
+                match std::env::var("COCOON_Q38_DUAL_BS").ok().as_deref() {
+                    Some("0") => Some(false),
+                    Some("1") => Some(true),
+                    _ => None,
+                }
+            }))
+            .unwrap_or(true);
             let conf_adapt = conf_adapt_env.unwrap_or(!mxf4_dec);
             let mut dm = if conf_adapt && b == 1 && k > 7 && df.block_size() > 8 {
                 static TAU15: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
@@ -6199,6 +6498,9 @@ impl Qwen38Engine {
             dm
         };
         self.spec_telemetry.draft_ms_total += t_draft0.elapsed().as_secs_f64() * 1000.0;
+        // Wave 2 (w2-r22 R22.3): Join previous cycle's async rollback on `stream_aux` AFTER `dflash2_draft`
+        // (zero shared buffers!) and BEFORE writing `d_ver_slot_sids` / launching `verify`.
+        self.wait_rb_done()?;
 
         // 2. Pack time-major verify inputs [1 + k, b] -> M = b * (1 + k)
         let t_pack0 = Instant::now();
@@ -6218,14 +6520,37 @@ impl Qwen38Engine {
                 all_steps.push(step_idxs[bi] + (s as u64));
             }
         }
-        if self.d_embed_bf16 != 0 {
-            self.nv.drv.upload_into_stream(self.d_tok_ids, &verify_toks, self.stream)?;
+        let use_ver_pin = self.h_ver_pinned.as_ref().is_some_and(|hb| m <= 128 && b <= 64 && hb.len() >= 1792);
+        if use_ver_pin {
+            let base = self.h_ver_pinned.as_mut().unwrap().as_mut_ptr() as *mut u8;
+            let m_bytes = m * 4;
+            let b_bytes = b * 4;
+            if self.d_embed_bf16 != 0 {
+                unsafe {
+                    std::ptr::copy_nonoverlapping(verify_toks.as_ptr(), base as *mut u32, m);
+                    self.nv.drv.upload_async_raw(self.d_tok_ids, base as *const std::ffi::c_void, m_bytes, self.stream)?;
+                }
+            } else {
+                self.upload_embeddings_to_h(&verify_toks)?;
+            }
+            unsafe {
+                std::ptr::copy_nonoverlapping(all_sids.as_ptr(), base.add(512) as *mut u32, m);
+                std::ptr::copy_nonoverlapping(all_pos.as_ptr(), base.add(1024) as *mut u32, m);
+                std::ptr::copy_nonoverlapping(sids_u32.as_ptr(), base.add(1536) as *mut u32, b);
+                self.nv.drv.upload_async_raw(self.d_ver_sids, base.add(512) as *const std::ffi::c_void, m_bytes, self.stream)?;
+                self.nv.drv.upload_async_raw(self.d_ver_pos, base.add(1024) as *const std::ffi::c_void, m_bytes, self.stream)?;
+                self.nv.drv.upload_async_raw(self.d_ver_slot_sids, base.add(1536) as *const std::ffi::c_void, b_bytes, self.stream)?;
+            }
         } else {
-            self.upload_embeddings_to_h(&verify_toks)?;
+            if self.d_embed_bf16 != 0 {
+                self.nv.drv.upload_into_stream(self.d_tok_ids, &verify_toks, self.stream)?;
+            } else {
+                self.upload_embeddings_to_h(&verify_toks)?;
+            }
+            self.nv.drv.upload_into_stream(self.d_ver_sids, &all_sids, self.stream)?;
+            self.nv.drv.upload_into_stream(self.d_ver_pos, &all_pos, self.stream)?;
+            self.nv.drv.upload_into_stream(self.d_ver_slot_sids, &sids_u32, self.stream)?;
         }
-        self.nv.drv.upload_into_stream(self.d_ver_sids, &all_sids, self.stream)?;
-        self.nv.drv.upload_into_stream(self.d_ver_pos, &all_pos, self.stream)?;
-        self.nv.drv.upload_into_stream(self.d_ver_slot_sids, &sids_u32, self.stream)?;
         self.spec_telemetry.host_pack_ms_total += t_pack0.elapsed().as_secs_f64() * 1000.0;
 
         // 3. Execute CUDA-Graphed time-major verify pass
@@ -6365,7 +6690,70 @@ impl Qwen38Engine {
             }
         }
 
-        // 6. Ingest accepted target taps into DFlash2 ring KV + observe governor
+        // 6 & 7. Ingest accepted target taps into DFlash2 ring KV + rollback linear recurrent state.
+        // Wave 2 (w2-r22 R22.3): When `any_rejected` and all rollback graphs are already captured on Blackwell
+        // (`cc >= 12`, kill-switch `COCOON_Q38_ASYNC_RB=0`), launch rollback asynchronously on `self.stream_aux`
+        // so it overlaps both `df.ingest_staged_taps` AND next cycle's `dflash2_draft` on `self.stream`
+        // (100% disjoint GPU buffers, 0-ULP bit-identical!).
+        let rb_graphs_ready_all = if !any_rejected {
+            false
+        } else if !self.dflash2_verify_use_s0 {
+            self.use_graphs
+                && k >= 1
+                && k <= self.rollback_graphs.len()
+                && b < self.rollback_graphs[k - 1].len()
+                && self.rollback_graphs[k - 1][b].is_some()
+        } else if b == 1 {
+            self.use_graphs
+                && n_matches[0] < self.b1_s0_rollback_graphs.len()
+                && self.b1_s0_rollback_graphs[n_matches[0]].is_some()
+        } else if self.use_graphs
+            && b < self.s0_restore_graphs.len()
+            && self.s0_restore_graphs[b].is_some()
+        {
+            let max_nm_rej = (0..b)
+                .filter(|&bi| n_matches[bi] < k)
+                .map(|bi| n_matches[bi])
+                .max()
+                .unwrap_or(0);
+            let mut all_ok = true;
+            for r in 1..=max_nm_rej {
+                let cnt = (0..b).filter(|&bi| n_matches[bi] < k && n_matches[bi] >= r).count();
+                if cnt > 0 {
+                    let ri = r - 1;
+                    if ri >= self.s0_replay_step_graphs.len()
+                        || cnt >= self.s0_replay_step_graphs[ri].len()
+                        || self.s0_replay_step_graphs[ri][cnt].is_none()
+                    {
+                        all_ok = false;
+                        break;
+                    }
+                }
+            }
+            all_ok
+        } else {
+            false
+        };
+        let sm_maj_ing = cocoon_core::CocoonBackend::capabilities(&self.nv).compute_capability.0;
+        let async_rb_on = sm_maj_ing >= 12
+            && self.is_last_stage
+            && !self.nv.use_hopper_wgmma
+            && self.pp_tail.is_none()
+            && any_rejected
+            && rb_graphs_ready_all
+            && {
+                static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+                *ON.get_or_init(|| std::env::var("COCOON_Q38_ASYNC_RB").ok().as_deref() != Some("0"))
+            };
+        if async_rb_on {
+            let t_rb0 = Instant::now();
+            self.nv.drv.record_event_on_stream(self.ev_aux_fork, self.stream)?;
+            self.nv.drv.stream_wait_event(self.stream_aux, self.ev_aux_fork)?;
+            self.rollback_linear_verify_state_on_stream(sids, &n_matches, k, self.stream_aux)?;
+            self.nv.drv.record_event_on_stream(self.ev_rb_done, self.stream_aux)?;
+            self.rb_pending = true;
+            self.spec_telemetry.rollback_replay_ms_total += t_rb0.elapsed().as_secs_f64() * 1000.0;
+        }
         let t_ing0 = Instant::now();
         if let Some(ref mut df) = self.dflash2 {
             let mut adv_sids = Vec::new();
@@ -6380,7 +6768,39 @@ impl Qwen38Engine {
                     }
                 }
             }
-            df.ingest_staged_taps(&self.nv, &adv_sids, &adv_pos, Some(&adv_rows), self.stream)?;
+            let rb_graph_ready = if !any_rejected {
+                true
+            } else if !self.dflash2_verify_use_s0 {
+                !self.use_graphs
+                    || (k >= 1
+                        && k <= self.rollback_graphs.len()
+                        && b < self.rollback_graphs[k - 1].len()
+                        && self.rollback_graphs[k - 1][b].is_some())
+            } else if b == 1 && self.use_graphs && n_matches[0] < self.b1_s0_rollback_graphs.len() {
+                self.b1_s0_rollback_graphs[n_matches[0]].is_some()
+            } else {
+                true
+            };
+            let async_ver_ingest = !async_rb_on
+                && sm_maj_ing >= 12
+                && self.is_last_stage
+                && !self.nv.use_hopper_wgmma
+                && self.pp_tail.is_none()
+                && rb_graph_ready
+                && df.has_ingest_graph(adv_sids.len())
+                && {
+                    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+                    *ON.get_or_init(|| std::env::var("COCOON_Q38_ASYNC_DF_INGEST").ok().as_deref() != Some("0"))
+                };
+            if async_ver_ingest {
+                self.nv.drv.record_event_on_stream(self.ev_aux_fork, self.stream)?;
+                self.nv.drv.stream_wait_event(self.stream_aux, self.ev_aux_fork)?;
+                df.ingest_staged_taps(&self.nv, &adv_sids, &adv_pos, Some(&adv_rows), self.stream_aux)?;
+                self.nv.drv.record_event_on_stream(self.ev_df_ingest, self.stream_aux)?;
+                self.df_ingest_pending = true;
+            } else {
+                df.ingest_staged_taps(&self.nv, &adv_sids, &adv_pos, Some(&adv_rows), self.stream)?;
+            }
             if self.dflash2_governor_enabled {
                 let emitted_counts: Vec<usize> = out_per_slot.iter().map(|v| v.len().max(1)).collect();
                 df.governor_mut().observe_batch_mode_k(sids, &emitted_counts, draft_mode, k, false);
@@ -6388,9 +6808,7 @@ impl Qwen38Engine {
         }
         self.spec_telemetry.ingest_kv_reanchor_ms_total += t_ing0.elapsed().as_secs_f64() * 1000.0;
 
-        // 7. Rollback linear recurrent state when any slot rejected a draft
-        //    (either 7-slot step-ring restore or 1-snapshot `s0` restore + replay, CUDA-graphed for B=1!).
-        if any_rejected {
+        if any_rejected && !async_rb_on {
             let t_rb0 = Instant::now();
             self.rollback_linear_verify_state(sids, &n_matches, k)?;
             self.spec_telemetry.rollback_replay_ms_total += t_rb0.elapsed().as_secs_f64() * 1000.0;
@@ -6427,6 +6845,16 @@ impl Qwen38Engine {
         n_matches: &[usize],
         k: usize,
     ) -> Result<(), BackendError> {
+        self.rollback_linear_verify_state_on_stream(sids, n_matches, k, self.stream)
+    }
+
+    fn rollback_linear_verify_state_on_stream(
+        &mut self,
+        sids: &[usize],
+        n_matches: &[usize],
+        k: usize,
+        rb_stream: CuStream,
+    ) -> Result<(), BackendError> {
         let b = sids.len();
         let conv_dim = self.cfg.conv_dim() as u32;
         let conv_u32 = 3 * conv_dim;
@@ -6437,9 +6865,25 @@ impl Qwen38Engine {
         let gdn_stride = (self.cfg.linear_num_value_heads * 128 * 128 * if self.gdn_state_bf16 { 2 } else { 4 }) as u64;
 
         if !self.dflash2_verify_use_s0 {
-            let nm_u32: Vec<u32> = n_matches.iter().map(|&n| n as u32).collect();
-            self.nv.drv.upload_into_stream(self.d_ver_n_match, &nm_u32, self.stream)?;
-            let run_rb = |this: &Self| -> Result<(), BackendError> {
+            if let Some(ref mut hb) = self.h_ver_pinned {
+                if b <= 64 && hb.len() >= 2816 {
+                    let ptr = unsafe { hb.as_mut_ptr().add(2560) };
+                    unsafe {
+                        let dst = std::slice::from_raw_parts_mut(ptr as *mut u32, b);
+                        for bi in 0..b {
+                            dst[bi] = n_matches[bi] as u32;
+                        }
+                        self.nv.drv.upload_async_raw(self.d_ver_n_match, ptr as *const std::ffi::c_void, b * 4, rb_stream)?;
+                    }
+                } else {
+                    let nm_u32: Vec<u32> = n_matches.iter().map(|&n| n as u32).collect();
+                    self.nv.drv.upload_into_stream(self.d_ver_n_match, &nm_u32, rb_stream)?;
+                }
+            } else {
+                let nm_u32: Vec<u32> = n_matches.iter().map(|&n| n as u32).collect();
+                self.nv.drv.upload_into_stream(self.d_ver_n_match, &nm_u32, rb_stream)?;
+            }
+            let run_rb = |this: &Self, st: CuStream| -> Result<(), BackendError> {
                 for (l, pool) in this.batch_layer_pools.iter().enumerate() {
                     if let BatchLayerPool::Linear { d_conv_base, d_gdn_base } = pool {
                         this.nv.launch_dflash2_restore_step_state_u32(
@@ -6451,7 +6895,7 @@ impl Qwen38Engine {
                             k as u32,
                             conv_u32,
                             b as u32,
-                            this.stream,
+                            st,
                         )?;
                         this.nv.launch_dflash2_restore_step_state_u32(
                             this.d_ver_gdn_snaps[l],
@@ -6462,7 +6906,7 @@ impl Qwen38Engine {
                             k as u32,
                             gdn_u32,
                             b as u32,
-                            this.stream,
+                            st,
                         )?;
                     }
                 }
@@ -6470,25 +6914,41 @@ impl Qwen38Engine {
             };
             if self.use_graphs && k >= 1 && k <= self.rollback_graphs.len() && b < self.rollback_graphs[k - 1].len() {
                 if self.rollback_graphs[k - 1][b].is_none() {
-                    self.nv.drv.sync_stream(self.stream)?;
-                    self.nv.drv.begin_capture(self.stream)?;
-                    let cap_res = run_rb(self);
-                    let graph = self.nv.drv.end_capture(self.stream)?;
+                    self.nv.drv.sync_stream(rb_stream)?;
+                    self.nv.drv.begin_capture(rb_stream)?;
+                    let cap_res = run_rb(self, rb_stream);
+                    let graph = self.nv.drv.end_capture(rb_stream)?;
                     cap_res?;
                     let exec = self.nv.drv.instantiate_graph(graph)?;
                     self.nv.drv.destroy_graph(graph);
                     self.rollback_graphs[k - 1][b] = Some(exec);
                 }
                 let exec = self.rollback_graphs[k - 1][b].unwrap();
-                self.nv.drv.launch_graph(exec, self.stream)?;
+                self.nv.drv.launch_graph(exec, rb_stream)?;
             } else {
-                run_rb(self)?;
+                run_rb(self, rb_stream)?;
             }
             return Ok(());
         }
 
-        let rej_mask: Vec<u32> = n_matches.iter().map(|&n| if n < k { 1 } else { 0 }).collect();
-        self.nv.drv.upload_into_stream(self.d_ver_rej_mask, &rej_mask, self.stream)?;
+        if let Some(ref mut hb) = self.h_ver_pinned {
+            if b <= 64 && hb.len() >= 3072 {
+                let ptr = unsafe { hb.as_mut_ptr().add(2816) };
+                unsafe {
+                    let dst = std::slice::from_raw_parts_mut(ptr as *mut u32, b);
+                    for bi in 0..b {
+                        dst[bi] = if n_matches[bi] < k { 1 } else { 0 };
+                    }
+                    self.nv.drv.upload_async_raw(self.d_ver_rej_mask, ptr as *const std::ffi::c_void, b * 4, rb_stream)?;
+                }
+            } else {
+                let rej_mask: Vec<u32> = n_matches.iter().map(|&n| if n < k { 1 } else { 0 }).collect();
+                self.nv.drv.upload_into_stream(self.d_ver_rej_mask, &rej_mask, rb_stream)?;
+            }
+        } else {
+            let rej_mask: Vec<u32> = n_matches.iter().map(|&n| if n < k { 1 } else { 0 }).collect();
+            self.nv.drv.upload_into_stream(self.d_ver_rej_mask, &rej_mask, rb_stream)?;
+        }
 
         if b == 1 && self.use_graphs && n_matches[0] < self.b1_s0_rollback_graphs.len() {
             let nm0 = n_matches[0];
@@ -6500,8 +6960,8 @@ impl Qwen38Engine {
                     if self.b1_s0_rollback_graphs[target_nm].is_some() {
                         continue;
                     }
-                    self.nv.drv.sync_stream(self.stream)?;
-                    self.nv.drv.begin_capture(self.stream)?;
+                    self.nv.drv.sync_stream(rb_stream)?;
+                    self.nv.drv.begin_capture(rb_stream)?;
                     let cap_res: Result<(), BackendError> = (|| {
                         for (l, pool) in self.batch_layer_pools.iter().enumerate() {
                             if let BatchLayerPool::Linear { d_conv_base, d_gdn_base } = pool {
@@ -6513,7 +6973,7 @@ impl Qwen38Engine {
                                     self.d_ver_rej_mask,
                                     conv_u32,
                                     1,
-                                    self.stream,
+                                    rb_stream,
                                 )?;
                                 self.nv.launch_q4_batch_copy_indexed(
                                     self.d_ver_gdn_snaps[l],
@@ -6523,13 +6983,10 @@ impl Qwen38Engine {
                                     self.d_ver_rej_mask,
                                     gdn_u32,
                                     1,
-                                    self.stream,
+                                    rb_stream,
                                 )?;
                             }
                         }
-                        // cycle3-r86: 1-pass register-resident Conv1d + GDN replay across all `target_nm`
-                        // accepted draft steps (`snap=0`, 0-ULP identical to per-step replay; cuts 1,200
-                        // launches / 755 MiB DRAM down to 96 launches / 144 MiB DRAM!).
                         if target_nm >= 1 {
                             let replay_k = (target_nm - 1) as u32;
                             for (l, (layer, pool)) in self.layers.iter().zip(self.batch_layer_pools.iter()).enumerate() {
@@ -6548,7 +7005,7 @@ impl Qwen38Engine {
                                         self.dflash2_verify_max_b as u32,
                                         replay_k,
                                         conv_stride,
-                                        self.stream,
+                                        rb_stream,
                                     )?;
                                     self.nv.launch_sm120_dflash2_gdn_verify_k_s0(
                                         self.d_qkv_conv,
@@ -6567,14 +7024,14 @@ impl Qwen38Engine {
                                         self.dflash2_verify_max_b as u32,
                                         replay_k,
                                         self.gdn_state_bf16,
-                                        self.stream,
+                                        rb_stream,
                                     )?;
                                 }
                             }
                         }
                         Ok(())
                     })();
-                    let graph = self.nv.drv.end_capture(self.stream)?;
+                    let graph = self.nv.drv.end_capture(rb_stream)?;
                     cap_res?;
                     let exec = self.nv.drv.instantiate_graph(graph)?;
                     self.nv.drv.destroy_graph(graph);
@@ -6582,12 +7039,12 @@ impl Qwen38Engine {
                 }
             }
             let exec = self.b1_s0_rollback_graphs[nm0].unwrap();
-            self.nv.drv.launch_graph(exec, self.stream)?;
+            self.nv.drv.launch_graph(exec, rb_stream)?;
             return Ok(());
         }
 
         // General batched `s0` restore + CUDA-graphed per-step replay (collapses 1,536 launches -> ~4 graph launches at B=8!)
-        let run_s0_restore = |this: &Self| -> Result<(), BackendError> {
+        let run_s0_restore = |this: &Self, st: CuStream| -> Result<(), BackendError> {
             for (l, pool) in this.batch_layer_pools.iter().enumerate() {
                 if let BatchLayerPool::Linear { d_conv_base, d_gdn_base } = pool {
                     this.nv.launch_q4_batch_copy_indexed(
@@ -6598,7 +7055,7 @@ impl Qwen38Engine {
                         this.d_ver_rej_mask,
                         conv_u32,
                         b as u32,
-                        this.stream,
+                        st,
                     )?;
                     this.nv.launch_q4_batch_copy_indexed(
                         this.d_ver_gdn_snaps[l],
@@ -6608,7 +7065,7 @@ impl Qwen38Engine {
                         this.d_ver_rej_mask,
                         gdn_u32,
                         b as u32,
-                        this.stream,
+                        st,
                     )?;
                 }
             }
@@ -6616,18 +7073,18 @@ impl Qwen38Engine {
         };
         if self.use_graphs && b < self.s0_restore_graphs.len() {
             if self.s0_restore_graphs[b].is_none() {
-                self.nv.drv.sync_stream(self.stream)?;
-                self.nv.drv.begin_capture(self.stream)?;
-                let cap_res = run_s0_restore(self);
-                let graph = self.nv.drv.end_capture(self.stream)?;
+                self.nv.drv.sync_stream(rb_stream)?;
+                self.nv.drv.begin_capture(rb_stream)?;
+                let cap_res = run_s0_restore(self, rb_stream);
+                let graph = self.nv.drv.end_capture(rb_stream)?;
                 cap_res?;
                 let exec = self.nv.drv.instantiate_graph(graph)?;
                 self.nv.drv.destroy_graph(graph);
                 self.s0_restore_graphs[b] = Some(exec);
             }
-            self.nv.drv.launch_graph(self.s0_restore_graphs[b].unwrap(), self.stream)?;
+            self.nv.drv.launch_graph(self.s0_restore_graphs[b].unwrap(), rb_stream)?;
         } else {
-            run_s0_restore(self)?;
+            run_s0_restore(self, rb_stream)?;
         }
         let max_nm_rej = (0..b)
             .filter(|&bi| n_matches[bi] < k)
@@ -6660,8 +7117,25 @@ impl Qwen38Engine {
         if !any_step {
             return Ok(());
         }
-        self.nv.drv.upload_into_stream(self.d_ver_sub_sids, &flat_sids, self.stream)?;
-        self.nv.drv.upload_into_stream(self.d_ver_sub_src, &flat_src, self.stream)?;
+        if let Some(ref mut hb) = self.h_ver_pinned {
+            let n_sub = flat_sids.len();
+            if n_sub <= 256 && flat_src.len() == n_sub && hb.len() >= 5120 {
+                let base = hb.as_mut_ptr() as *mut u8;
+                let sub_bytes = n_sub * 4;
+                unsafe {
+                    std::ptr::copy_nonoverlapping(flat_sids.as_ptr(), base.add(3072) as *mut u32, n_sub);
+                    std::ptr::copy_nonoverlapping(flat_src.as_ptr(), base.add(4096) as *mut u32, n_sub);
+                    self.nv.drv.upload_async_raw(self.d_ver_sub_sids, base.add(3072) as *const std::ffi::c_void, sub_bytes, rb_stream)?;
+                    self.nv.drv.upload_async_raw(self.d_ver_sub_src, base.add(4096) as *const std::ffi::c_void, sub_bytes, rb_stream)?;
+                }
+            } else {
+                self.nv.drv.upload_into_stream(self.d_ver_sub_sids, &flat_sids, rb_stream)?;
+                self.nv.drv.upload_into_stream(self.d_ver_sub_src, &flat_src, rb_stream)?;
+            }
+        } else {
+            self.nv.drv.upload_into_stream(self.d_ver_sub_sids, &flat_sids, rb_stream)?;
+            self.nv.drv.upload_into_stream(self.d_ver_sub_src, &flat_src, rb_stream)?;
+        }
         for (ri, cnt) in step_cnts.into_iter().enumerate() {
             if cnt == 0 {
                 continue;
@@ -6670,19 +7144,19 @@ impl Qwen38Engine {
             let d_sids_r = self.d_ver_sub_sids + (off * 4) as u64;
             let d_src_r = self.d_ver_sub_src + (off * 4) as u64;
             let cnt_u32 = cnt as u32;
-            let run_step = |this: &Self| -> Result<(), BackendError> {
+            let run_step = |this: &Self, st: CuStream| -> Result<(), BackendError> {
                 for (l, (layer, pool)) in this.layers.iter().zip(this.batch_layer_pools.iter()).enumerate() {
                     if let (AttnWeights::Linear(lw), BatchLayerPool::Linear { d_conv_base, d_gdn_base }) =
                         (&layer.attn, pool)
                     {
                         this.nv.launch_q4_batch_copy_indexed(
-                            this.d_ver_save_qkv[l], this.d_qkv, d_src_r, 0, 0, conv_dim, cnt_u32, this.stream,
+                            this.d_ver_save_qkv[l], this.d_qkv, d_src_r, 0, 0, conv_dim, cnt_u32, st,
                         )?;
                         this.nv.launch_q4_batch_copy_indexed(
-                            this.d_ver_save_a[l], this.d_a, d_src_r, 0, 0, nv_h, cnt_u32, this.stream,
+                            this.d_ver_save_a[l], this.d_a, d_src_r, 0, 0, nv_h, cnt_u32, st,
                         )?;
                         this.nv.launch_q4_batch_copy_indexed(
-                            this.d_ver_save_b[l], this.d_b, d_src_r, 0, 0, nv_h, cnt_u32, this.stream,
+                            this.d_ver_save_b[l], this.d_b, d_src_r, 0, 0, nv_h, cnt_u32, st,
                         )?;
                         this.nv.launch_q4_conv1d_silu_batched(
                             this.d_qkv,
@@ -6693,7 +7167,7 @@ impl Qwen38Engine {
                             cnt_u32,
                             conv_dim,
                             conv_stride,
-                            this.stream,
+                            st,
                         )?;
                         this.nv.launch_q38_gdn_step_batched_ex(
                             this.d_qkv_conv,
@@ -6709,7 +7183,7 @@ impl Qwen38Engine {
                             nv_h,
                             gdn_stride,
                             this.gdn_state_bf16,
-                            this.stream,
+                            st,
                         )?;
                     }
                 }
@@ -6720,18 +7194,18 @@ impl Qwen38Engine {
                 && cnt < self.s0_replay_step_graphs[ri].len()
             {
                 if self.s0_replay_step_graphs[ri][cnt].is_none() {
-                    self.nv.drv.sync_stream(self.stream)?;
-                    self.nv.drv.begin_capture(self.stream)?;
-                    let cap_res = run_step(self);
-                    let graph = self.nv.drv.end_capture(self.stream)?;
+                    self.nv.drv.sync_stream(rb_stream)?;
+                    self.nv.drv.begin_capture(rb_stream)?;
+                    let cap_res = run_step(self, rb_stream);
+                    let graph = self.nv.drv.end_capture(rb_stream)?;
                     cap_res?;
                     let exec = self.nv.drv.instantiate_graph(graph)?;
                     self.nv.drv.destroy_graph(graph);
                     self.s0_replay_step_graphs[ri][cnt] = Some(exec);
                 }
-                self.nv.drv.launch_graph(self.s0_replay_step_graphs[ri][cnt].unwrap(), self.stream)?;
+                self.nv.drv.launch_graph(self.s0_replay_step_graphs[ri][cnt].unwrap(), rb_stream)?;
             } else {
-                run_step(self)?;
+                run_step(self, rb_stream)?;
             }
         }
         Ok(())
@@ -6775,6 +7249,7 @@ impl Qwen38Engine {
         rem_budget: usize,
     ) -> Result<(Vec<SampledToken>, Vec<Vec<f32>>, usize), BackendError> {
         let k = forced_drafts.len();
+        self.wait_aux_all()?;
         let max_k_ok = self.verify_graphs.len().max(7);
         if k == 0 || k > max_k_ok {
             return Err(BackendError::Shape(format!("forced_drafts k={k} outside 1..={max_k_ok}")));
@@ -7195,6 +7670,7 @@ impl Qwen38Engine {
         in_preq: (bool, bool),
     ) -> Result<(bool, bool), BackendError> {
         debug_assert!((1..=self.prefill_chunk).contains(&m));
+        self.wait_aux_all()?;
         self.nv.set_exec_phase(cocoon_nv::ExecPhase::Prefill);
         let m_u32 = m as u32;
         let h = self.cfg.hidden_size;
@@ -7308,6 +7784,24 @@ impl Qwen38Engine {
                 (AttnWeights::Linear(lw), BatchLayerPool::Linear { d_conv_base, d_gdn_base }) => {
                     let d_conv = *d_conv_base + sid_u64 * conv_stride;
                     let d_gdn = *d_gdn_base + sid_u64 * gdn_stride;
+                    let ab_forked = self.ab_overlap_enabled(m_u32);
+                    if ab_forked {
+                        self.nv.drv.record_event_on_stream(self.ev_aux_fork, self.stream)?;
+                        self.nv.drv.stream_wait_event(self.stream_aux, self.ev_aux_fork)?;
+                        self.launch_smalln_ab_on_stream(
+                            self.d_xn,
+                            preq.1,
+                            lw.in_proj_a,
+                            self.d_a,
+                            lw.in_proj_b,
+                            self.d_b,
+                            m_u32,
+                            nv_h,
+                            h_u32,
+                            self.stream_aux,
+                        )?;
+                        self.nv.drv.record_event_on_stream(self.ev_aux_join, self.stream_aux)?;
+                    }
                     let t0 = mark_t(prof);
                     DenseLinearBlock::forward_multi3_gpu_preq_ktree(
                         &self.nv,
@@ -7329,20 +7823,25 @@ impl Qwen38Engine {
                     )?;
                     add_t(t0, &mut p_gdn_qkvz);
                     let t0 = mark_t(prof);
-                    self.launch_smalln_ab(
-                        self.d_xn,
-                        preq.1,
-                        lw.in_proj_a,
-                        self.d_a,
-                        lw.in_proj_b,
-                        self.d_b,
-                        m_u32,
-                        nv_h,
-                        h_u32,
-                    )?;
+                    if !ab_forked {
+                        self.launch_smalln_ab(
+                            self.d_xn,
+                            preq.1,
+                            lw.in_proj_a,
+                            self.d_a,
+                            lw.in_proj_b,
+                            self.d_b,
+                            m_u32,
+                            nv_h,
+                            h_u32,
+                        )?;
+                    }
                     add_t(t0, &mut p_gdn_ab);
                     let t0 = mark_t(prof);
                     self.nv.launch_q4_conv1d_silu(self.d_qkv, d_conv, lw.conv1d_w, self.d_qkv_conv, m_u32, conv_dim, self.stream)?;
+                    if ab_forked {
+                        self.nv.drv.stream_wait_event(self.stream, self.ev_aux_join)?;
+                    }
                     add_t(t0, &mut p_gdn_conv);
                     let t0 = mark_t(prof);
                     gdn_blk.forward_gpu_ex(
@@ -7550,6 +8049,12 @@ impl Qwen38Engine {
         if let Some(ref mut bt) = self.batch_graph_table {
             bt.slot_pos[sid] += m;
         }
+        if compute_logits && self.is_last_stage {
+            self.nv.set_exec_phase(cocoon_nv::ExecPhase::Decode);
+            let last_ptr = self.d_xn + ((m - 1) * h * 4) as u64;
+            self.launch_lm_head_and_argmax(last_ptr, 1, 2 * n_layers)?;
+        }
+
         let skip_df = ((self.dflash2_prefill_skip_mask >> (sid & 63)) & 1) != 0;
         self.dflash2_prefill_skip_mask = 0;
         if let Some(ref mut df) = self.dflash2 {
@@ -7558,14 +8063,25 @@ impl Qwen38Engine {
                 let cap_drop = m - cap_keep;
                 let sids_m = vec![sid as u32; cap_keep];
                 let pos_m: Vec<u32> = (0..cap_keep).map(|i| (pos + cap_drop + i) as u32).collect();
-                df.ingest_staged_taps(&self.nv, &sids_m, &pos_m, None, self.stream)?;
+                let async_ingest = compute_logits
+                    && cap_keep > 32
+                    && self.is_last_stage
+                    && !self.nv.use_hopper_wgmma
+                    && self.pp_tail.is_none()
+                    && {
+                        static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+                        *ON.get_or_init(|| std::env::var("COCOON_Q38_ASYNC_DF_INGEST").ok().as_deref() != Some("0"))
+                    };
+                if async_ingest {
+                    self.nv.drv.record_event_on_stream(self.ev_aux_fork, self.stream)?;
+                    self.nv.drv.stream_wait_event(self.stream_aux, self.ev_aux_fork)?;
+                    df.ingest_staged_taps(&self.nv, &sids_m, &pos_m, None, self.stream_aux)?;
+                    self.nv.drv.record_event_on_stream(self.ev_df_ingest, self.stream_aux)?;
+                    self.df_ingest_pending = true;
+                } else {
+                    df.ingest_staged_taps(&self.nv, &sids_m, &pos_m, None, self.stream)?;
+                }
             }
-        }
-
-        if compute_logits && self.is_last_stage {
-            self.nv.set_exec_phase(cocoon_nv::ExecPhase::Decode);
-            let last_ptr = self.d_xn + ((m - 1) * h * 4) as u64;
-            self.launch_lm_head_and_argmax(last_ptr, 1, 2 * n_layers)?;
         }
         Ok(preq)
     }
@@ -7647,6 +8163,7 @@ impl Qwen38Engine {
         if items.is_empty() {
             return Ok(Vec::new());
         }
+        self.wait_aux_all()?;
         let m_tot: usize = items.iter().map(|it| it.1.len()).sum();
         if items.len() == 1 || items.len() > MAX_BATCH || m_tot == 0 || m_tot > self.prefill_chunk || self.dflash2.is_some() {
             let mut out = Vec::with_capacity(items.len());
@@ -7833,6 +8350,24 @@ impl Qwen38Engine {
             };
             match (&self.layers[l].attn, &self.batch_layer_pools[l]) {
                 (AttnWeights::Linear(lw), BatchLayerPool::Linear { d_conv_base, d_gdn_base }) => {
+                    let ab_forked = self.ab_overlap_enabled(m_u32);
+                    if ab_forked {
+                        self.nv.drv.record_event_on_stream(self.ev_aux_fork, self.stream)?;
+                        self.nv.drv.stream_wait_event(self.stream_aux, self.ev_aux_fork)?;
+                        self.launch_smalln_ab_on_stream(
+                            self.d_xn,
+                            preq.1,
+                            lw.in_proj_a,
+                            self.d_a,
+                            lw.in_proj_b,
+                            self.d_b,
+                            m_u32,
+                            nv_h,
+                            h_u32,
+                            self.stream_aux,
+                        )?;
+                        self.nv.drv.record_event_on_stream(self.ev_aux_join, self.stream_aux)?;
+                    }
                     DenseLinearBlock::forward_multi3_gpu_preq_ktree(
                         &self.nv,
                         self.d_xn,
@@ -7851,17 +8386,19 @@ impl Qwen38Engine {
                         self.tp_chunk_out_bytes,
                         self.stream,
                     )?;
-                    self.launch_smalln_ab(
-                        self.d_xn,
-                        preq.1,
-                        lw.in_proj_a,
-                        self.d_a,
-                        lw.in_proj_b,
-                        self.d_b,
-                        m_u32,
-                        nv_h,
-                        h_u32,
-                    )?;
+                    if !ab_forked {
+                        self.launch_smalln_ab(
+                            self.d_xn,
+                            preq.1,
+                            lw.in_proj_a,
+                            self.d_a,
+                            lw.in_proj_b,
+                            self.d_b,
+                            m_u32,
+                            nv_h,
+                            h_u32,
+                        )?;
+                    }
                     let conv_packed_ok = if use_packed_conv {
                         self.nv.launch_q4_conv1d_silu_packed_preloaded(
                             self.d_qkv,
@@ -7892,6 +8429,9 @@ impl Qwen38Engine {
                                 self.stream,
                             )?;
                         }
+                    }
+                    if ab_forked {
+                        self.nv.drv.stream_wait_event(self.stream, self.ev_aux_join)?;
                     }
                     let packed_ok = if use_packed_wy {
                         gdn_blk.forward_packed_gpu_ex(
@@ -8149,11 +8689,70 @@ impl Qwen38Engine {
                 bt.slot_pos[sid] += len;
             }
         }
+        let mut out: Vec<Option<SampledToken>> = vec![None; logit_flags.len()];
+        if run_logits && self.is_last_stage {
+            let mut logit_indices: Vec<usize> = Vec::new();
+            let mut specs: Vec<SampleSpec> = Vec::new();
+            let mut step_idxs: Vec<u64> = Vec::new();
+            let row_bytes = h * 4;
+            for (idx, &(cl, spec, step_idx)) in logit_flags.iter().enumerate() {
+                if cl {
+                    let (_s, _p, ro, len) = seg_meta[idx];
+                    let dst = self.d_blk_out + (logit_indices.len() * row_bytes) as u64;
+                    let src = self.d_xn + ((ro + len - 1) * row_bytes) as u64;
+                    self.nv.drv.copy_dtod_async(dst, src, row_bytes, self.stream)?;
+                    logit_indices.push(idx);
+                    specs.push(spec);
+                    step_idxs.push(step_idx);
+                }
+            }
+
+            if !logit_indices.is_empty() {
+                self.nv.set_exec_phase(cocoon_nv::ExecPhase::Decode);
+                let nl = logit_indices.len();
+                self.launch_lm_head_and_argmax(self.d_blk_out, nl as u32, 2 * n_layers)?;
+                if !self.tp_rank.as_ref().map_or(false, |tr| tr.rank != 0) {
+                    let sampled = if specs.iter().any(|s| s.needs_lse()) {
+                        self.sampler
+                            .as_mut()
+                            .ok_or_else(|| BackendError::Device("sampler missing on final stage".into()))?
+                            .sample_batch(
+                                &self.nv,
+                                self.stream,
+                                self.d_logits,
+                                self.d_am_vals,
+                                self.d_am_idxs,
+                                self.cfg.vocab_size,
+                                &specs,
+                                &step_idxs,
+                            )?
+                    } else {
+                        self.download_argmax(nl)?
+                            .into_iter()
+                            .map(SampledToken::greedy_only)
+                            .collect()
+                    };
+                    for (k, &orig_idx) in logit_indices.iter().enumerate() {
+                        out[orig_idx] = Some(sampled[k].clone());
+                    }
+                }
+            }
+        }
+
         let skip_mask = self.dflash2_prefill_skip_mask;
         self.dflash2_prefill_skip_mask = 0;
         if let Some(ref mut df) = self.dflash2 {
             let sw = df.sliding_window();
             let max_s = df.max_streams();
+            let async_ok = run_logits
+                && self.is_last_stage
+                && !self.nv.use_hopper_wgmma
+                && self.pp_tail.is_none()
+                && self.tp_rank.is_none()
+                && {
+                    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+                    *ON.get_or_init(|| std::env::var("COCOON_Q38_ASYNC_DF_INGEST").ok().as_deref() != Some("0"))
+                };
             if m_tot <= df.max_tap_rows() {
                 let mut sids_v = Vec::new();
                 let mut pos_v = Vec::new();
@@ -8171,7 +8770,15 @@ impl Qwen38Engine {
                     }
                 }
                 if !sids_v.is_empty() {
-                    df.ingest_staged_taps(&self.nv, &sids_v, &pos_v, Some(&rows_v), self.stream)?;
+                    if async_ok && sids_v.len() > 32 {
+                        self.nv.drv.record_event_on_stream(self.ev_aux_fork, self.stream)?;
+                        self.nv.drv.stream_wait_event(self.stream_aux, self.ev_aux_fork)?;
+                        df.ingest_staged_taps(&self.nv, &sids_v, &pos_v, Some(&rows_v), self.stream_aux)?;
+                        self.nv.drv.record_event_on_stream(self.ev_df_ingest, self.stream_aux)?;
+                        self.df_ingest_pending = true;
+                    } else {
+                        df.ingest_staged_taps(&self.nv, &sids_v, &pos_v, Some(&rows_v), self.stream)?;
+                    }
                 }
             } else if seg_meta.len() == 1 {
                 let (sid, start_pos, _ro, len) = seg_meta[0];
@@ -8180,61 +8787,16 @@ impl Qwen38Engine {
                     let cap_drop = len - cap_keep;
                     let sids_v = vec![sid as u32; cap_keep];
                     let pos_v: Vec<u32> = (0..cap_keep).map(|j| (start_pos + cap_drop + j) as u32).collect();
-                    df.ingest_staged_taps(&self.nv, &sids_v, &pos_v, None, self.stream)?;
+                    if async_ok && cap_keep > 32 {
+                        self.nv.drv.record_event_on_stream(self.ev_aux_fork, self.stream)?;
+                        self.nv.drv.stream_wait_event(self.stream_aux, self.ev_aux_fork)?;
+                        df.ingest_staged_taps(&self.nv, &sids_v, &pos_v, None, self.stream_aux)?;
+                        self.nv.drv.record_event_on_stream(self.ev_df_ingest, self.stream_aux)?;
+                        self.df_ingest_pending = true;
+                    } else {
+                        df.ingest_staged_taps(&self.nv, &sids_v, &pos_v, None, self.stream)?;
+                    }
                 }
-            }
-        }
-
-        let mut out: Vec<Option<SampledToken>> = vec![None; logit_flags.len()];
-        if !run_logits || !self.is_last_stage {
-            return Ok((preq, out));
-        }
-
-        let mut logit_indices: Vec<usize> = Vec::new();
-        let mut specs: Vec<SampleSpec> = Vec::new();
-        let mut step_idxs: Vec<u64> = Vec::new();
-        let row_bytes = h * 4;
-        for (idx, &(cl, spec, step_idx)) in logit_flags.iter().enumerate() {
-            if cl {
-                let (_s, _p, ro, len) = seg_meta[idx];
-                let dst = self.d_blk_out + (logit_indices.len() * row_bytes) as u64;
-                let src = self.d_xn + ((ro + len - 1) * row_bytes) as u64;
-                self.nv.drv.copy_dtod_async(dst, src, row_bytes, self.stream)?;
-                logit_indices.push(idx);
-                specs.push(spec);
-                step_idxs.push(step_idx);
-            }
-        }
-
-        if !logit_indices.is_empty() {
-            self.nv.set_exec_phase(cocoon_nv::ExecPhase::Decode);
-            let nl = logit_indices.len();
-            self.launch_lm_head_and_argmax(self.d_blk_out, nl as u32, 2 * n_layers)?;
-            if self.tp_rank.as_ref().map_or(false, |tr| tr.rank != 0) {
-                return Ok((preq, out));
-            }
-            let sampled = if specs.iter().any(|s| s.needs_lse()) {
-                self.sampler
-                    .as_mut()
-                    .ok_or_else(|| BackendError::Device("sampler missing on final stage".into()))?
-                    .sample_batch(
-                        &self.nv,
-                        self.stream,
-                        self.d_logits,
-                        self.d_am_vals,
-                        self.d_am_idxs,
-                        self.cfg.vocab_size,
-                        &specs,
-                        &step_idxs,
-                    )?
-            } else {
-                self.download_argmax(nl)?
-                    .into_iter()
-                    .map(SampledToken::greedy_only)
-                    .collect()
-            };
-            for (k, &orig_idx) in logit_indices.iter().enumerate() {
-                out[orig_idx] = Some(sampled[k].clone());
             }
         }
         Ok((preq, out))
