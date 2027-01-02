@@ -15,7 +15,9 @@ pub mod ptx_blocks_b6_loop_glm;
 pub mod ptx_blocks_b6_kimi;
 pub mod ptx_qwen4_gguf;
 pub mod ptx_qwen4_gguf_v2;
+pub mod ptx_qwen4_gguf_v3;
 pub mod qwen4_gguf_launch;
+pub mod ptx_ent_mtp_v2;
 pub mod ptx_dsv41_batch;
 pub mod ptx_dsv41_batched;
 pub mod ptx_dsv41_a2a;
@@ -315,6 +317,7 @@ pub struct CocoonNvBackend {
     mod_hopper_b32_prefill: Option<CuModule>,
     mod_hopper_r35: Option<CuModule>,
     mod_ent_mtp_sm80: Option<CuModule>,
+    mod_ent_mtp_v2: Option<CuModule>,
     mod_ent_hopper_mtile: Option<CuModule>,
     mod_decode_hmma: Option<CuModule>,
     mod_nvfp4_fast: Option<CuModule>,
@@ -922,8 +925,10 @@ pub struct CocoonNvBackend {
     pub fn_ent_qsa_tail_rollback_replay_s0_f32: Option<CuFunction>,
     pub fn_ent_dflash2_conv1d_silu_verify_k_pre0: Option<CuFunction>,
     pub fn_ent_conv1d_rollback_replay_pre0_f32: Option<CuFunction>,
+    pub fn_ent_conv1d_rollback_replay_pre0_f32_v2: Option<CuFunction>,
     pub fn_ent_dflash2_gdn_verify_k_pingpong_bf16s: Option<CuFunction>,
     pub fn_ent_dflash2_gdn_verify_k_pingpong_bf16s_v2: Option<CuFunction>,
+    pub fn_ent_dflash2_gdn_verify_k_pingpong_bf16s_v3: Option<CuFunction>,
     pub fn_ent_gdn_rollback_pingpong_bf16s: Option<CuFunction>,
     pub fn_ent_flip_gdn_parity_u32: Option<CuFunction>,
     pub fn_ent_sync_gdn_parity_bf16s: Option<CuFunction>,
@@ -2077,6 +2082,9 @@ impl Drop for CocoonNvBackend {
         if let Some(m) = self.mod_ent_hopper_mtile {
             self.drv.unload_module(m);
         }
+        if let Some(m) = self.mod_ent_mtp_v2 {
+            self.drv.unload_module(m);
+        }
         if let Some(m) = self.mod_ent_mtp_sm80 {
             self.drv.unload_module(m);
         }
@@ -2630,6 +2638,23 @@ impl CocoonNvBackend {
                 Ok(m) => Some(m),
                 Err(e) => {
                     eprintln!("[cocoon-nv] ptx_ent_mtp_sm80 skipped on sm_{major}{minor}: {e}");
+                    None
+                }
+            }
+        } else {
+            None
+        };
+        let mod_ent_mtp_v2 = if major >= 8
+            && std::env::var("COCOON_NO_ENT_MTP_KERNELS").ok().as_deref() != Some("1")
+        {
+            let ptx = ptx_ent_mtp_v2::build_ent_mtp_v2_ptx();
+            match drv.load_ptx(&ptx) {
+                Ok(m) => {
+                    ptx_module_hashes.insert("ptx_ent_mtp_v2".into(), sha256_hex(&ptx_ent_mtp_v2::source_lf_bytes()));
+                    Some(m)
+                }
+                Err(e) => {
+                    eprintln!("[cocoon-nv] ptx_ent_mtp_v2 skipped on sm_{major}{minor}: {e}");
                     None
                 }
             }
@@ -4683,7 +4708,18 @@ impl CocoonNvBackend {
                 Err(e) => { eprintln!("[cocoon-nv] ptx_qwen4_gguf_v2 PTX skipped on sm_{sm_num}: {e}"); None }
             }
         } else { None };
-        let q4_gguf = qwen4_gguf_launch::Qwen4GgufKernelHandles::load(&drv, mod_qwen4_gguf, mod_qwen4_gguf_v2)?;
+        let mod_qwen4_gguf_v3 = if sm_num >= 80
+            && std::env::var("COCOON_NO_GGUF_V3").ok().as_deref() != Some("1")
+        {
+            match drv.load_ptx(ptx_qwen4_gguf_v3::PTX_QWEN4_GGUF_V3) {
+                Ok(m) => {
+                    ptx_module_hashes.insert("ptx_qwen4_gguf_v3".into(), sha256_hex(&ptx_qwen4_gguf_v3::source_lf_bytes()));
+                    Some(m)
+                }
+                Err(e) => { eprintln!("[cocoon-nv] ptx_qwen4_gguf_v3 PTX skipped on sm_{sm_num}: {e}"); None }
+            }
+        } else { None };
+        let q4_gguf = qwen4_gguf_launch::Qwen4GgufKernelHandles::load(&drv, mod_qwen4_gguf, mod_qwen4_gguf_v2, mod_qwen4_gguf_v3)?;
         let mod_blocks_moe_fast = if !lean_qwen4_gguf && sm_num >= 80 {
             let canonical_hash = sha256_hex(&ptx_blocks_moe_fast::source_lf_bytes());
             let native_arch: Option<&'static str> = if major == 12 && minor == 0 {
@@ -7141,6 +7177,17 @@ impl CocoonNvBackend {
             (None, None, None, None, None, None, None, None, None, None, None, None, None, None, None, None)
         };
         let (
+            fn_ent_conv1d_rollback_replay_pre0_f32_v2,
+            fn_ent_dflash2_gdn_verify_k_pingpong_bf16s_v3,
+        ) = if let Some(m2) = mod_ent_mtp_v2 {
+            (
+                drv.get_function(m2, "ent_conv1d_rollback_replay_pre0_f32_v2").ok(),
+                drv.get_function(m2, "ent_dflash2_gdn_verify_k_pingpong_bf16s_v3").ok(),
+            )
+        } else {
+            (None, None)
+        };
+        let (
             fn_ent_wgmma_bf16_gemm_decode_n32_sk_4s_mtile,
             fn_ent_wgmma_bf16_gemm_decode_n64_sk_4s_mtile,
             fn_ent_wgmma_bf16_multi_decode_128_4s_mtile,
@@ -9539,6 +9586,7 @@ impl CocoonNvBackend {
             mod_hopper_b32_prefill,
             mod_hopper_r35,
             mod_ent_mtp_sm80,
+            mod_ent_mtp_v2,
             mod_ent_hopper_mtile,
             mod_decode_hmma,
             mod_nvfp4_fast,
@@ -10136,8 +10184,10 @@ impl CocoonNvBackend {
             fn_ent_qsa_tail_rollback_replay_s0_f32,
             fn_ent_dflash2_conv1d_silu_verify_k_pre0,
             fn_ent_conv1d_rollback_replay_pre0_f32,
+            fn_ent_conv1d_rollback_replay_pre0_f32_v2,
             fn_ent_dflash2_gdn_verify_k_pingpong_bf16s,
             fn_ent_dflash2_gdn_verify_k_pingpong_bf16s_v2,
+            fn_ent_dflash2_gdn_verify_k_pingpong_bf16s_v3,
             fn_ent_gdn_rollback_pingpong_bf16s,
             fn_ent_flip_gdn_parity_u32,
             fn_ent_sync_gdn_parity_bf16s,
@@ -33768,9 +33818,12 @@ impl CocoonNvBackend {
         slot_stride_bytes: u64,
         stream: CuStream,
     ) -> Result<(), BackendError> {
-        let f = self.fn_ent_conv1d_rollback_replay_pre0_f32.ok_or_else(|| {
-            BackendError::Device("ent_conv1d_rollback_replay_pre0_f32 unavailable".into())
-        })?;
+        let f = self
+            .fn_ent_conv1d_rollback_replay_pre0_f32_v2
+            .or(self.fn_ent_conv1d_rollback_replay_pre0_f32)
+            .ok_or_else(|| {
+                BackendError::Device("ent_conv1d_rollback_replay_pre0_f32 unavailable".into())
+            })?;
         let mut psn = d_snap_pre0;
         let mut pst = d_states_base;
         let mut psq = d_save_qkv;
@@ -33822,7 +33875,11 @@ impl CocoonNvBackend {
             static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
             *V.get_or_init(|| std::env::var("COCOON_GDN_PP_V2").ok().as_deref() == Some("1"))
         };
-        let (f, gy, thr) = if use_v2 {
+        let (f, gy, thr) = if let Some(f3) = self.fn_ent_dflash2_gdn_verify_k_pingpong_bf16s_v3 {
+            // Sprint 2c (Lean 4 `sprint2_beat_basalt_strata_safety.lean`): default to WAR-safe v3
+            // with `bar.sync 0` at `L_GPP_STEP_END` before `bra L_GPP_LOOP`.
+            (f3, 2u32, 128u32)
+        } else if use_v2 {
             if let Some(f2) = self.fn_ent_dflash2_gdn_verify_k_pingpong_bf16s_v2 {
                 (f2, 1u32, 256u32)
             } else {

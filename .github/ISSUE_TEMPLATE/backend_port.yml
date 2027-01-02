@@ -1,0 +1,35 @@
+name: Non-NVIDIA Backend Port (AMD ROCm / Intel SYCL / Apple Metal)
+description: Propose, coordinate, or track a hardware backend implementing `BlockDeviceBackend`.
+title: "[Backend Port]: <AMD ROCm / Intel SYCL / Apple Metal / Other>"
+labels: ["backend-port", "help wanted"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        We welcome community-driven ports to non-NVIDIA GPUs and accelerators!
+        Read `docs/public/PORTING_BACKENDS.md` for the exact `BlockDeviceBackend` trait (~14 primitives), automatic CPU fallback via `block_engine/cpu.rs`, and the `0-ULP` + `C2-500` conformance bar.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Target Platform / Runtime
+      options:
+        - "AMD ROCm / HIP (`cocoon-amd`)"
+        - "Apple Metal / MLX Unified Memory (`cocoon-uni`)"
+        - "Intel SYCL / Level Zero / Vulkan"
+        - "Other Accelerator"
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: Test Hardware Available
+      placeholder: "e.g., RX 7900 XTX 24 GB, MI300X, Apple M4 Max 128 GB, Arc B580"
+    validations:
+      required: true
+  - type: textarea
+    id: plan
+    attributes:
+      label: Proposed Milestone Scope
+      placeholder: "e.g., Stage 1: wire BlockDeviceBackend GEMV/RMSNorm/RoPE/Attention on CPU+GPU fallback; Stage 2: Q4_K / NVFP4 / FP8 kernels; Stage 3: 0-ULP batch invariance B=1==B=4."
+    validations:
+      required: true

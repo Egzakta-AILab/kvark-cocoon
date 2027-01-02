@@ -27,10 +27,20 @@ Engineering guide for bringing up new model architectures cleanly, deterministic
 ## 3. Running the Pipeline
 
 ```bash
-# 1. Inspect a local checkpoint without touching weight payloads
-python3 scripts/factory.py inspect --model-dir /path/to/model --json
+# 0. Check local toolchain/GPU readiness
+python3 scripts/factory.py doctor
 
-# 2. Run the staged pipeline (persists state.json after every stage)
+# 1. Inspect ANY Hugging Face repo in ~2 seconds (~20 KB config metadata, 0 weights downloaded!)
+python3 scripts/factory.py inspect --hf-repo Qwen/Qwen3-0.6B
+# Or inspect a local checkpoint without touching weight payloads (Python or zero-Python native CLI):
+python3 scripts/factory.py inspect --model-dir /path/to/model --json
+cocoon-serve inspect /path/to/model
+
+# 1b. Scaffold starter ModelSpec + PR checklist and validate offline (schema, registry, hygiene)
+python3 scripts/factory.py init --model-dir /path/to/model
+python3 scripts/factory.py validate --offline
+
+# 2. Run the staged pipeline (persists state.json outside git under ~/.cache/cocoon/factory_runs)
 python3 scripts/factory.py run \
   --model-dir /path/to/model \
   --target sm_120 \
@@ -47,11 +57,12 @@ python3 scripts/factory.py run \
   --tolerance-preset bf16 \
   --resume
 
-# 4. Regenerate the review-only PR bundle from saved state
+# 4. Regenerate the review-only PR bundle & contributor checklist from saved state
 python3 scripts/factory.py bundle --run-id my_model_01
+python3 scripts/factory.py contribute --run-id my_model_01
 ```
 
-Each bundle writes five artifacts: `model_spec.json`, `evidence_manifest.json`, `matrix_entry.json`, `known_gaps.md`, and `PR_DRAFT.md`. Unrun live GPU stages are always marked explicitly as `not_run` — never fabricated.
+Each bundle writes five artifacts: `model_spec.json`, `evidence_manifest.json`, `matrix_entry.json`, `known_gaps.md`, and `PR_DRAFT.md`. Unrun live GPU stages are always marked explicitly as `not_run` — never fabricated. For porting `BlockEngine` to non-NVIDIA accelerators (AMD ROCm, Apple Metal, Intel SYCL), see [PORTING_BACKENDS.md](PORTING_BACKENDS.md).
 
 ### Community Bring-Up & PR Verification Flow
 

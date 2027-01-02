@@ -1,0 +1,73 @@
+{
+  "schema": "sparkle22-nvfp4-verification/1",
+  "utc_timestamp": "2027-01-02T00:53:20Z",
+  "gpu_smi": "NVIDIA RTX PRO 6000 Blackwell Server Edition, 610.57.04, 97887, 300.00, 600.00, 12.0",
+  "c2_vs_bf16": {
+    "n_prompts": 500,
+    "top1_match_pct": 94.2,
+    "top5_match_pct": 100.0,
+    "top20_support_kl_mean": 0.114386,
+    "top20_support_kl_max": 6.891812
+  },
+  "nvfp4_exact_mtp0": {
+    "mean_tok_s": 270.7,
+    "empty_count": 4,
+    "looping_count": 0,
+    "coherence_sha256": [
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "9dc79b1043a8a023c4687482b730d9e1cc33f3b01d5a4bbdc6aa713f95c97836",
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "coherence_previews": [
+      "",
+      "## Step 1: Count the requests in each group\n\n**Group A:** 3 batches \u00d7 17 requests each\n$$3 \\times 17 = 51 \\text{ requests}$$\n\n**Group B:** 4 batches \u00d7 23 reques",
+      "",
+      "",
+      ""
+    ],
+    "b4_agg_tok_s": 724.04,
+    "b4_vs_b1_tok_diffs": 0,
+    "b4_vs_b1_lp_diffs": 0,
+    "b8_agg_tok_s": 1090.67,
+    "b8_vs_b1_tok_diffs": 0,
+    "b8_vs_b1_lp_diffs": 0,
+    "exact_0ulp_bi": true
+  },
+  "nvfp4_mtp3": {
+    "mean_tok_s": 423.61,
+    "tok_diffs_vs_exact": 0,
+    "lp_diffs_vs_exact": 0,
+    "exact_0ulp": true
+  },
+  "nvfp4_dflash2": {
+    "mean_tok_s": 542.44,
+    "tok_diffs_vs_exact": 0,
+    "lp_diffs_vs_exact": 0,
+    "exact_0ulp": true
+  },
+  "reference_repo": "Egzakta/Kvark-Sparkle-2.2-35B-A3B-FP8",
+  "reference_precision": "FP8 (Egzakta official)",
+  "quantized_source_repo": "Egzakta/Kvark-Sparkle-2.2-35B-A3B (BF16)",
+  "quant_report": {
+    "schema": "cocoon-nvfp4-quant-report/1",
+    "src_dir": "/workspace/models/sparkle22-bf16",
+    "dst_dir": "/workspace/models/sparkle22-nvfp4",
+    "alpha_grid": [
+      0.8,
+      0.85,
+      0.9,
+      0.95,
+      1.0
+    ],
+    "num_shards": 11,
+    "total_bytes": 46861194748,
+    "total_gib": 43.643,
+    "layers_quantized": 40,
+    "experts_quantized": 10240,
+    "ple_shards_fp8": 128,
+    "overall_sample_rel_rmse": 0.08811,
+    "elapsed_s": 219.83
+  }
+}

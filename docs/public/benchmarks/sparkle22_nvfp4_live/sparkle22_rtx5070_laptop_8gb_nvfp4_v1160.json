@@ -1,0 +1,53 @@
+{
+  "schema": "sparkle22-nvfp4-laptop-8gb-v1160",
+  "utc_timestamp": "2027-01-02T03:13:22Z",
+  "platform": "Windows-10-10.0.26300-SP0",
+  "gpu_smi": "NVIDIA GeForce RTX 5070 Laptop GPU, 595.95, 8151 MiB, 0 MiB, [N/A], 12.0",
+  "model_source": "Egzakta/Kvark-Sparkle-2.2-35B-A3B (NVFP4-g16 + FP8-PLE)",
+  "nvfp4_exact_mtp0": {
+    "boot_s": 20.14,
+    "vram_used_mib": 7076,
+    "git_commit": "96a1ba1ce082a7a584de2f6ebaf9de4563578244",
+    "b1_mean_tok_s": 20.67,
+    "b1_per_prompt": [
+      {
+        "id": "coding_py",
+        "tok_s": 19.28,
+        "sha": "d2805a8806fa4a1cda03af4352a98af0ed4739bbc41e74311e117a176d5107c2"
+      },
+      {
+        "id": "math_exact",
+        "tok_s": 23.66,
+        "sha": "a16500f0b5c9d184ec1ffa80435f7453fbb5fc50d775d016512f328e34045145"
+      },
+      {
+        "id": "serbian_sys",
+        "tok_s": 19.08,
+        "sha": "459095fbe4abe504fd29070683477cdefee5fda11800bdada06c663696713370"
+      }
+    ],
+    "b4_agg_tok_s": 40.62,
+    "b4_tok_diffs": 0,
+    "b4_lp_diffs": 0,
+    "exact_0ulp_bi": true,
+    "boot_lines": [
+      "[cocoon-qwen4] Booted Qwen4/Sparkle-2.0 3-TIER (NVFP4-g16, dense=ALL-NVFP4, prefill=64, nvme=OS-buffered) in 18.89s | VRAM: 6.55 GiB | Tier-0 VRAM LFU-LRU: 2804 slots | Tier-1 RAM: 4839 slots (4839 pinned zero-copy) | Tier-2 NVMe: 2533 cold | PLE: NVMe-mmap (0 VRAM)",
+      "[cocoon-qwen4] Paged-KV pool ready: max_batch=4 | max_seq=4096 | kv_blocks=16 (1024 tokens, 0.02 GiB) | decode_splits=16 | prefix_slots=0 | mtp_max_b=0 (snap_cap=0, logits_cap=8, qsa_tile_m=1024) | profile=attested | batch_invariant=true"
+    ]
+  },
+  "nvfp4_mtp3": {
+    "boot_s": 21.16,
+    "b1_mean_tok_s": 22.54,
+    "tok_diffs_vs_exact": 0,
+    "lp_diffs_vs_exact": 0,
+    "exact_0ulp": true
+  },
+  "nvfp4_dflash2": {
+    "boot_s": 21.1,
+    "b1_mean_tok_s": 22.92,
+    "b1_steady_512_tok_s": 45.31,
+    "tok_diffs_vs_exact": 0,
+    "lp_diffs_vs_exact": 0,
+    "exact_0ulp": true
+  }
+}

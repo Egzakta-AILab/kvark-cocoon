@@ -1,0 +1,491 @@
+{
+  "schema": "sparkle22-gguf-live-v1",
+  "telemetry": {
+    "utc_timestamp": "2027-01-02T03:20:40Z",
+    "platform": "Linux-5.15.0-186-generic-x86_64-with-glibc2.35",
+    "gpu_model": "NVIDIA GeForce RTX 5090",
+    "driver_version": "595.104.02",
+    "vram_total_mib": 32607,
+    "vram_used_start_mib": 2,
+    "power_draw_w": 101.7,
+    "gpu_power_limit_w": 480.0,
+    "gpu_default_power_limit_w": 575.0,
+    "power_limited": true,
+    "gpu_pcie_link_gen": "4",
+    "gpu_pcie_link_width": "16",
+    "temp_c": 37.0,
+    "compute_cap": "12.0",
+    "other_gpu_processes": [],
+    "host_ram_gib": 503.72,
+    "host_ram_avail_gib": 328.13
+  },
+  "model_file": "Kvark-Sparkle-2.2-35B-A3B-UD-Q4_K_XL.gguf",
+  "model_size_bytes": 36616819232,
+  "model_fingerprint": "head4m_tail4m:4f7417508b010e4991ca14f12a3e3f2675a7d50539f26997b856a76c4db39480",
+  "hive_bin": "/workspace/hive-serve-v1160-linux",
+  "hive_bin_sha256": "8293e340bd5704f16b6235efd2bbbb632e9f08d262672db39f583444557b9c0e",
+  "dflash2_file": null,
+  "max_seq": 8192,
+  "max_batch": 4,
+  "hive_exact_mtp0": {
+    "tag": "exact_mtp0",
+    "cmd": [
+      "/workspace/hive-serve-v1160-linux",
+      "--model",
+      "/workspace/models/gguf/Kvark-Sparkle-2.2-35B-A3B-UD-Q4_K_XL.gguf",
+      "--profile",
+      "attested",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "18080",
+      "--max-seq",
+      "8192",
+      "--max-batch",
+      "4",
+      "--mode",
+      "exact",
+      "--spec-k",
+      "1"
+    ],
+    "boot_s": 34.19,
+    "health": {
+      "status": "ok",
+      "engine": "cocoon",
+      "version": "0.9.0-beta",
+      "edition": "unified",
+      "cargo_features": [
+        "batching",
+        "prefix-cache",
+        "metrics",
+        "ledger",
+        "multi-gpu"
+      ],
+      "engine_build_id": "0178ee91e6ea35cde5f90c192330badbe84ba4dbed532a3a60bac49938f459dd",
+      "git_commit": "96a1ba1ce082a7a584de2f6ebaf9de4563578244",
+      "git_dirty": false,
+      "profile": "attested",
+      "numeric_profile_sha256": "3c7bbcd40d0fe094bf4f95a9c400710b11e97d2aeb06143226f69afd81603692",
+      "batch_invariant": false,
+      "manifest_verified": false,
+      "manifest_sha256": "",
+      "max_batch": 4,
+      "gpu_count": 1,
+      "gpu_interconnect_topology": "single_gpu",
+      "model": "Kvark-Sparkle-2.2-35B-A3B-UD-Q4_K_XL",
+      "quant_mode": "gguf_qwen4exp/GGUF_dense+WGGUF_A32_moe",
+      "kv_dtype": "bf16",
+      "indexer_dtype": "qsa_bf16_b4_k512",
+      "drafter_id": "none",
+      "drafter_weights_sha256": "",
+      "drafter_max_block": 0,
+      "driver": "595.104.02",
+      "cuda": "cuda-13.2-sm_120",
+      "vram_gib": 26.07,
+      "ptx_module_hashes": {
+        "ptx": "9e43aaf3477d4ea5ea88b3cc3b372b5692b8c46f85dca88d867531980e274a04",
+        "ptx_decode_hmma": "577ac0f4c5b6186bf0eaf2a3a4f0c05bccd6c0e873c853cbd1ed995cd8ff1423",
+        "ptx_dflash2": "65051c3beb491dd97f33ad0852d00944c077eebc292a70f066776b83cbad515d",
+        "ptx_dflash2_fast": "27f3aae097dce9b523b9861558bc0514366a1b4572a2302a73ef29c7b97135bc",
+        "ptx_dflash2_gen": "6dde582d092bcfeefb90e2f2212d07bf4faf7425cb2aca52928f124bb5d47729",
+        "ptx_dflash2_verify": "65adacaee33826d8891511c7d9bf358153937163f4aba55de66d4ed9ed9847a1",
+        "ptx_dsv41_batch": "7a3e3656c568017097aebb5cff2f22ba44554d9cf8385a6fb88a79a482c392ee",
+        "ptx_dsv41_ep": "34505e296242afbc332ba991f6df5325dab3ae06c77a4d7a9ed3473fa009d581",
+        "ptx_dsv41_exact": "20fc64140b3bfbd4b116edbcc3957a3fe753fb03d5129b3e20d07f023c9908f6",
+        "ptx_dsv41_halfint": "58007a98f5970c602a0f83cf3490dc92c9101aa52b3cca1e73da6bb0f694168d",
+        "ptx_dsv41_mhc": "6a19cea7492beed0ffbd52be3face82dfc5695a72d93198b511a753aa72fff5a",
+        "ptx_ent_mtp_v2": "cf1181f53644f17b63aec58e20ff3fab03b2d2e4c1c18d5ece9600a29ce366ba",
+        "ptx_exl3": "ec6053884edb5c538ba721867140d1a5fef41cfe9a16af4c207308e1a892e430",
+        "ptx_fp8_tc": "cfb54550a5d4c204060d8faebbd9e2b0a40a4e776c75d672b6364317b3e995a4",
+        "ptx_gdn_wy": "ef1814731553202cd1d390079b857643b8083d378a7817d3e1e5122833dde9fb",
+        "ptx_gdn_wy64": "853a18cf4e30a7f3d5f912cef71e1ee13d8ce6d574383dd1cfa5fd1de56d1d1e",
+        "ptx_gemma4": "060c6038e5906df124c80276374c6e2b20b96a91f7a6a4c3e8c6217c649b0d5e",
+        "ptx_inkling2": "6004d6832260e7e6a178aa841e95e4c9360b50875656644a23ef1da4c438403d",
+        "ptx_nvfp4_dense": "e93a5c773860222b9d99c39e068c0d0aa221b8e9b8831dcb44de4b9643629958",
+        "ptx_nvfp4_fast": "9650b2568559c941ab22c03ba73d730bc2b4cb435566b69e941aa7fe00344fca",
+        "ptx_ops": "d6a30cd8dc6c03cf92d3aa682b5edab3261c2d5eb3fed49ee8d1363ae4dc6f99",
+        "ptx_qsa": "ef30cb5191d062bf4fa7cc58f2abc214ae9f6155412bbb2f3c4ce28a6968756b",
+        "ptx_qwen4": "e234daaad342c42194df0d7a9e3d6f4b2eb016f93f61a57b7c5d51cfe92a60dd",
+        "ptx_qwen4_gguf": "fc0ed916924bf5dc212366a021a59058f4d389b61880ed2692ef4fd0458a3133",
+        "ptx_qwen4_gguf_v2": "248664b25aa8d9697ea1b110d6c85d982e37106eaab7cf7a1cc0821e65835c58",
+        "ptx_sm120_fp4": "24e0c401c676e1dc6c6b8483c5ac7ee6dd12fa0dd2d3f506469b42ae072b4982",
+        "ptx_sm120_tp_fast": "61161cf3f55a3d67cfb00cd4a054bc8590ae8dd3f4d3ad41d75548b989af58a0",
+        "ptx_sm120_tp_fp8": "3c5d55d383753af31c865801c024e18172fb4e61ddeff826c1b2820383b6b814",
+        "ptx_sm120_tp_prefill": "c45321897da10f9482a84336450212830cecbfe3db7b9305550d0cbb99b3a083"
+      }
+    },
+    "boot_lines": [
+      "[cocoon-qwen4] Booted Qwen4/Sparkle-2.0 (GGUF-native, dense=GGUF-native, prefill=4096, graphs=ON) in 17.97s | VRAM: 24.80 GiB | L=40 (30 GDN + 10 QSA) E=256 (top-8) | Experts: 10240 VRAM (100%) | PLE: RAM | MTP: OFF",
+      "[lmtek-hive] Listening on http://127.0.0.1:18080 | LM Tek Hive v1.15.0 (Apache-2.0) | model=Kvark-Sparkle-2.2-35B-A3B-UD-Q4_K_XL | mode=ExactK1 | auth=off | admin_key=disabled | cors=disabled",
+      "[cocoon-qwen4] Paged-KV pool ready: max_batch=4 | max_seq=8192 | kv_blocks=768 (49152 tokens, 0.97 GiB) | decode_splits=16 | prefix_slots=4 | mtp_max_b=0 (snap_cap=0, logits_cap=8, qsa_tile_m=1024) | profile=attested | batch_invariant=false"
+    ],
+    "vram_used_loaded_mib": 27280,
+    "coherence_b1": {
+      "runs": [
+        {
+          "id": "coding_py",
+          "elapsed_s": 1.0127,
+          "prompt_tokens": 56,
+          "completion_tokens": 200,
+          "tok_s": 197.49,
+          "finish_reason": "length",
+          "text_sha256": "2c8e50c9d0e5cf3148c98212748bdfc17e7822dc505a9d3a5d9a653c3c50f4dc",
+          "content_preview": "",
+          "reasoning_preview": "The user wants a concise Python function to merge overlapping intervals. Let me write it cleanly.\n\nStandard approach: sort by start, then iterate.\n\nLet me write"
+        },
+        {
+          "id": "math_exact",
+          "elapsed_s": 1.028,
+          "prompt_tokens": 73,
+          "completion_tokens": 200,
+          "tok_s": 194.56,
+          "finish_reason": "length",
+          "text_sha256": "af37e20141299aa8980debf367db91c82870803191a731a27f817a4d59b1f617",
+          "content_preview": "## Step 1: Tokens from the first group\n\n3 batches \u00d7 17 requests = **51 requests**\n\n51 \u00d7 64 tokens = 3,264 tokens\n\n*(Check: 50 \u00d7 64 = 3,200; plus 1 \u00d7 64 = 64 \u2192 3,264)*\n\n## Step 2: Tokens",
+          "reasoning_preview": "3 batches of 17 requests = 51 requests. 4 batches of 23 = 92 requests. Total = 143 requests. \u00d7 64 tokens = 9152.\n\n143 \u00d7 64 = 9152. Check: 143 \u00d7 64 = 143 \u00d7 60 + "
+        },
+        {
+          "id": "serbian_sys",
+          "elapsed_s": 0.9939,
+          "prompt_tokens": 69,
+          "completion_tokens": 200,
+          "tok_s": 201.22,
+          "finish_reason": "length",
+          "text_sha256": "7b040a802107fb955842cffe8edf6fd07320fc88a7845a3083ff08c438b19ad2",
+          "content_preview": "",
+          "reasoning_preview": "The user asks in Serbian: \"Explain briefly in 4 points why deterministic GPU inference (0-ULP batch invariance) is important for production AI systems.\"\n\nI shou"
+        }
+      ],
+      "mean_tok_s": 197.72
+    },
+    "spec_stats_after_b1": {
+      "drafter": "none",
+      "steps_total": 0,
+      "spec_cycles_total": 0,
+      "spec_cycles": 0,
+      "spec_steps_total": 0,
+      "drafted_total": 0,
+      "accepted_total": 0,
+      "spec_accepted": 0,
+      "emitted_spec_tokens": 0,
+      "spec_emitted": 0,
+      "fallback_steps": 0,
+      "mtp_active_step_share": 0.0,
+      "mean_accepted_length": 1.0,
+      "accepted_length_histogram": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "prefix_acceptance_by_position": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "draft_ms": 0.0,
+      "verify_ms_by_width": {},
+      "cycle_anatomy_ms": {
+        "draft_ms": 0.0,
+        "host_pack_ms": 0.0,
+        "verify_gpu_ms": 0.0,
+        "ingest_kv_reanchor_ms": 0.0,
+        "rollback_replay_ms": 0.0,
+        "governor_ms": 0.0,
+        "host_syncs_per_cycle": 0.0,
+        "total_cycle_ms": 0.0
+      },
+      "mode_steps": {
+        "dflash2": 0,
+        "mtp1": 0,
+        "mtp2": 0,
+        "mtp3": 0,
+        "off": 0
+      },
+      "governor_state_share": {
+        "total_steps": 0,
+        "active": 0.0,
+        "fallback_mtp": 0.0,
+        "probe": 0.0,
+        "cooldown": 0.0,
+        "throttled_load": 0.0,
+        "off": 1.0
+      },
+      "vram_mib": {
+        "total_mib": 0.0,
+        "weights_mib": 0.0,
+        "window_kv_mib": 0.0,
+        "tap_buffers_mib": 0.0
+      }
+    },
+    "batch_invariance": {
+      "b1_seq_tok_s": 186.48,
+      "batches": {
+        "B4": {
+          "wall_s": 0.5691,
+          "total_tokens": 256,
+          "agg_tok_s": 449.87,
+          "exact_0ulp_count": 4,
+          "total_requests": 4,
+          "total_token_diffs": 0,
+          "total_logprob_diffs": 0,
+          "sha_mismatches": 0
+        }
+      }
+    }
+  },
+  "hive_spec_mtp3": {
+    "tag": "spec_mtp3",
+    "cmd": [
+      "/workspace/hive-serve-v1160-linux",
+      "--model",
+      "/workspace/models/gguf/Kvark-Sparkle-2.2-35B-A3B-UD-Q4_K_XL.gguf",
+      "--profile",
+      "attested",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "18080",
+      "--max-seq",
+      "8192",
+      "--max-batch",
+      "4",
+      "--mode",
+      "spec",
+      "--spec-k",
+      "4"
+    ],
+    "boot_s": 34.35,
+    "health": {
+      "status": "ok",
+      "engine": "cocoon",
+      "version": "0.9.0-beta",
+      "edition": "unified",
+      "cargo_features": [
+        "batching",
+        "prefix-cache",
+        "metrics",
+        "ledger",
+        "multi-gpu"
+      ],
+      "engine_build_id": "0178ee91e6ea35cde5f90c192330badbe84ba4dbed532a3a60bac49938f459dd",
+      "git_commit": "96a1ba1ce082a7a584de2f6ebaf9de4563578244",
+      "git_dirty": false,
+      "profile": "attested",
+      "numeric_profile_sha256": "8ff232b1875ebabc22d93166f04e44894caae7402e0f4bd4325acaa5e810da75",
+      "batch_invariant": false,
+      "manifest_verified": false,
+      "manifest_sha256": "",
+      "max_batch": 4,
+      "gpu_count": 1,
+      "gpu_interconnect_topology": "single_gpu",
+      "model": "Kvark-Sparkle-2.2-35B-A3B-UD-Q4_K_XL",
+      "quant_mode": "gguf_qwen4exp/GGUF_dense+WGGUF_A32_moe",
+      "kv_dtype": "bf16",
+      "indexer_dtype": "qsa_bf16_b4_k512",
+      "drafter_id": "mtp",
+      "drafter_weights_sha256": "",
+      "drafter_max_block": 4,
+      "driver": "595.104.02",
+      "cuda": "cuda-13.2-sm_120",
+      "vram_gib": 27.17,
+      "ptx_module_hashes": {
+        "ptx": "9e43aaf3477d4ea5ea88b3cc3b372b5692b8c46f85dca88d867531980e274a04",
+        "ptx_decode_hmma": "577ac0f4c5b6186bf0eaf2a3a4f0c05bccd6c0e873c853cbd1ed995cd8ff1423",
+        "ptx_dflash2": "65051c3beb491dd97f33ad0852d00944c077eebc292a70f066776b83cbad515d",
+        "ptx_dflash2_fast": "27f3aae097dce9b523b9861558bc0514366a1b4572a2302a73ef29c7b97135bc",
+        "ptx_dflash2_gen": "6dde582d092bcfeefb90e2f2212d07bf4faf7425cb2aca52928f124bb5d47729",
+        "ptx_dflash2_verify": "65adacaee33826d8891511c7d9bf358153937163f4aba55de66d4ed9ed9847a1",
+        "ptx_dsv41_batch": "7a3e3656c568017097aebb5cff2f22ba44554d9cf8385a6fb88a79a482c392ee",
+        "ptx_dsv41_ep": "34505e296242afbc332ba991f6df5325dab3ae06c77a4d7a9ed3473fa009d581",
+        "ptx_dsv41_exact": "20fc64140b3bfbd4b116edbcc3957a3fe753fb03d5129b3e20d07f023c9908f6",
+        "ptx_dsv41_halfint": "58007a98f5970c602a0f83cf3490dc92c9101aa52b3cca1e73da6bb0f694168d",
+        "ptx_dsv41_mhc": "6a19cea7492beed0ffbd52be3face82dfc5695a72d93198b511a753aa72fff5a",
+        "ptx_ent_mtp_v2": "cf1181f53644f17b63aec58e20ff3fab03b2d2e4c1c18d5ece9600a29ce366ba",
+        "ptx_exl3": "ec6053884edb5c538ba721867140d1a5fef41cfe9a16af4c207308e1a892e430",
+        "ptx_fp8_tc": "cfb54550a5d4c204060d8faebbd9e2b0a40a4e776c75d672b6364317b3e995a4",
+        "ptx_gdn_wy": "ef1814731553202cd1d390079b857643b8083d378a7817d3e1e5122833dde9fb",
+        "ptx_gdn_wy64": "853a18cf4e30a7f3d5f912cef71e1ee13d8ce6d574383dd1cfa5fd1de56d1d1e",
+        "ptx_gemma4": "060c6038e5906df124c80276374c6e2b20b96a91f7a6a4c3e8c6217c649b0d5e",
+        "ptx_inkling2": "6004d6832260e7e6a178aa841e95e4c9360b50875656644a23ef1da4c438403d",
+        "ptx_nvfp4_dense": "e93a5c773860222b9d99c39e068c0d0aa221b8e9b8831dcb44de4b9643629958",
+        "ptx_nvfp4_fast": "9650b2568559c941ab22c03ba73d730bc2b4cb435566b69e941aa7fe00344fca",
+        "ptx_ops": "d6a30cd8dc6c03cf92d3aa682b5edab3261c2d5eb3fed49ee8d1363ae4dc6f99",
+        "ptx_qsa": "ef30cb5191d062bf4fa7cc58f2abc214ae9f6155412bbb2f3c4ce28a6968756b",
+        "ptx_qwen4": "e234daaad342c42194df0d7a9e3d6f4b2eb016f93f61a57b7c5d51cfe92a60dd",
+        "ptx_qwen4_gguf": "fc0ed916924bf5dc212366a021a59058f4d389b61880ed2692ef4fd0458a3133",
+        "ptx_qwen4_gguf_v2": "248664b25aa8d9697ea1b110d6c85d982e37106eaab7cf7a1cc0821e65835c58",
+        "ptx_sm120_fp4": "24e0c401c676e1dc6c6b8483c5ac7ee6dd12fa0dd2d3f506469b42ae072b4982",
+        "ptx_sm120_tp_fast": "61161cf3f55a3d67cfb00cd4a054bc8590ae8dd3f4d3ad41d75548b989af58a0",
+        "ptx_sm120_tp_fp8": "3c5d55d383753af31c865801c024e18172fb4e61ddeff826c1b2820383b6b814",
+        "ptx_sm120_tp_prefill": "c45321897da10f9482a84336450212830cecbfe3db7b9305550d0cbb99b3a083"
+      }
+    },
+    "boot_lines": [
+      "[cocoon-qwen4] Booted Qwen4/Sparkle-2.0 (GGUF-native, dense=GGUF-native, prefill=4096, graphs=ON) in 18.26s | VRAM: 25.41 GiB | L=40 (30 GDN + 10 QSA) E=256 (top-8) | Experts: 10496 VRAM (100%) | PLE: RAM | MTP: OFF",
+      "[lmtek-hive] Listening on http://127.0.0.1:18080 | LM Tek Hive v1.15.0 (Apache-2.0) | model=Kvark-Sparkle-2.2-35B-A3B-UD-Q4_K_XL | mode=SpeculativeK8 | auth=off | admin_key=disabled | cors=disabled",
+      "[cocoon-qwen4] Paged-KV pool ready: max_batch=4 | max_seq=8192 | kv_blocks=768 (49152 tokens, 1.06 GiB) | decode_splits=16 | prefix_slots=4 | mtp_max_b=4 (snap_cap=3, logits_cap=16, qsa_tile_m=1024) | profile=attested | batch_invariant=false"
+    ],
+    "vram_used_loaded_mib": 28412,
+    "coherence_b1": {
+      "runs": [
+        {
+          "id": "coding_py",
+          "elapsed_s": 0.6138,
+          "prompt_tokens": 56,
+          "completion_tokens": 200,
+          "tok_s": 325.83,
+          "finish_reason": "length",
+          "text_sha256": "2c8e50c9d0e5cf3148c98212748bdfc17e7822dc505a9d3a5d9a653c3c50f4dc",
+          "content_preview": "",
+          "reasoning_preview": "The user wants a concise Python function to merge overlapping intervals. Let me write it cleanly.\n\nStandard approach: sort by start, then iterate.\n\nLet me write"
+        },
+        {
+          "id": "math_exact",
+          "elapsed_s": 0.6066,
+          "prompt_tokens": 73,
+          "completion_tokens": 200,
+          "tok_s": 329.72,
+          "finish_reason": "length",
+          "text_sha256": "af37e20141299aa8980debf367db91c82870803191a731a27f817a4d59b1f617",
+          "content_preview": "## Step 1: Tokens from the first group\n\n3 batches \u00d7 17 requests = **51 requests**\n\n51 \u00d7 64 tokens = 3,264 tokens\n\n*(Check: 50 \u00d7 64 = 3,200; plus 1 \u00d7 64 = 64 \u2192 3,264)*\n\n## Step 2: Tokens",
+          "reasoning_preview": "3 batches of 17 requests = 51 requests. 4 batches of 23 = 92 requests. Total = 143 requests. \u00d7 64 tokens = 9152.\n\n143 \u00d7 64 = 9152. Check: 143 \u00d7 64 = 143 \u00d7 60 + "
+        },
+        {
+          "id": "serbian_sys",
+          "elapsed_s": 0.7488,
+          "prompt_tokens": 69,
+          "completion_tokens": 200,
+          "tok_s": 267.11,
+          "finish_reason": "length",
+          "text_sha256": "7b040a802107fb955842cffe8edf6fd07320fc88a7845a3083ff08c438b19ad2",
+          "content_preview": "",
+          "reasoning_preview": "The user asks in Serbian: \"Explain briefly in 4 points why deterministic GPU inference (0-ULP batch invariance) is important for production AI systems.\"\n\nI shou"
+        }
+      ],
+      "mean_tok_s": 304.69
+    },
+    "spec_stats_after_b1": {
+      "drafter": "mtp3",
+      "steps_total": 205,
+      "spec_cycles_total": 205,
+      "spec_cycles": 205,
+      "spec_steps_total": 205,
+      "drafted_total": 615,
+      "accepted_total": 403,
+      "spec_accepted": 403,
+      "emitted_spec_tokens": 604,
+      "spec_emitted": 604,
+      "fallback_steps": 0,
+      "mtp_active_step_share": 1.0,
+      "mean_accepted_length": 2.9463,
+      "accepted_length_histogram": [
+        26,
+        47,
+        40,
+        92,
+        0,
+        0,
+        0,
+        0
+      ],
+      "prefix_acceptance_by_position": [
+        0.873171,
+        0.643902,
+        0.44878,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "draft_ms": 1.6738,
+      "verify_ms_by_width": {
+        "4": 6.7356
+      },
+      "cycle_anatomy_ms": {
+        "draft_ms": 1.6738,
+        "host_pack_ms": 0.3518,
+        "verify_gpu_ms": 6.7356,
+        "ingest_kv_reanchor_ms": 0.125,
+        "rollback_replay_ms": 0.008,
+        "governor_ms": 0.0001,
+        "host_syncs_per_cycle": 4.0,
+        "total_cycle_ms": 8.8943
+      },
+      "mode_steps": {
+        "dflash2": 0,
+        "mtp1": 0,
+        "mtp2": 0,
+        "mtp3": 205,
+        "off": 0
+      },
+      "governor_state_share": {
+        "total_steps": 0,
+        "active": 1.0,
+        "fallback_mtp": 0.0,
+        "probe": 0.0,
+        "cooldown": 0.0,
+        "throttled_load": 0.0,
+        "off": 0.0
+      },
+      "vram_mib": {
+        "total_mib": 0.0,
+        "weights_mib": 0.0,
+        "window_kv_mib": 0.0,
+        "tap_buffers_mib": 0.0
+      }
+    },
+    "batch_invariance": {
+      "b1_seq_tok_s": 287.0,
+      "batches": {
+        "B4": {
+          "wall_s": 0.5357,
+          "total_tokens": 256,
+          "agg_tok_s": 477.91,
+          "exact_0ulp_count": 4,
+          "total_requests": 4,
+          "total_token_diffs": 0,
+          "total_logprob_diffs": 0,
+          "sha_mismatches": 0
+        }
+      }
+    },
+    "mtp0_vs_mtp3_parity": {
+      "exact_0ulp_prompts": 3,
+      "total_prompts": 3,
+      "total_token_diffs": 0,
+      "total_logprob_diffs": 0,
+      "per_prompt": [
+        {
+          "text_sha256_match": true,
+          "tokens_compared": 200,
+          "token_diffs": 0,
+          "logprob_diffs": 0,
+          "exact_0ulp": true
+        },
+        {
+          "text_sha256_match": true,
+          "tokens_compared": 200,
+          "token_diffs": 0,
+          "logprob_diffs": 0,
+          "exact_0ulp": true
+        },
+        {
+          "text_sha256_match": true,
+          "tokens_compared": 200,
+          "token_diffs": 0,
+          "logprob_diffs": 0,
+          "exact_0ulp": true
+        }
+      ]
+    }
+  }
+}

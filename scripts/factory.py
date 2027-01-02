@@ -16,21 +16,29 @@ fail-closed classification:
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import datetime
 import hashlib
 import importlib.util
 import json
 import os
 import pathlib
+import platform
 import re
+import shutil
+import socket
 import struct
 import subprocess
 import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
 from typing import Any
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 REGISTRY_PATH = REPO / "crates" / "cocoon-engine" / "model_registry.json"
-DEFAULT_STATE_DIR = REPO / "docs" / "internal" / "factory_runs"
+DEFAULT_STATE_DIR = pathlib.Path.home() / ".cache" / "cocoon" / "factory_runs"
 PIPELINE_STAGES = [
     "inspect",
     "plan",
@@ -2202,9 +2210,25 @@ def run_pipeline(args: argparse.Namespace) -> int:
                 if args.dry_run:
                     st["status"] = "not_run"
                     st["detail"] = f"live GPU stage '{stage}' not_run in --dry-run mode (no GPU rental / no model download)"
+                elif getattr(args, "local_gpu", "") != "" and getattr(args, "bin", ""):
+                    res_live = run_local_gpu_stage(
+                        stage=stage,
+                        model_dir=args.model_dir,
+                        bin_path=args.bin,
+                        gpu_id=str(args.local_gpu),
+                        max_seq=int(args.max_seq),
+                        run_dir=run_dir,
+                    )
+                    art = run_dir / f"{stage}.json"
+                    art.write_text(json.dumps(res_live, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+                    st["artifact"] = str(art)
+                    if not res_live.get("passed"):
+                        raise RuntimeError(f"local GPU stage '{stage}' failed: {res_live.get('detail')}")
+                    st["status"] = "passed"
+                    st["detail"] = str(res_live.get("detail") or f"{stage} PASS on local GPU {args.local_gpu}")
                 else:
                     raise RuntimeError(
-                        f"live GPU stage '{stage}' requires explicit local GPU execution flags; "
+                        f"live GPU stage '{stage}' requires explicit --local-gpu <id> --bin <path> (or --dry-run); "
                         "factory.py never auto-rents GPUs or auto-downloads model weights."
                     )
 
@@ -2242,6 +2266,344 @@ def run_pipeline(args: argparse.Namespace) -> int:
     return 0
 
 
+def fetch_hf_metadata_only(hf_repo: str) -> pathlib.Path:
+    """Download ONLY tiny metadata files (~20 KB total, zero weights) for remote HF inspect."""
+    repo = hf_repo.strip()
+    if repo.startswith("hf://"):
+        repo = repo[len("hf://"):]
+    rev = "main"
+    if "@" in repo:
+        repo, rev = repo.split("@", 1)
+    if not re.match(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$", repo):
+        raise ValueError(f"Invalid --hf-repo '{hf_repo}' (expected <org>/<repo>[@<rev>])")
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix="cocoon_hf_meta_"))
+    headers = {"User-Agent": "cocoon-model-factory/1.1"}
+    tok = os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN")
+    if tok:
+        headers["Authorization"] = f"Bearer {tok.strip()}"
+    fetched = 0
+    for fname in (
+        "config.json",
+        "backbone/config.json",
+        "params.json",
+        "model.safetensors.index.json",
+        "consolidated.safetensors.index.json",
+        "tokenizer_config.json",
+        "generation_config.json",
+        "hf_quant_config.json",
+    ):
+        url = f"https://huggingface.co/{repo}/resolve/{rev}/{fname}"
+        req = urllib.request.Request(url, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                data = resp.read(32 * 1024 * 1024)
+            out_p = tmp / fname
+            out_p.parent.mkdir(parents=True, exist_ok=True)
+            out_p.write_bytes(data)
+            fetched += 1
+        except urllib.error.HTTPError as e:
+            if e.code in (404, 403):
+                continue
+            raise
+    if fetched == 0:
+        raise RuntimeError(f"No metadata files found at https://huggingface.co/{repo} (rev={rev})")
+    return tmp
+
+
+def _find_free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+def _http_chat_once(port: int, prompt: str, max_tokens: int = 32) -> dict[str, Any]:
+    payload = json.dumps({
+        "model": "factory-local",
+        "messages": [{"role": "user", "content": prompt}],
+        "max_tokens": max_tokens,
+        "temperature": 0.0,
+        "seed": 42,
+        "logprobs": True,
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        f"http://127.0.0.1:{port}/v1/chat/completions",
+        data=payload,
+        headers={"Content-Type": "application/json"},
+    )
+    t0 = time.perf_counter()
+    with urllib.request.urlopen(req, timeout=180) as r:
+        body = json.loads(r.read().decode("utf-8"))
+    dt = time.perf_counter() - t0
+    choice = body["choices"][0]
+    msg = choice.get("message") or {}
+    text = (msg.get("reasoning_content") or "") + (msg.get("content") or "")
+    lp_items = (choice.get("logprobs") or {}).get("content") or []
+    lps = [float(x.get("logprob", 0.0)) for x in lp_items]
+    toks = int((body.get("usage") or {}).get("completion_tokens") or len(lps) or 1)
+    return {
+        "text_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+        "tokens": toks,
+        "logprobs": lps,
+        "wall_s": round(dt, 4),
+        "tok_s": round(toks / dt, 2) if dt > 0 else 0.0,
+    }
+
+
+def run_local_gpu_stage(
+    stage: str,
+    model_dir: str,
+    bin_path: str,
+    gpu_id: str,
+    max_seq: int,
+    run_dir: pathlib.Path,
+) -> dict[str, Any]:
+    """Execute first_token / conformance / bench on the contributor's own local GPU."""
+    bp = pathlib.Path(bin_path)
+    if not bp.is_file():
+        return {"stage": stage, "passed": False, "detail": f"binary not found: {bp}"}
+    port = _find_free_port()
+    log_path = run_dir / f"local_{stage}.log"
+    env = dict(os.environ, CUDA_VISIBLE_DEVICES=str(gpu_id))
+    cmd = [
+        str(bp),
+        "--model", str(model_dir),
+        "--profile", "attested",
+        "--host", "127.0.0.1",
+        "--port", str(port),
+        "--max-seq", str(max_seq),
+        "--max-batch", "4",
+        "--mode", "exact",
+    ]
+    with log_path.open("w", encoding="utf-8") as lf:
+        proc = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, env=env)
+    try:
+        t0 = time.perf_counter()
+        ready = False
+        while time.perf_counter() - t0 < 240.0:
+            if proc.poll() is not None:
+                tail = log_path.read_text(encoding="utf-8", errors="replace")[-1200:]
+                return {"stage": stage, "passed": False, "detail": f"server exited rc={proc.returncode}: {tail}"}
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=2) as r:
+                    if r.status == 200:
+                        ready = True
+                        break
+            except Exception:
+                time.sleep(0.5)
+        if not ready:
+            return {"stage": stage, "passed": False, "detail": "server startup timed out after 240s"}
+
+        if stage == "first_token":
+            r1 = _http_chat_once(port, "Compute 17 * 23 and give the integer.", max_tokens=24)
+            r2 = _http_chat_once(port, "Compute 17 * 23 and give the integer.", max_tokens=24)
+            same = r1["text_sha256"] == r2["text_sha256"] and r1["logprobs"] == r2["logprobs"]
+            return {
+                "stage": stage,
+                "passed": same and r1["tokens"] > 0,
+                "gpu_id": gpu_id,
+                "b1_tok_s": r1["tok_s"],
+                "repeat_0ulp": same,
+                "text_sha256": r1["text_sha256"],
+                "detail": f"first_token {'PASS' if same else 'FAIL'} ({r1['tok_s']} tok/s, repeat_0ulp={same})",
+            }
+
+        prompts = [
+            "List the first 8 prime numbers.",
+            "Write a 2-line Python function add(a, b).",
+            "Explain paged KV caching in 2 sentences.",
+            "Convert 2026 to hexadecimal.",
+        ]
+        if stage == "conformance":
+            b1 = [_http_chat_once(port, p, max_tokens=32) for p in prompts]
+            with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+                b4 = list(ex.map(lambda p: _http_chat_once(port, p, max_tokens=32), prompts))
+            sha_ok = sum(1 for a, b in zip(b1, b4) if a["text_sha256"] == b["text_sha256"])
+            lp_ok = sum(1 for a, b in zip(b1, b4) if a["logprobs"] == b["logprobs"])
+            passed = sha_ok == len(prompts) and lp_ok == len(prompts)
+            return {
+                "stage": stage,
+                "passed": passed,
+                "gpu_id": gpu_id,
+                "b1_vs_b4_sha_match": f"{sha_ok}/{len(prompts)}",
+                "b1_vs_b4_0ulp_match": f"{lp_ok}/{len(prompts)}",
+                "detail": f"conformance B=1==B=4 0-ULP {lp_ok}/{len(prompts)}",
+            }
+
+        # stage == "bench"
+        b1_res = _http_chat_once(port, prompts[0], max_tokens=64)
+        t_b4 = time.perf_counter()
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+            b4_res = list(ex.map(lambda p: _http_chat_once(port, p, max_tokens=64), prompts))
+        dt_b4 = time.perf_counter() - t_b4
+        b4_toks = sum(x["tokens"] for x in b4_res)
+        b4_agg = round(b4_toks / dt_b4, 2) if dt_b4 > 0 else 0.0
+        return {
+            "stage": stage,
+            "passed": b1_res["tokens"] > 0 and b4_toks > 0,
+            "gpu_id": gpu_id,
+            "b1_tok_s": b1_res["tok_s"],
+            "b4_agg_tok_s": b4_agg,
+            "detail": f"bench B=1 {b1_res['tok_s']} tok/s | B=4 agg {b4_agg} tok/s",
+        }
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=10)
+        except Exception:
+            proc.kill()
+
+
+def run_doctor_cmd(args: argparse.Namespace) -> int:
+    """Check contributor environment readiness (Python, Rust/cargo, Lean 4, GPU, binary, disk)."""
+    checks: dict[str, Any] = {
+        "schema": "cocoon-factory-doctor/1",
+        "os": platform.platform(),
+        "python": sys.version.split()[0],
+        "state_dir_default": str(DEFAULT_STATE_DIR),
+        "cargo": shutil.which("cargo"),
+        "lean": shutil.which("lean"),
+        "serve_bin": shutil.which("cocoon-serve") or shutil.which("hive-serve"),
+        "gpus": [],
+        "free_disk_gib": round(shutil.disk_usage(str(REPO)).free / (1024 ** 3), 2),
+    }
+    smi = shutil.which("nvidia-smi")
+    if smi:
+        p = subprocess.run(
+            [smi, "--query-gpu=index,name,memory.total,driver_version", "--format=csv,noheader"],
+            capture_output=True, text=True,
+        )
+        if p.returncode == 0:
+            checks["gpus"] = [ln.strip() for ln in p.stdout.splitlines() if ln.strip()]
+    checks["track_a_ready"] = bool(checks["python"])
+    checks["track_b_ready"] = bool(checks["cargo"] and checks["lean"])
+    if args.json:
+        sys.stdout.write(json.dumps(checks, indent=2) + "\n")
+    else:
+        print(f"Model Factory Doctor ({checks['os']})")
+        print(f"  Python:        {checks['python']}")
+        print(f"  Cargo:         {checks['cargo'] or 'not found (only needed to compile from source)'}")
+        print(f"  Lean 4:        {checks['lean'] or 'not found (only needed for Track B kernels/blocks)'}")
+        print(f"  Serve binary:  {checks['serve_bin'] or 'not in PATH (install via scripts/install.sh or cargo build)'}")
+        print(f"  GPUs:          {', '.join(checks['gpus']) if checks['gpus'] else 'none detected'}")
+        print(f"  Free disk:     {checks['free_disk_gib']} GiB")
+        print(f"  State dir:     {checks['state_dir_default']} (outside git repo)")
+        print(f"  Track A (L1):  {'READY' if checks['track_a_ready'] else 'MISSING PREREQS'}")
+        print(f"  Track B (L2):  {'READY' if checks['track_b_ready'] else 'install cargo + lean for kernel PRs'}")
+    return 0
+
+
+def run_init_cmd(args: argparse.Namespace) -> int:
+    """Scaffold a starter Track A ModelSpec + checklist for a local dir or HF repo."""
+    tmp_dir: pathlib.Path | None = None
+    try:
+        if args.hf_repo:
+            tmp_dir = fetch_hf_metadata_only(args.hf_repo)
+            model_path = str(tmp_dir)
+            slug = re.sub(r"[^A-Za-z0-9._-]+", "_", args.hf_repo.strip().replace("/", "_"))
+        else:
+            model_path = args.model_dir
+            slug = re.sub(r"[^A-Za-z0-9._-]+", "_", pathlib.Path(model_path).name or "model")
+        rc, report = inspect_model(model_path, max_seq=int(args.max_seq))
+        out_dir = pathlib.Path(args.out_dir) if args.out_dir else (pathlib.Path.home() / ".cache" / "cocoon" / "factory_init" / slug)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        (out_dir / "inspect.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        spec = {
+            "schema": "cocoon-model-spec-starter/1",
+            "source": args.hf_repo or str(pathlib.Path(model_path).resolve()),
+            "level": report.get("level"),
+            "family": report.get("family") or "block_spec",
+            "architecture": report.get("architecture"),
+            "missing": report.get("missing") or [],
+            "next_step": (
+                "Already L0 supported! Boot directly with cocoon-serve --model ..."
+                if report.get("level") == "L0"
+                else "Track A (L1): wire ModelSpec JSON and run scripts/factory.py validate --offline"
+                if report.get("level") == "L1"
+                else "Track B (L2/L3): see CONTRIBUTING.md and proofs/TEMPLATE_block_safety.lean"
+            ),
+        }
+        (out_dir / "model_spec_starter.json").write_text(json.dumps(spec, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        checklist = [
+            f"# Model Onboarding Checklist: {slug}",
+            f"- Level: `{report.get('level')}` | Family: `{report.get('family') or 'block_spec'}`",
+            f"- Missing blocks/fields: `{report.get('missing') or []}`",
+            "",
+            "## Steps",
+            "1. Review `model_spec_starter.json` and `inspect.json`.",
+            "2. Run `python3 scripts/factory.py validate --offline`.",
+            "3. (Optional local GPU) Run `python3 scripts/factory.py run --model-dir <dir> --target sm_120 --local-gpu 0 --bin <serve-bin>`.",
+            "4. Run `python3 scripts/factory.py contribute --run-id <run_id>` to draft your PR.",
+        ]
+        (out_dir / "TRACK_A_CHECKLIST.md").write_text("\n".join(checklist) + "\n", encoding="utf-8")
+        sys.stdout.write(json.dumps({"out_dir": str(out_dir), "level": report.get("level"), "rc": rc}, indent=2) + "\n")
+        return 0 if report.get("level") in ("L0", "L1", "L2") else 1
+    finally:
+        if tmp_dir and tmp_dir.exists():
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def run_validate_cmd(args: argparse.Namespace) -> int:
+    """Offline contributor validation: registry JSON, optional spec JSON, support matrix, export audit."""
+    results: list[dict[str, Any]] = []
+    ok = True
+    try:
+        reg = load_registry()
+        results.append({"check": "model_registry.json", "passed": True, "families": len(reg.get("families") or [])})
+    except Exception as e:
+        ok = False
+        results.append({"check": "model_registry.json", "passed": False, "error": str(e)})
+    if args.spec:
+        try:
+            sp = json.loads(pathlib.Path(args.spec).read_text(encoding="utf-8"))
+            results.append({"check": f"spec:{args.spec}", "passed": isinstance(sp, dict)})
+            if not isinstance(sp, dict):
+                ok = False
+        except Exception as e:
+            ok = False
+            results.append({"check": f"spec:{args.spec}", "passed": False, "error": str(e)})
+    for script_args in (
+        ["scripts/generate_support_matrix.py", "--check"],
+        ["scripts/test_factory_inspect.py"],
+        ["scripts/test_export_audit.py"],
+    ):
+        if not (REPO / script_args[0]).is_file():
+            continue
+        p = subprocess.run([sys.executable, str(REPO / script_args[0]), *script_args[1:]], cwd=str(REPO), capture_output=True, text=True)
+        passed = p.returncode == 0
+        if not passed:
+            ok = False
+        results.append({
+            "check": " ".join(script_args),
+            "passed": passed,
+            "tail": (p.stdout + "\n" + p.stderr).strip().splitlines()[-3:],
+        })
+    sys.stdout.write(json.dumps({"ok": ok, "offline": bool(args.offline), "checks": results}, indent=2) + "\n")
+    return 0 if ok else 1
+
+
+def run_contribute_cmd(args: argparse.Namespace) -> int:
+    """Package a contributor PR summary and copy-paste gh pr create command."""
+    state_path = pathlib.Path(args.state_dir) / args.run_id / "state.json"
+    if not state_path.is_file():
+        sys.stderr.write(f"ERROR: run state not found: {state_path}\n")
+        return 2
+    state = json.loads(state_path.read_text(encoding="utf-8"))
+    bundle_dir = pathlib.Path(state.get("bundle_dir") or (state_path.parent / "bundle"))
+    if not (bundle_dir / "PR_DRAFT.md").is_file():
+        write_bundle_from_state(state, bundle_dir)
+    gs = subprocess.run(["git", "status", "--short"], cwd=str(REPO), capture_output=True, text=True)
+    title = f"feat(factory): onboard {pathlib.Path(state.get('model_dir', 'model')).name} ({args.run_id})"
+    out = {
+        "run_id": args.run_id,
+        "bundle_dir": str(bundle_dir),
+        "pr_draft": str(bundle_dir / "PR_DRAFT.md"),
+        "repo_dirty_files": [ln for ln in gs.stdout.splitlines() if ln.strip()],
+        "gh_pr_command": f'gh pr create --title "{title}" --body-file "{bundle_dir / "PR_DRAFT.md"}"',
+    }
+    sys.stdout.write(json.dumps(out, indent=2) + "\n")
+    return 0
+
+
 def run_bundle_cmd(args: argparse.Namespace) -> int:
     state_path = pathlib.Path(args.state_dir) / args.run_id / "state.json"
     if not state_path.is_file():
@@ -2259,10 +2621,28 @@ def main() -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p_ins = sub.add_parser("inspect", help="Inspect config, weight index/headers, and tokenizer without loading weights")
-    p_ins.add_argument("--model-dir", required=True, help="Path to model directory or .ccn archive")
+    p_ins.add_argument("--model-dir", default="", help="Path to local model directory or .ccn archive")
+    p_ins.add_argument("--hf-repo", default="", help="Remote Hugging Face repo (<org>/<repo>[@<rev>]) — fetches metadata only (~20 KB, 0 weights)")
     p_ins.add_argument("--max-seq", type=int, default=8192, help="Context length for KV memory estimate")
     p_ins.add_argument("--json", action="store_true", help="Emit JSON output (always JSON for inspect)")
     p_ins.add_argument("--out", default="", help="Optional path to write JSON report")
+
+    p_doc = sub.add_parser("doctor", help="Check local contributor environment (Python, Cargo, Lean 4, GPU, disk)")
+    p_doc.add_argument("--json", action="store_true", help="Emit JSON output")
+
+    p_init = sub.add_parser("init", help="Scaffold a starter Track A ModelSpec & checklist for a local dir or HF repo")
+    p_init.add_argument("--model-dir", default="", help="Local model directory")
+    p_init.add_argument("--hf-repo", default="", help="Remote Hugging Face repo (<org>/<repo>[@<rev>])")
+    p_init.add_argument("--max-seq", type=int, default=8192)
+    p_init.add_argument("--out-dir", default="", help="Output directory (defaults to ~/.cache/cocoon/factory_init/<slug>)")
+
+    p_val = sub.add_parser("validate", help="Run offline pre-PR validation checks (registry, support matrix, export audit)")
+    p_val.add_argument("--offline", action="store_true", default=True, help="Run offline checks without network or GPU")
+    p_val.add_argument("--spec", default="", help="Optional starter ModelSpec JSON path to validate")
+
+    p_con = sub.add_parser("contribute", help="Generate a ready-to-open PR command & checklist from a Factory run")
+    p_con.add_argument("--run-id", required=True, help="Factory run ID")
+    p_con.add_argument("--state-dir", default=str(DEFAULT_STATE_DIR))
 
     p_run = sub.add_parser(
         "run",
@@ -2276,6 +2656,8 @@ def main() -> int:
     p_run.add_argument("--max-retries", type=int, default=2, help="Bounded retry limit per stage")
     p_run.add_argument("--resume", action="store_true", help="Resume from last completed stage in state.json")
     p_run.add_argument("--dry-run", action="store_true", help="Run offline stages and mark live GPU stages as not_run")
+    p_run.add_argument("--local-gpu", default="", help="Local CUDA GPU index (e.g. 0) to run first_token/conformance/bench live")
+    p_run.add_argument("--bin", default="", help="Path to local cocoon-serve / hive-serve binary for --local-gpu stages")
     p_run.add_argument("--run-cargo-check", action="store_true", help="Execute `cargo check --workspace --bins` during dry-run build stage")
     p_run.add_argument("--reference-dir", default="", help="Optional pre-captured reference tensor dump dir for layer_diff")
     p_run.add_argument("--cocoon-dir", default="", help="Optional Cocoon tensor dump dir for layer_diff")
@@ -2302,7 +2684,20 @@ def main() -> int:
 
     args = ap.parse_args()
     if args.cmd == "inspect":
-        rc, report = inspect_model(args.model_dir, max_seq=args.max_seq)
+        tmp_dir: pathlib.Path | None = None
+        try:
+            if args.hf_repo:
+                tmp_dir = fetch_hf_metadata_only(args.hf_repo)
+                rc, report = inspect_model(str(tmp_dir), max_seq=args.max_seq)
+                report["hf_repo"] = args.hf_repo
+            elif args.model_dir:
+                rc, report = inspect_model(args.model_dir, max_seq=args.max_seq)
+            else:
+                sys.stderr.write("ERROR: inspect requires --model-dir <path> or --hf-repo <org>/<repo>\n")
+                return 2
+        finally:
+            if tmp_dir and tmp_dir.exists():
+                shutil.rmtree(tmp_dir, ignore_errors=True)
         rendered = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
         if args.out:
             out_p = pathlib.Path(args.out)
@@ -2310,6 +2705,17 @@ def main() -> int:
             out_p.write_text(rendered, encoding="utf-8")
         sys.stdout.write(rendered)
         return rc
+    if args.cmd == "doctor":
+        return run_doctor_cmd(args)
+    if args.cmd == "init":
+        if not args.model_dir and not args.hf_repo:
+            sys.stderr.write("ERROR: init requires --model-dir <path> or --hf-repo <org>/<repo>\n")
+            return 2
+        return run_init_cmd(args)
+    if args.cmd == "validate":
+        return run_validate_cmd(args)
+    if args.cmd == "contribute":
+        return run_contribute_cmd(args)
     if args.cmd == "run":
         return run_pipeline(args)
     if args.cmd == "bundle":

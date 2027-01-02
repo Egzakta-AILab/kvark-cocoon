@@ -119,6 +119,21 @@ jobs:
           test -f SECURITY.md
           test -f CONTRIBUTING.md
 
+  lean4-proofs:
+    name: Lean 4 Formal Verification (Pre-GPU Proofs)
+    needs: invariants
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan & Lean 4 stable
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:stable
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Verify all Lean 4 proofs (0 errors, 0 warnings, 0 sorry/admit/axiom)
+        run: |
+          lean --version
+          python3 scripts/verify_lean4_pre_gpu.py
+
   clippy:
     name: Clippy Lints (Workspace Correctness + Strict Server/CLI Suite)
     needs: invariants

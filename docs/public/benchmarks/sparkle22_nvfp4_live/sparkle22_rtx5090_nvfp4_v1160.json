@@ -1,0 +1,68 @@
+{
+  "schema": "sparkle22-nvfp4-rtx5090-v1160",
+  "gpu_smi": "NVIDIA GeForce RTX 5090, 595.104.02, 32607 MiB, 480.00 W, 575.00 W, 12.0",
+  "nvfp4_exact_mtp0": {
+    "boot_s": 98.4,
+    "b1_mean_tok_s": 331.81,
+    "b1_per_prompt": [
+      {
+        "id": "coding_py",
+        "tok_s": 318.91,
+        "sha": "6a3dc9ccac2ada47b4bd51ff7d81fc77e83e03bfc6d228cb7927e87e4ae8caf4"
+      },
+      {
+        "id": "math_exact",
+        "tok_s": 338.05,
+        "sha": "e22952228c973b0212fc4cffb9cc931c0c668d5bd260354f042cd70d87e3f915"
+      },
+      {
+        "id": "serbian_sys",
+        "tok_s": 338.48,
+        "sha": "9b9fc38bfc42859229e30f92fafc4338a5fded6c5968c5f7c10a4ecd2f3244fd"
+      }
+    ],
+    "batch_invariance": {
+      "B4": {
+        "agg_tok_s": 951.13,
+        "tok_diffs": 0,
+        "lp_diffs": 0,
+        "exact_0ulp": true
+      },
+      "B8": {
+        "agg_tok_s": 1476.24,
+        "tok_diffs": 0,
+        "lp_diffs": 0,
+        "exact_0ulp": true
+      }
+    }
+  },
+  "nvfp4_mtp3": {
+    "boot_s": 57.13,
+    "b1_mean_tok_s": 514.87,
+    "tok_diffs_vs_exact": 0,
+    "lp_diffs_vs_exact": 0,
+    "exact_0ulp": true
+  },
+  "nvfp4_dflash2": {
+    "boot_s": 39.1,
+    "b1_mean_tok_s": 724.63,
+    "b1_steady_512_tok_s": 538.9,
+    "tok_diffs_vs_exact": 0,
+    "lp_diffs_vs_exact": 0,
+    "exact_0ulp": true,
+    "batch_invariance": {
+      "B4": {
+        "agg_tok_s": 1154.83,
+        "tok_diffs": 0,
+        "lp_diffs": 0,
+        "exact_0ulp": true
+      },
+      "B8": {
+        "agg_tok_s": 1615.57,
+        "tok_diffs": 0,
+        "lp_diffs": 0,
+        "exact_0ulp": true
+      }
+    }
+  }
+}

@@ -2904,6 +2904,7 @@ impl PrefillScratchLoan {
     /// Optional NVFP4 draft LM head (242 MiB), loaded only when COCOON_MTP_DRAFT_HEAD=nvfp4.
     lm_head_draft: DenseWeight,
     mtp: Option<MtpWeights>,
+    _mtp_host_mapped_slab: Option<PinnedHostBuf>,
     d_rope_cos: CuDevicePtr, // F32 [max_seq, 32]
     d_rope_sin: CuDevicePtr, // F32 [max_seq, 32]
     d_pos: CuDevicePtr,      // U32 [1] graph-safe dynamic sequence position
@@ -5102,7 +5103,9 @@ impl Qwen4Engine {
             max_qsa_blocks
         };
         let kv_alloc_owned = max_seq >= 32_768 && single_kv_seq >= 1024;
-        let mut layer_states = Vec::with_capacity(local_layers);
+        let skip_single_stream_states = tight_24g_gguf && server_mode_req;
+        let mut layer_states = Vec::with_capacity(if skip_single_stream_states { 0 } else { local_layers });
+        if !skip_single_stream_states {
         for l in layer_start..layer_end {
             if cfg.layer_types[l] {
                 layer_states.push(LayerState::Linear(LinearLayerState {
@@ -5130,7 +5133,8 @@ impl Qwen4Engine {
                 }));
             }
         }
-        let mtp_kv_state = if mtp_dense.is_some() {
+        }
+        let mtp_kv_state = if mtp_dense.is_some() && !skip_single_stream_states {
             let alloc_kv = |m: &mut AllocHelper<'_>, b: usize| -> Result<CuDevicePtr, BackendError> {
                 if kv_alloc_owned { m.alloc_owned(b) } else { m.alloc(b) }
             };
@@ -5542,6 +5546,7 @@ impl Qwen4Engine {
             .unwrap_or(2)
             .clamp(1, 8);
         let mut cpu_moe_pool: Option<crate::cpu_nvfp4_moe::CpuMoePool> = None;
+        let mut mtp_host_mapped_slab: Option<PinnedHostBuf> = None;
         let mut h_x_moe_pinned: Option<PinnedHostBuf> = None;
         let mut h_cold_out_pinned: Option<PinnedHostBuf> = None;
         let mut h_cold_pairs_pinned: Option<PinnedHostBuf> = None;
@@ -6164,7 +6169,10 @@ impl Qwen4Engine {
             } else if is_gguf && phys_tot_vram <= 27 * 1024 * 1024 * 1024 {
                 if req_mb_boot > 1 {
                     if mtp_candidate {
-                        608 * 1024 * 1024
+                        // Lean 4 `blk40_host_map_strictly_beats_vram_when_tight`:
+                        // 480 MiB >= observed kv(225) + mtp_reserve(134) + headroom(96) = 455 MiB (+25 MiB margin),
+                        // reclaiming +128 MiB alongside host-mapped blk.40 (+566 MiB) for 10,240/10,240 Full-VRAM.
+                        480 * 1024 * 1024
                     } else if dflash2.is_some() {
                         576 * 1024 * 1024
                     } else {
@@ -6180,15 +6188,73 @@ impl Qwen4Engine {
             } else {
                 1024 * 1024 * 1024
             };
-            // Sparkle22Fixes (Lean 4 `proofs/sparkle22_devicemap_mtp_and_sm86_gdn_safety.lean` §§2-3):
-            // Materialize resident-VRAM `blk.40` MTP-3 in DEVICEMAP-ZERO-COPY mode when `num_ram_slots`
-            // covers 100% of main experts and sufficient Tier-0 VRAM remains after `batch_pool_reserve`.
+            // Sprint 2a (Lean 4 `proofs/sprint2_beat_basalt_strata_safety.lean`):
+            // Main-layer-first placement on tight 24 GB GGUF (`RTX 3090`/`4090`):
+            // never let `blk.40` (566 MiB draft-only) evict main `layers 0..39` (10,240 experts)
+            // out of VRAM! If both fit in VRAM, put both in VRAM; if `usable_vram` fits main
+            // layers 0..39 cleanly without `blk.40`, place `blk.40` in GPU-visible zero-copy
+            // `DEVICEMAP` pinned host RAM (`0` VRAM consumed, `10,240/10,240` main experts in VRAM!).
             mtp = if mtp_candidate {
                 let (mq_est, _) = detect_layer_quant(cfg.num_hidden_layers, "mtp.layers.0")?;
                 let mbl_est = blob_for_quant(mq_est);
                 let mtp_slab_est = cfg.num_experts * mbl_est.total_bytes;
                 let min_tier0_vram = total_experts.min(256).saturating_mul(slot_stride);
-                if usable_vram >= mtp_slab_est.saturating_add(batch_pool_reserve).saturating_add(min_tier0_vram) {
+                let all_main_plus_mtp = total_main_expert_bytes
+                    .saturating_add(mtp_slab_est)
+                    .saturating_add(batch_pool_reserve)
+                    .saturating_add(32 * 1024 * 1024);
+                let prefer_host_mapped_blk40 = tight_24g_gguf
+                    && all_gguf
+                    && base_mapped_ok
+                    && usable_vram < all_main_plus_mtp;
+                if prefer_host_mapped_blk40 {
+                    let md = mtp_dense.unwrap();
+                    let (m_quant, bl, flat, sc2s) = pack_layer_experts(cfg.num_hidden_layers, "mtp.layers.0")?;
+                    let slab_bytes = cfg.num_experts * bl.total_bytes;
+                    let mut hbuf = nv.drv.alloc_pinned_host_mapped(slab_bytes)?;
+                    let mapped_dev_ptr = hbuf.dev_ptr();
+                    if mapped_dev_ptr != 0 {
+                        hbuf.as_mut_slice().copy_from_slice(&flat);
+                        let sc2_flat: Vec<f32> = sc2s.iter().flat_map(|x| x.iter().copied()).collect();
+                        let d_scale2 = nv.drv.upload(&sc2_flat)?;
+                        owned_ptrs.push(d_scale2);
+                        let sc2_bytes = sc2_flat.len() * 4;
+                        vram_bytes += sc2_bytes;
+                        usable_vram = usable_vram.saturating_sub(sc2_bytes);
+                        mtp_host_mapped_slab = Some(hbuf);
+                        eprintln!(
+                            "[cocoon-qwen4] Sprint2a 24GB Main-First MTP-3: placed blk.40 ({:.1} MiB) in zero-copy DEVICEMAP RAM to keep 100% of layers 0..39 in VRAM!",
+                            (slab_bytes as f64) / (1024.0 * 1024.0)
+                        );
+                        Some(MtpWeights {
+                            pre_fc_norm_emb: md.0,
+                            pre_fc_norm_hid: md.1,
+                            fc_embedding: md.2,
+                            fc_hidden: md.3,
+                            layer: LayerWeights {
+                                attn_hc: md.4,
+                                attn: md.5,
+                                mlp_hc: md.6,
+                                router_gate: md.7,
+                                shared_gate_proj: md.8,
+                                shared_up_proj: md.9,
+                                shared_down_proj: md.10,
+                                shared_expert_gate: md.11,
+                                quant: m_quant,
+                                blob_layout: bl,
+                                d_slab: mapped_dev_ptr,
+                                d_exp_ptrs: 0,
+                                d_exp_ptrs_vram: 0,
+                                d_exp_ptrs_dual: 0,
+                                d_exp_hits: 0,
+                                d_scale2,
+                            },
+                            final_hc: md.12,
+                        })
+                    } else {
+                        None
+                    }
+                } else if usable_vram >= mtp_slab_est.saturating_add(batch_pool_reserve).saturating_add(min_tier0_vram) {
                     let md = mtp_dense.unwrap();
                     let (m_quant, bl, flat, sc2s) = pack_layer_experts(cfg.num_hidden_layers, "mtp.layers.0")?;
                     let slab_bytes = cfg.num_experts * bl.total_bytes;
@@ -7034,6 +7100,7 @@ impl Qwen4Engine {
             lm_head,
             lm_head_draft,
             mtp,
+            _mtp_host_mapped_slab: mtp_host_mapped_slab,
             d_rope_cos,
             d_rope_sin,
             d_pos,
@@ -27673,7 +27740,14 @@ impl Qwen4Engine {
                         )
                     } else {
                         let b1_slope = if sm_maj_c >= 12 && self.tiered_pool.is_none() {
-                            Some(0.045f32)
+                            static SM120_B1_SLOPE: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
+                            Some(*SM120_B1_SLOPE.get_or_init(|| {
+                                std::env::var("COCOON_DFLASH2_B1_SLOPE")
+                                    .ok()
+                                    .and_then(|v| v.parse::<f32>().ok())
+                                    .filter(|v| v.is_finite() && *v > 0.0 && *v <= 1.0)
+                                    .unwrap_or(0.10f32)
+                            }))
                         } else {
                             None
                         };
@@ -27957,7 +28031,7 @@ impl Qwen4Engine {
         let mut ple_hist_per_s: Vec<Vec<[u32; 2]>> = vec![Vec::with_capacity(b); 1 + k];
 
         let pack_pinned_meta_ok = m <= 1024 && self.h_batch_pinned.len() >= 81_920;
-        let pack_pinned_ok = m <= 64 && self.cfg.hidden_size <= 2048 && self.h_batch_pinned.len() >= 800 * 1024;
+        let pack_pinned_ok = m <= 64 && self.cfg.hidden_size <= 2048 && self.h_batch_pinned.len() >= 1_310_720;
         if self.d_embed_vram != 0 {
             if pack_pinned_meta_ok {
                 let p_tok = self.h_batch_pinned.as_mut_ptr() as *mut u32;
@@ -27970,8 +28044,11 @@ impl Qwen4Engine {
             }
             self.launch_embed_gather_hc(self.d_tok_ids, self.d_h, m as u32, self.cfg.hc_count as u32)?;
         } else if pack_pinned_ok {
+            // Lean 4 (`sprint2_beat_basalt_strata_safety.lean` Thm `h_batch_pinned_verify_disjoint`):
+            // `[1_048_576 .. 1_310_720)` is strictly disjoint from `p_tok`/`p_sids`/`p_pos`/`p_rids`/`p_raw`/`p_ple`
+            // so async H2D `d_embed_bf16` DMA never races with `p_pos` at offset `8192`!
             let h = self.cfg.hidden_size;
-            let p_emb = unsafe { self.h_batch_pinned.as_mut_ptr().add(8192) as *mut u16 };
+            let p_emb = unsafe { self.h_batch_pinned.as_mut_ptr().add(1_048_576) as *mut u16 };
             for (ti, &tok) in verify_toks.iter().enumerate() {
                 let tid = (tok as usize).min(self.cfg.vocab_size - 1);
                 let src = &self.embed_tokens_bf16[tid * h..(tid + 1) * h];

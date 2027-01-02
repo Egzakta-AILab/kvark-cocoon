@@ -1,60 +1,95 @@
 # Contributing to Kvark Cocoon
 
-Thank you for contributing to Kvark Cocoon. The entire workspace is licensed under the **Apache License 2.0** (`LICENSE`, with trademark attributions in `NOTICE`).
+Thank you for contributing! The entire workspace is licensed under the **Apache License 2.0** (`LICENSE`, with trademark attributions in `NOTICE`).
 
-## Core Invariants
+We organize contributions into **two fast, crystal-clear tracks** so adding a new model takes **under 45 minutes** without touching CUDA or Lean 4, while kernel and backend contributors get rock-solid formal verification templates.
 
-Every pull request must uphold these repository invariants:
+---
 
-1. **Zero external Rust crates:** Every crate under `crates/*/Cargo.toml` may depend only on Rust `std` and sibling workspace crates (`workspace = true` or `path = ...`). CI enforces this fail-closed.
-2. **Pure Apache-2.0 licensing:** New workspace crates must inherit `license.workspace = true` (`Apache-2.0`) and contain only original or properly Apache-2.0-compatible code.
-3. **Strict ASCII PTX:** Embedded PTX kernel code under `crates/cocoon-nv/src/ptx*.rs` must contain strictly ASCII bytes (`0x00..=0x7F`) on all non-comment lines so CUDA `ptxas` compiles cleanly on every platform.
-4. **No leaked host paths, secrets, or internal identifiers:** Never commit user-profile paths, private network IPs (use RFC 5737 documentation ranges `192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24` or loopback `127.0.0.1` / `::1` in tests and docs), tokens, or personal data.
-5. **Determinism & numerical honesty:** Do not weaken `0-ULP` batch-invariance checks, alter existing benchmark JSON evidence files, or broaden `NumericProfile::is_batch_invariant()` without matching raw-logits proof.
-6. **Lean 4 pre-GPU verification:** New GPU kernels, buffer layouts, or block primitives include a machine-checked Lean 4 proof under `proofs/*.lean` (`0` errors, `0` warnings, `0` `sorry`).
+## Track A — Add a New Model (`L0` / `L1` ModelSpec, `< 45 min`, 0 PTX, 0 Lean 4)
 
-## Local Development & Verification
+If a model is composed of blocks we already support (GQA/MQA/MLA attention, GDN/KDA/Mamba-2 recurrent layers, Dense SwiGLU/GeGLU/ReLU², Routed/Shared MoE, Hyper-Connections, RoPE, RMSNorm), you do **not** need CUDA, PTX, or Lean 4.
 
-### Build and test
+### 3-Minute Quickstart (`Qwen3-0.6B` or any Hugging Face model)
 
 ```bash
-# Build the unified server binary (zero extra flags required)
-cargo build --release -p cocoon-serve
+# 1. Check your environment (binary, GPU, Python)
+python3 scripts/factory.py doctor
 
-# Optional Linux InfiniBand / RoCE v2 RDMA transport (requires libibverbs headers)
-cargo build --release -p cocoon-serve --features rdma
+# 2. Classify ANY Hugging Face repo in ~2 seconds (downloads ~20 KB of config metadata, 0 weights!)
+python3 scripts/factory.py inspect --hf-repo Qwen/Qwen3-0.6B
+# Or use the zero-Python native binary subcommand on a local model dir:
+# ./cocoon-serve inspect /path/to/model
 
-# Run all non-GPU unit tests with warnings denied
-RUSTFLAGS="-D warnings" cargo test --workspace --exclude cocoon-nv
+# 3. Scaffold a starter ModelSpec + PR checklist (for L1 models)
+python3 scripts/factory.py init --model-dir /path/to/model
 
-# Run full workspace tests (includes GPU tests when an NVIDIA GPU is present)
-RUSTFLAGS="-D warnings" cargo test --workspace
+# 4. Validate offline (schema, registry, export hygiene)
+python3 scripts/factory.py validate --offline
 
-# Run clippy checks
-cargo clippy --workspace --all-targets -- -A warnings -D clippy::correctness -D clippy::suspicious
+# 5. (Optional) Verify live on your own local GPU (never auto-rents cloud GPUs)
+python3 scripts/factory.py run --model-dir /path/to/model --target sm_120 --local-gpu 0 --bin ./target/release/cocoon-serve
+
+# 6. Generate your ready-to-open PR checklist
+python3 scripts/factory.py contribute --run-id <run_id>
 ```
 
-### PTX / GPU kernel changes
+> **Tip:** Factory run state defaults to `~/.cache/cocoon/factory_runs` (outside the git working tree) so your `git status` always stays clean.
 
-Before opening a PR that modifies PTX or CUDA launch code:
+---
 
-1. Verify offline assembly across all supported target architectures:
+## Track B — Add a New `L2` Block, PTX Kernel, or Hardware Backend
+
+For new `L2` primitives, PTX kernels under `crates/cocoon-nv/src/ptx*.rs`, or non-NVIDIA accelerator ports (`docs/public/PORTING_BACKENDS.md`):
+
+1. **Formalize before GPU execution (Lean 4):**
+   Copy [`proofs/TEMPLATE_block_safety.lean`](proofs/TEMPLATE_block_safety.lean) to `proofs/<your_block>_safety.lean`, instantiate your exact tile/SMEM/buffer bounds, and verify:
+   ```bash
+   python3 scripts/verify_lean4_pre_gpu.py
+   ```
+   (`0` errors, `0` warnings, `0` `sorry`, `0` `admit`, `0` custom `axiom`.)
+2. **Pre-silicon `ptxas` assembly (`0` spills):**
    ```bash
    python3 scripts/check_ptxas_all.py .
    python3 scripts/check_pdl_safety.py
    ```
-2. Verify `0` register spills (`0 bytes spill stores, 0 bytes spill loads`) with `ptxas -arch=<target> -v`.
-3. Include GPU unit test output (`COCOON_REQUIRE_GPU=1`) and `0-ULP` parity verification against the reference implementation.
+   Every PTX file must be strictly ASCII (`0x00..=0x7F`) with `0 bytes spill stores, 0 bytes spill loads`.
+3. **Never mutate frozen baseline files:**
+   Add new kernels in versioned files (`ptx_*_v2.rs` / `ptx_*_v3.rs`) so `python3 scripts/verify_frozen_hashes.py` stays green.
+4. **Porting AMD ROCm / Intel SYCL / Apple Metal:**
+   Implement `trait BlockDeviceBackend` in `crates/cocoon-core/src/lib.rs` (14 primitives with automatic fallback to `CpuBlockDeviceBackend`). See [`docs/public/PORTING_BACKENDS.md`](docs/public/PORTING_BACKENDS.md) and open a `[Backend Port]` issue to coordinate with maintainers.
 
-## Pull Request Checklist
+---
 
-- [ ] New behavior and security fixes include unit tests (failing before the fix, passing after).
-- [ ] `RUSTFLAGS="-D warnings" cargo check --workspace` passes with 0 warnings.
-- [ ] All relevant unit tests, Model Factory tests, and `python3 scripts/test_export_audit.py` pass.
-- [ ] No external crates added to any `Cargo.toml`.
-- [ ] Any unsupported API parameter returns HTTP `400 Bad Request` explicitly rather than being silently ignored.
-- [ ] Docs (`README.md`, `KNOWN_ISSUES.md`, `docs/public/FACTORY.md`, `docs/public/ARCHITECTURE.md`) updated if behavior or caveats changed.
+## Core Repository Invariants
+
+Every pull request must uphold these invariants:
+
+1. **Zero external Rust crates:** Every crate under `crates/*/Cargo.toml` may depend only on Rust `std` and sibling workspace crates (`workspace = true` or `path = ...`). CI enforces this fail-closed.
+2. **Pure Apache-2.0 licensing:** New workspace crates inherit `license.workspace = true` (`Apache-2.0`).
+3. **Zero leaks:** Never commit personal paths, private network IPs (use RFC 5737 documentation ranges `192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24` or loopback `127.0.0.1`/`::1`), tokens, or rented host IDs.
+4. **Determinism & numerical honesty:** Never weaken `0-ULP` batch-invariance checks, never edit verified benchmark JSON evidence files, and mark any unexecuted GPU check as `not_run`.
+
+---
+
+## Local Build & Verification
+
+```bash
+# Build unified server binary (zero extra flags)
+cargo build --release -p cocoon-serve
+
+# Non-GPU unit tests with warnings denied
+RUSTFLAGS="-D warnings" cargo test --workspace --exclude cocoon-nv
+
+# Clippy correctness & suspicious lints
+cargo clippy --workspace --all-targets -- -A warnings -D clippy::correctness -D clippy::suspicious
+
+# Factory, export audit, and support matrix sync
+python3 scripts/test_factory_inspect.py
+python3 scripts/test_export_audit.py
+python3 scripts/generate_support_matrix.py --check
+```
 
 ## License
 
-By contributing to Kvark Cocoon, you agree that your contributions will be licensed under the Apache License 2.0 (see [LICENSE](LICENSE)).
+By contributing, you agree that your contributions will be licensed under the Apache License 2.0 (see [LICENSE](LICENSE)).

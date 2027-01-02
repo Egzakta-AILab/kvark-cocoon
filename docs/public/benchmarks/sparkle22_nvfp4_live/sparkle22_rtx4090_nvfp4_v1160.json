@@ -1,0 +1,31 @@
+{
+  "schema": "sparkle22-nvfp4-rtx4090-v1160",
+  "gpu_smi": "NVIDIA GeForce RTX 4090, 610.57.04, 24564 MiB, 300.00 W, 450.00 W, 8.9",
+  "nvfp4_exact_mtp0": {
+    "boot_s": 37.06,
+    "boot_lines": [
+      "[cocoon-qwen4] Booted Qwen4/Sparkle-2.0 (NVFP4-g16, dense=ALL-NVFP4, prefill=2560, graphs=ON) in 17.83s | VRAM: 19.58 GiB | L=40 (30 GDN + 10 QSA) E=256 (top-8) | Experts: 10240 VRAM (100%) | PLE: RAM-FP8-GPU | MTP: OFF",
+      "[cocoon-qwen4] Paged-KV pool ready: max_batch=4 | max_seq=4096 | kv_blocks=512 (32768 tokens, 0.64 GiB) | decode_splits=16 | prefix_slots=4 | mtp_max_b=0 (snap_cap=0, logits_cap=8, qsa_tile_m=1024) | profile=attested | batch_invariant=true"
+    ],
+    "b1_mean_tok_s": 231.8,
+    "b4_agg_tok_s": 578.77,
+    "b4_tok_diffs": 0,
+    "b4_lp_diffs": 0,
+    "exact_0ulp_bi": true
+  },
+  "nvfp4_mtp3": {
+    "boot_s": 22.39,
+    "b1_mean_tok_s": 342.14,
+    "tok_diffs_vs_exact": 0,
+    "lp_diffs_vs_exact": 0,
+    "exact_0ulp": true
+  },
+  "nvfp4_dflash2": {
+    "boot_s": 20.04,
+    "b1_mean_tok_s": 493.88,
+    "b1_steady_512_tok_s": 388.95,
+    "tok_diffs_vs_exact": 0,
+    "lp_diffs_vs_exact": 0,
+    "exact_0ulp": true
+  }
+}

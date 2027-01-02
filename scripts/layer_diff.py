@@ -50,8 +50,12 @@ OP_EXECUTION_ORDER: dict[str, int] = {
     "attn_hc": 12,
     "qkv": 15,
     "attn": 20,
+    "attention": 20,
     "self_attn": 20,
     "linear_attn": 20,
+    "mixer": 20,
+    "ssm": 20,
+    "mamba": 20,
     "gdn": 20,
     "qsa": 20,
     "post_attn": 25,
@@ -63,6 +67,8 @@ OP_EXECUTION_ORDER: dict[str, int] = {
     "router": 35,
     "mlp": 40,
     "moe": 40,
+    "block_sparse_moe": 40,
+    "feed_forward": 40,
     "ffn": 40,
     "post_feedforward_layernorm": 45,
     "post_mlp": 50,
@@ -450,17 +456,25 @@ def capture_reference_hf(model_dir: str, ids_jsonl: str, out_dir: str, dtype_nam
 
         layers = getattr(backbone, "layers", [])
         for l_idx, layer in enumerate(layers):
+            hooked_ops: set[str] = set()
             for attr, op in (
                 ("input_layernorm", "input_norm"),
                 ("attn_norm", "input_norm"),
                 ("self_attn", "attn"),
+                ("attention", "attn"),
                 ("linear_attn", "attn"),
+                ("mixer", "attn"),
+                ("ssm", "attn"),
+                ("mamba", "attn"),
                 ("post_attention_layernorm", "post_attn_norm"),
                 ("mlp_norm", "post_attn_norm"),
                 ("mlp", "mlp"),
+                ("block_sparse_moe", "mlp"),
+                ("feed_forward", "mlp"),
             ):
-                if hasattr(layer, attr):
+                if op not in hooked_ops and hasattr(layer, attr):
                     hooks.append(getattr(layer, attr).register_forward_hook(make_hook(f"layer_{l_idx}.{op}")))
+                    hooked_ops.add(op)
             hooks.append(layer.register_forward_hook(make_hook(f"layer_{l_idx}")))
 
         if hasattr(backbone, "norm"):

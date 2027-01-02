@@ -2941,6 +2941,10 @@ fn parse_args() -> CliArgs {
                     hf_revision = Some(rev.to_string());
                 }
             }
+            "--version" | "-V" => {
+                println!("Kvark Cocoon v{}", env!("CARGO_PKG_VERSION"));
+                std::process::exit(0);
+            }
             "--help" | "-h" => {
                 print_usage();
                 std::process::exit(0);
@@ -7323,10 +7327,24 @@ fn run_eval_gen_logits_sha(
 pub fn run_main(edition: &str, hooks: &dyn ServeHooks) {
     let raw_args: Vec<String> = env::args().collect();
     if let Some(sub) = raw_args.get(1).map(|s| s.as_str()) {
+        if matches!(sub, "--version" | "-V" | "version") {
+            println!("{edition}");
+            std::process::exit(0);
+        }
         if matches!(sub, "doctor" | "--doctor" | "setup" | "--setup") {
             let json_mode = raw_args.iter().skip(2).any(|a| a == "--json");
             let setup_mode = matches!(sub, "setup" | "--setup");
             let rc = doctor::run_doctor(edition, json_mode, setup_mode);
+            std::process::exit(rc);
+        }
+        if matches!(sub, "inspect" | "--inspect") {
+            let json_mode = raw_args.iter().skip(2).any(|a| a == "--json");
+            let target = raw_args
+                .iter()
+                .skip(2)
+                .find(|a| !a.starts_with('-'))
+                .map(|s| s.as_str());
+            let rc = doctor::run_inspect(edition, target, json_mode);
             std::process::exit(rc);
         }
     }

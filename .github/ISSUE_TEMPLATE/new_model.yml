@@ -1,0 +1,46 @@
+name: Request or Onboard New Model
+description: Request support for a Hugging Face or GGUF model, or start a Track A / Track B Model Factory onboarding.
+title: "[Model]: <org/model-name>"
+labels: ["model-factory", "enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use `python3 scripts/factory.py inspect --hf-repo <org/model>` (downloads ~20 KB of metadata only, zero weights) or `cocoon-serve inspect <model-dir>` to see whether the model is **L0** (works today), **L1** (<45 min ModelSpec), **L2** (1 new block), or **L3**.
+  - type: input
+    id: hf_repo
+    attributes:
+      label: Hugging Face Repo or GGUF URL
+      placeholder: "org/model-name"
+    validations:
+      required: true
+  - type: dropdown
+    id: level
+    attributes:
+      label: Factory Classification (`factory.py inspect`)
+      options:
+        - "L0 — Known family (verify / benchmark)"
+        - "L1 — New combination of existing blocks (ModelSpec only)"
+        - "L2 — Needs 1 new block primitive"
+        - "L3 — Needs new kernel or weight format"
+        - "Not yet inspected"
+    validations:
+      required: true
+  - type: textarea
+    id: inspect_output
+    attributes:
+      label: Output of `factory.py inspect` (optional)
+      description: Paste JSON or key fields (`level`, `missing`, `architecture`, `vram_estimate_mib`).
+      render: json
+  - type: input
+    id: target_gpu
+    attributes:
+      label: Target GPU(s)
+      placeholder: "e.g., RTX 5070 8 GB, RTX 3090 24 GB, RTX 5090 32 GB, H200"
+  - type: checkboxes
+    id: willing
+    attributes:
+      label: Community Collaboration
+      options:
+        - label: I have local GPU hardware and can run `scripts/factory.py run --local-gpu 0` to verify weights.
+        - label: I would like to submit a Track A (`L1`) or Track B (`L2`) PR myself.

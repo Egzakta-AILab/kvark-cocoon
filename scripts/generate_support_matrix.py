@@ -187,28 +187,29 @@ def collect_e0_cells() -> dict[tuple[str, str], dict]:
             if cell["state"] == "Not attempted":
                 cell["state"] = "Benchmarked"
 
-    # 3. Live 6-card Kvark-Sparkle-2.2-35B-A3B-GGUF H2H sweep JSONs
-    s22_dir = BENCH_DIR / "sparkle22_gguf_live"
-    if s22_dir.is_dir():
-        for bf in sorted(s22_dir.glob("sparkle22_*.json")):
-            if "llamacpp_h2h" in bf.name:
-                continue
-            try:
-                doc = json.loads(bf.read_text(encoding="utf-8"))
-            except Exception:
-                continue
-            tel = doc.get("telemetry") if isinstance(doc.get("telemetry"), dict) else {}
-            gpu_str = str(tel.get("gpu_name") or tel.get("gpu_model") or "")
-            mod = canonical_model("Kvark-Sparkle-2.2-35B-A3B", bf.name)
-            fam = canonical_gpu_family(gpu_str, "", bf.name)
-            if not mod or not fam or (mod, fam) not in cells:
-                continue
-            rel = bf.relative_to(REPO).as_posix()
-            cell = cells[(mod, fam)]
-            if rel not in cell["benchmarks"]:
-                cell["benchmarks"].append(rel)
-            if cell["state"] == "Not attempted":
-                cell["state"] = "Benchmarked"
+    # 3. Live 6-card Kvark-Sparkle-2.2-35B-A3B GGUF & NVFP4 verification JSONs
+    for sub_name in ("sparkle22_gguf_live", "sparkle22_nvfp4_live"):
+        s22_dir = BENCH_DIR / sub_name
+        if s22_dir.is_dir():
+            for bf in sorted(s22_dir.glob("sparkle22_*.json")):
+                if "llamacpp_h2h" in bf.name or "quant_report" in bf.name:
+                    continue
+                try:
+                    doc = json.loads(bf.read_text(encoding="utf-8"))
+                except Exception:
+                    continue
+                tel = doc.get("telemetry") if isinstance(doc.get("telemetry"), dict) else {}
+                gpu_str = str(tel.get("gpu_name") or tel.get("gpu_model") or doc.get("gpu_smi") or "")
+                mod = canonical_model("Kvark-Sparkle-2.2-35B-A3B", bf.name)
+                fam = canonical_gpu_family(gpu_str, "", bf.name)
+                if not mod or not fam or (mod, fam) not in cells:
+                    continue
+                rel = bf.relative_to(REPO).as_posix()
+                cell = cells[(mod, fam)]
+                if rel not in cell["benchmarks"]:
+                    cell["benchmarks"].append(rel)
+                if cell["state"] == "Not attempted":
+                    cell["state"] = "Benchmarked"
 
     # 4. Wave 5A live cloud BlockEngine & Svila verification JSONs
     w5a_dir = BENCH_DIR / "wave5a_live"

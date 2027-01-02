@@ -35,7 +35,7 @@ scan_globs = [
 forbidden_literals = [
   "LM Tek Hive",
   "lmtek-hive",
-  "marolinik/lmtek-hive",
+  "LM-TEK/lmtek-hive",
   "lmtek_hive_banner.png",
 ]
 

@@ -5,8 +5,7 @@
 id = "lmtek-hive"
 product_name = "LM Tek Hive"
 organization = "LM Tek"
-public_repo = "marolinik/lmtek-hive"
-lab_repo = "marolinik/lmtek-hive-lab"
+public_repo = "LM-TEK/lmtek-hive"
 binary_prefix = "hive"
 env_prefix = "HIVE_"
 banner_asset = "docs/public/assets/lmtek_hive_banner.png"
@@ -59,8 +58,8 @@ allowlist_regexes = [
   'cocoon-(?:record|anchor|evidence|evidence-sig|gates|dek-slot|subject-ref)/[0-9]+',
   'crates/cocoon-[a-z0-9_-]+',
   '-p\s+cocoon-[a-z0-9_-]+',
-  '`cocoon-(?:format|grammar|tok|engine|nv|spec|core|actor|uni|batch|ep|serve-core|serve|verify|rashomon|horizon-calib|pack|bench)`(?:\s+(?:crate|workspace|library))?',
-  '\bcocoon-(?:format|grammar|tok|engine|nv|spec|core|actor|uni|batch|ep|serve-core)\b',
+  '`cocoon-(?:format|grammar|tok|engine|nv|amd|spec|core|actor|uni|batch|ep|serve-core|serve|verify|rashomon|horizon-calib|pack|bench)`(?:\s+(?:crate|workspace|library))?',
+  '\bcocoon-(?:format|grammar|tok|engine|nv|amd|spec|core|actor|uni|batch|ep|serve-core)\b',
   '\bcocoon_(?:ent|enterprise|core|attested|release_p256|sparkle|gemma4|inkling2|mental_model)[A-Za-z0-9_.-]*',
   '--cocoon-dir',
   '\bCOCOON_[A-Z0-9_*]+',

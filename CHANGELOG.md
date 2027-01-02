@@ -4,7 +4,25 @@ All notable releases of Kvark Cocoon.
 
 ## [Unreleased]
 
-## [1.0.0] - 2027-01-02
+## [1.1.0] - 2027-01-02
+
+### Added
+- **`Kvark-Sparkle-2.2-35B-A3B-NVFP4` Quantizer & Live 4-GPU Verification (`scripts/quantize_sparkle22_nvfp4.py`, `proofs/sparkle22_nvfp4_quant_safety.lean`, `docs/public/benchmarks/sparkle22_nvfp4_live/`, [BENCHMARKS.md §12.1](docs/public/BENCHMARKS.md#121-kvark-sparkle-22-35b-a3b-nvfp4-mse-optimal-nvfp4-g16--fp8-ple-100-0-ulp-across-4-gpu-classes)):**
+  - Apache-2.0 MSE-optimal NVFP4-g16 (`alpha` grid search, `+15.44%` MSE vs RTN) + `128` FP8 PLE shard quantizer (`43.643 GiB` disk, `19.58–21.22 GiB` VRAM, `C2-500` vs official FP8 = **`94.2%` Top-1 / `100.0%` Top-5, `KL = 0.1144`**).
+  - Live `100% 0-ULP` (`0` token diffs, `0` logprob diffs across `Exact`, `MTP-3`, `DFlash2`, and `B=4`/`B=8`) verified across **4 GPU classes**: `RTX 5070 Laptop 8 GB` (Windows 11, `6.55 GiB` VRAM: `20.67` Exact / `40.62` `B=4` / **`45.31 tok/s`** `512`-tok steady `DFlash2`, **`5.1×–6.7×`** vs GGUF), `RTX 4090 24 GB` (`300 W` cap, **100% Full-VRAM `19.58 GiB`**: `231.80` / `342.14` / **`493.88 tok/s`**, `578.77` `B=4`), `RTX 5090 32 GB` (`480 W` cap: `331.81` / `514.87` / **`724.63 tok/s`**, `1,476.24` Exact `B=8`, **`1,615.57 tok/s`** `DFlash2` `B=8`), and `RTX PRO 6000 S 96 GB` (`300 W` cap: `270.70` / `423.61` / **`542.44 tok/s`**, `1,090.67` `B=8`).
+- **Multi-Token Batched `ptx_qwen4_gguf_v3.rs` + `ptx_ent_mtp_v2.rs` & 24 GB Main-First Host-Mapped `blk.40` (`proofs/sprint2_beat_basalt_strata_safety.lean`, `0` spills, `0` frozen-baseline mutations):**
+  - Additive multi-token `M=2..8` batched `Q8_0_SOA` GEMM kernels (`ptx_qwen4_gguf_v3.rs`) + persistent batched MTP helper (`ptx_ent_mtp_v2.rs`) delivering same-GPU `RTX 5090` A/B speedups (`Exact B=4` `449.87 -> 504.24` `+12.1%`, `MTP-3 B=1` `304.69 -> 320.84` `+5.3%`, `MTP-3 B=4` `477.91 -> 556.31` `+16.4%`, `8/8 0-ULP` across all 3 modes) and **`3/3` byte-identical `sm_120` SHA-256** between Windows 11 `8 GB` Laptop (3-Tier NVMe) and Linux `RTX 5090` (Full-VRAM) on `UD-Q4_K_XL` (`Exact` & `MTP-3`).
+  - Host-mapped `blk.40` + `480 MiB` tight reserve on `24 GB` GGUF (`RTX 3090` `MTP-3` `75.62 -> 100.20 tok/s` `+32.5%`, `4090` residency `10,109/10,240`, `3/3` & `4/4` `0-ULP`).
+- **Community Backend Porting HAL & Zero-Friction Model Factory UX (`crates/cocoon-core/src/lib.rs`, `docs/public/PORTING_BACKENDS.md`, `proofs/TEMPLATE_block_safety.lean`, `CONTRIBUTING.md`, `scripts/factory.py`, `crates/cocoon-serve/src/main.rs`, `.github/workflows/ci.yml`):**
+  - Added 14-primitive `trait BlockDeviceBackend` + exact `f64`-accumulated `CpuBlockDeviceBackend` reference implementation and full porting guide for AMD ROCm (`cocoon-amd`), Apple Metal (`cocoon-uni`), and Intel SYCL contributors.
+  - Added `python3 scripts/factory.py inspect --hf-repo <org/model>`, `doctor`, `init`, `validate --offline`, `contribute`, native zero-Python `cocoon-serve inspect <model-dir>`, community GitHub PR/Backend-Port templates, and an automated **Lean 4 formal verification CI job** (`54/54` proofs).
+- **Official Public Organization Repository Migration (`Egzakta-AILab/kvark-cocoon`):** Migrated the canonical public Kvark Cocoon repository to `https://github.com/Egzakta-AILab/kvark-cocoon` and added fail-closed personal-namespace regression guards across `brands/*.toml`.
+
+### Fixed
+- **Disjoint `h_batch_pinned` DMA Offset (`crates/cocoon-engine/src/qwen4.rs`):** Moved the batched verify DMA staging slice to disjoint offset `1_048_576`, closing `RTX 5090` `UD-Q6_K_XL` `DFlash2` `63 -> 0` logprob diffs (`3/3 0/0` vs Exact, `4/4 0-ULP`, `344.04` `B=1` / `446.50` `B=4`).
+- **Live Verification of Hopper `sm_90` GGUF P0 Fix (`docs/public/benchmarks/sparkle22_gguf_live/sparkle22_h200_{q4,q8}_v1160.json`):** Confirmed `3/3` (`0/0` diffs) `DFlash2 == Exact` on `H200 NVL` for both `UD-Q4_K_XL` (`351.37 tok/s`) and `Q8_0` (`382.95 tok/s`) plus `Q8_0` `DFlash2` `B=4` `0/4 -> 4/4` `0-ULP` (`518.48 tok/s`). *(See `KNOWN_ISSUES.md` for the `H200` `B=8` `v1.16.0` driver `620.70.10` caveat.)*
+
+## [1.15.0] - 2027-01-02
 
 ### Added
 - **Permanent 1:1 Dual-Brand Public Parity (`parity-manifest.json`, `scripts/verify_public_parity.py`, `scripts/stage_public_export.py --render-brand`, `brands/*.toml`):** Enforces 100% 1:1 byte-identical Rust/PTX kernels, 51 Lean 4 proofs, Model Factory `B1–B6d` + `ShardedBlockEngine`, Svila `B>1`, Wave 2 Blackwell, E1 4-card & DGX Spark, Wave-12g 8x multi-GPU, and 6/6 `Kvark-Sparkle-2.2-35B-A3B-GGUF` evidence across paired dual-brand public editions, backed by fail-closed byte-level parity verification and a transparent Ecosystem & 1:1 Edition Note.

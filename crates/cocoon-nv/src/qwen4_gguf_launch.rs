@@ -99,6 +99,11 @@ pub struct Qwen4GgufKernelHandles {
     pub fn_q4_gguf_hc_down_inj_post_v2: Option<CuFunction>,
     pub fn_q4_gguf_hc_up_gate_mix_v2: Option<CuFunction>,
     pub fn_q4_gguf_shared_gu_swiglu_v2: Option<CuFunction>,
+    // v3 Full-K SMEM preload + 4x pipelined DRAM + 128-bit Q4_K fused gate+up / row0+row1 MoE
+    pub fn_q4_gguf_gemm_q8_0_soa_m1_v3: Option<CuFunction>,
+    pub fn_q4_gguf_gemm_q8_0_soa_m4_v3: Option<CuFunction>,
+    pub fn_q4_gguf_moe_up_swiglu_v3_q4k: Option<CuFunction>,
+    pub fn_q4_gguf_moe_down_reduce_v3_q4k: Option<CuFunction>,
     pub(crate) v2_scratch: OnceLock<GgufV2Scratch>,
 }
 
@@ -107,6 +112,7 @@ impl Qwen4GgufKernelHandles {
         drv: &CudaDriver,
         mod_gguf: Option<CuModule>,
         mod_gguf_v2: Option<CuModule>,
+        mod_gguf_v3: Option<CuModule>,
     ) -> Result<Self, BackendError> {
         let mut h = Self::default();
         if let Some(m) = mod_gguf {
@@ -139,6 +145,16 @@ impl Qwen4GgufKernelHandles {
                 Some(drv.get_function(m2, "q4_gguf_hc_up_gate_mix_q8_0_soa_f32")?);
             h.fn_q4_gguf_shared_gu_swiglu_v2 =
                 Some(drv.get_function(m2, "q4_gguf_shared_gu_swiglu_q8_0_soa_f32")?);
+        }
+        if let Some(m3) = mod_gguf_v3 {
+            h.fn_q4_gguf_gemm_q8_0_soa_m1_v3 =
+                drv.get_function(m3, "q4_gguf_gemm_q8_0_soa_m1_v3_dp4a_f32").ok();
+            h.fn_q4_gguf_gemm_q8_0_soa_m4_v3 =
+                drv.get_function(m3, "q4_gguf_gemm_q8_0_soa_m4_v3_dp4a_f32").ok();
+            h.fn_q4_gguf_moe_up_swiglu_v3_q4k =
+                drv.get_function(m3, "q4_gguf_moe_up_swiglu_v3_q4k_f32").ok();
+            h.fn_q4_gguf_moe_down_reduce_v3_q4k =
+                drv.get_function(m3, "q4_gguf_moe_down_reduce_v3_q4k_f32").ok();
         }
         Ok(h)
     }
@@ -575,8 +591,16 @@ impl CocoonNvBackend {
             let gemm_acc = if sk > 1 { 0u32 } else { u32::from(accum) };
 
             if ty == 8 {
+                let k_per_split = k / sk;
                 if take == 1 {
-                    let f = self.q4_gguf.fn_q4_gguf_gemm_q8_0_soa_m1.ok_or_else(|| {
+                    let f = if k_per_split <= 4096 && k_per_split % 512 == 0 {
+                        self.q4_gguf
+                            .fn_q4_gguf_gemm_q8_0_soa_m1_v3
+                            .or(self.q4_gguf.fn_q4_gguf_gemm_q8_0_soa_m1)
+                    } else {
+                        self.q4_gguf.fn_q4_gguf_gemm_q8_0_soa_m1
+                    }
+                    .ok_or_else(|| {
                         BackendError::Unavailable("q4_gguf_gemm_q8_0_soa_m1_dp4a_f32 unavailable".into())
                     })?;
                     let mut p_qx = sc.d_qx;
@@ -611,7 +635,14 @@ impl CocoonNvBackend {
                         )?;
                     }
                 } else {
-                    let f = self.q4_gguf.fn_q4_gguf_gemm_q8_0_soa_m4.ok_or_else(|| {
+                    let f = if k_per_split <= 2048 && k_per_split % 512 == 0 {
+                        self.q4_gguf
+                            .fn_q4_gguf_gemm_q8_0_soa_m4_v3
+                            .or(self.q4_gguf.fn_q4_gguf_gemm_q8_0_soa_m4)
+                    } else {
+                        self.q4_gguf.fn_q4_gguf_gemm_q8_0_soa_m4
+                    }
+                    .ok_or_else(|| {
                         BackendError::Unavailable("q4_gguf_gemm_q8_0_soa_m4_dp4a_f32 unavailable".into())
                     })?;
                     let mut p_qx = sc.d_qx;
@@ -768,6 +799,37 @@ impl CocoonNvBackend {
             let mut p_stride = stride;
             let mut p_og = off_gate;
             let mut p_ou = off_up;
+            if ty_gate == 12 && ty_up == 12 {
+                if let Some(f3) = self.q4_gguf.fn_q4_gguf_moe_up_swiglu_v3_q4k {
+                    let mut params3 = [
+                        &mut p_qx as *mut _ as *mut c_void,
+                        &mut p_mt as *mut _ as *mut c_void,
+                        &mut p_slab as *mut _ as *mut c_void,
+                        &mut p_ptrs as *mut _ as *mut c_void,
+                        &mut p_eids as *mut _ as *mut c_void,
+                        &mut p_act as *mut _ as *mut c_void,
+                        &mut p_m as *mut _ as *mut c_void,
+                        &mut p_h as *mut _ as *mut c_void,
+                        &mut p_i as *mut _ as *mut c_void,
+                        &mut p_k as *mut _ as *mut c_void,
+                        &mut p_stride as *mut _ as *mut c_void,
+                        &mut p_og as *mut _ as *mut c_void,
+                        &mut p_ou as *mut _ as *mut c_void,
+                    ];
+                    unsafe {
+                        self.drv.launch_2d_on_stream(
+                            f3,
+                            i_dim.div_ceil(4),
+                            take * top_k,
+                            128,
+                            stream,
+                            &mut params3,
+                        )?;
+                    }
+                    off += take;
+                    continue;
+                }
+            }
             let mut p_tg = ty_gate;
             let mut p_tu = ty_up;
             let mut params = [
@@ -866,6 +928,39 @@ impl CocoonNvBackend {
             let mut p_k = top_k;
             let mut p_stride = stride;
             let mut p_od = off_down;
+            if ty_down == 12 {
+                if let Some(f3) = self.q4_gguf.fn_q4_gguf_moe_down_reduce_v3_q4k {
+                    let mut p_acc3 = u32::from(accum);
+                    let mut params3 = [
+                        &mut p_qx as *mut _ as *mut c_void,
+                        &mut p_mt as *mut _ as *mut c_void,
+                        &mut p_slab as *mut _ as *mut c_void,
+                        &mut p_ptrs as *mut _ as *mut c_void,
+                        &mut p_eids as *mut _ as *mut c_void,
+                        &mut p_wts as *mut _ as *mut c_void,
+                        &mut p_out as *mut _ as *mut c_void,
+                        &mut p_m as *mut _ as *mut c_void,
+                        &mut p_h as *mut _ as *mut c_void,
+                        &mut p_i as *mut _ as *mut c_void,
+                        &mut p_k as *mut _ as *mut c_void,
+                        &mut p_stride as *mut _ as *mut c_void,
+                        &mut p_od as *mut _ as *mut c_void,
+                        &mut p_acc3 as *mut _ as *mut c_void,
+                    ];
+                    unsafe {
+                        self.drv.launch_2d_on_stream(
+                            f3,
+                            h.div_ceil(2),
+                            take,
+                            256,
+                            stream,
+                            &mut params3,
+                        )?;
+                    }
+                    off += take;
+                    continue;
+                }
+            }
             let mut p_td = ty_down;
             let mut p_acc = u32::from(accum);
             let mut params = [

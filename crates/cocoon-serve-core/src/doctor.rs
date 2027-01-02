@@ -589,6 +589,166 @@ pub fn run_doctor(edition: &str, json_mode: bool, setup_mode: bool) -> i32 {
     if rep.gpus.is_empty() { 1 } else { 0 }
 }
 
+/// Inspect a local model directory, `.gguf`, or `.ccn` file natively (zero Python required)
+/// and report its Model Factory classification (`L0` / `L1` / `L3`), detected family, and
+/// recommended launch path.
+pub fn inspect_model_path(target: &std::path::Path) -> (i32, String, String) {
+    use cocoon_engine::model_registry::detect_model_family;
+    use cocoon_format::json::parse_json;
+
+    if !target.exists() {
+        let msg = format!("path does not exist: {}", target.display());
+        let j = format!(
+            "{{\n  \"schema\": \"cocoon-native-inspect/1\",\n  \"ok\": false,\n  \"error\": {}\n}}",
+            escape_json_str(&msg)
+        );
+        return (2, j, format!("ERROR: {msg}"));
+    }
+
+    let is_gguf = target.is_file()
+        && target
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("gguf"));
+    let is_ccn = target.is_file()
+        && target
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("ccn"));
+
+    let mut total_bytes: u64 = 0;
+    if target.is_file() {
+        total_bytes = target.metadata().map(|m| m.len()).unwrap_or(0);
+    } else if let Ok(rd) = std::fs::read_dir(target) {
+        for ent in rd.flatten() {
+            if let Ok(md) = ent.metadata() {
+                if md.is_file() {
+                    total_bytes = total_bytes.saturating_add(md.len());
+                }
+            }
+        }
+    }
+
+    let mut model_type = String::new();
+    let mut num_layers: Option<u64> = None;
+    let mut hidden_size: Option<u64> = None;
+    let mut num_experts: Option<u64> = None;
+    if target.is_dir() {
+        for rel in ["config.json", "backbone/config.json", "params.json"] {
+            let p = target.join(rel);
+            if let Ok(txt) = std::fs::read_to_string(&p) {
+                if let Ok(root) = parse_json(&txt) {
+                    let tc = root.get("text_config").unwrap_or(&root);
+                    if let Some(mt) = tc
+                        .get("model_type")
+                        .or_else(|| root.get("model_type"))
+                        .and_then(|v| v.as_str())
+                    {
+                        model_type = mt.to_string();
+                    }
+                    num_layers = tc
+                        .get("num_hidden_layers")
+                        .or_else(|| root.get("n_layers"))
+                        .and_then(|v| v.as_u64());
+                    hidden_size = tc
+                        .get("hidden_size")
+                        .or_else(|| root.get("dim"))
+                        .and_then(|v| v.as_u64());
+                    num_experts = tc
+                        .get("num_experts")
+                        .or_else(|| tc.get("n_routed_experts"))
+                        .and_then(|v| v.as_u64());
+                }
+                break;
+            }
+        }
+    }
+
+    let (level, family, engine, notes, rc) = match detect_model_family(target) {
+        Ok(fid) => (
+            "L0",
+            fid.as_registry_id().to_string(),
+            fid.engine_variant().to_string(),
+            if is_gguf {
+                "Native single-file GGUF with embedded tokenizer & tiered VRAM/RAM/NVMe execution."
+            } else if is_ccn {
+                "Native .ccn archive supported directly."
+            } else {
+                "Registered model family ready to boot with zero code changes."
+            }
+            .to_string(),
+            0,
+        ),
+        Err(reason) => {
+            let looks_standard_l1 = !model_type.is_empty()
+                && num_layers.is_some()
+                && hidden_size.is_some()
+                && matches!(
+                    model_type.to_ascii_lowercase().as_str(),
+                    "llama" | "mistral" | "qwen2" | "qwen3" | "qwen3_moe" | "gemma2" | "gemma3" | "phi3" | "deepseek_v2" | "deepseek_v3" | "mixtral"
+                );
+            if looks_standard_l1 {
+                (
+                    "L1",
+                    "block_spec".to_string(),
+                    "BlockEngine".to_string(),
+                    format!("Unregistered standard architecture '{model_type}'; onboard in <45 min via `python3 scripts/factory.py init --model-dir ...`."),
+                    0,
+                )
+            } else {
+                (
+                    "L3",
+                    "unregistered".to_string(),
+                    "none".to_string(),
+                    format!("{reason} (run `python3 scripts/factory.py inspect --model-dir ...` for full block breakdown)"),
+                    1,
+                )
+            }
+        }
+    };
+
+    let size_gib = (total_bytes as f64) / (1024.0 * 1024.0 * 1024.0);
+    let json = format!(
+        "{{\n  \"schema\": \"cocoon-native-inspect/1\",\n  \"ok\": {},\n  \"path\": {},\n  \"level\": {},\n  \"family\": {},\n  \"engine\": {},\n  \"model_type\": {},\n  \"total_bytes\": {},\n  \"total_gib\": {:.3},\n  \"num_layers\": {},\n  \"hidden_size\": {},\n  \"num_experts\": {},\n  \"notes\": {}\n}}",
+        rc == 0,
+        escape_json_str(&target.display().to_string()),
+        escape_json_str(level),
+        escape_json_str(&family),
+        escape_json_str(&engine),
+        escape_json_str(&model_type),
+        total_bytes,
+        size_gib,
+        num_layers.map(|v| v.to_string()).unwrap_or_else(|| "null".into()),
+        hidden_size.map(|v| v.to_string()).unwrap_or_else(|| "null".into()),
+        num_experts.map(|v| v.to_string()).unwrap_or_else(|| "null".into()),
+        escape_json_str(&notes),
+    );
+    let human = format!(
+        "Model Inspect ({})\n  Level:   {}\n  Family:  {} (engine: {})\n  Size:    {:.2} GiB\n  Notes:   {}",
+        target.display(),
+        level,
+        family,
+        engine,
+        size_gib,
+        notes
+    );
+    (rc, json, human)
+}
+
+pub fn run_inspect(edition: &str, target: Option<&str>, json_mode: bool) -> i32 {
+    let Some(raw) = target else {
+        eprintln!("Usage: inspect <model-dir|model.gguf|model.ccn> [--json]");
+        return 2;
+    };
+    let (rc, json, human) = inspect_model_path(std::path::Path::new(raw));
+    if json_mode {
+        println!("{json}");
+    } else {
+        println!("[{edition}] {human}");
+    }
+    rc
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -694,5 +854,47 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn native_inspect_classifies_l0_l1_and_missing_paths() {
+        let (rc_miss, j_miss, _) = inspect_model_path(std::path::Path::new("/nonexistent/cocoon_model_xyz"));
+        assert_eq!(rc_miss, 2);
+        assert!(parse_json(&j_miss).is_ok());
+
+        let tmp = std::env::temp_dir().join(format!("cocoon_inspect_test_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(&tmp).unwrap();
+        std::fs::write(
+            tmp.join("config.json"),
+            r#"{"model_type":"qwen3","num_hidden_layers":28,"hidden_size":1024}"#,
+        )
+        .unwrap();
+        let (rc_l1, j_l1, _) = inspect_model_path(&tmp);
+        assert_eq!(rc_l1, 0);
+        let parsed = parse_json(&j_l1).expect("valid inspect JSON");
+        assert_eq!(parsed.get("level").and_then(|v| v.as_str()), Some("L1"));
+        assert_eq!(parsed.get("model_type").and_then(|v| v.as_str()), Some("qwen3"));
+
+        let gguf = tmp.join("truncated.gguf");
+        std::fs::write(&gguf, b"GGUF").unwrap();
+        let (rc_gguf, j_gguf, _) = inspect_model_path(&gguf);
+        assert_eq!(rc_gguf, 1); // fail-closed on invalid/truncated GGUF header
+        assert!(parse_json(&j_gguf).is_ok());
+
+        let l0_dir = tmp.join("gemma4_l0");
+        std::fs::create_dir_all(&l0_dir).unwrap();
+        std::fs::write(
+            l0_dir.join("config.json"),
+            r#"{"model_type":"gemma4","num_hidden_layers":60,"hidden_size":5376}"#,
+        )
+        .unwrap();
+        let (rc_l0, j_l0, _) = inspect_model_path(&l0_dir);
+        assert_eq!(rc_l0, 0);
+        let pl0 = parse_json(&j_l0).expect("valid l0 inspect JSON");
+        assert_eq!(pl0.get("level").and_then(|v| v.as_str()), Some("L0"));
+        assert_eq!(pl0.get("family").and_then(|v| v.as_str()), Some("gemma4"));
+
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }

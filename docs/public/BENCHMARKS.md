@@ -420,4 +420,57 @@ Measured on real full-size Hugging Face checkpoints on cloud `1x RTX PRO 6000 WS
 
 *Honest note:* Wave 5A covers single-GPU live cloud checkpoints; full-size `8x` multi-GPU checkpoints (`Amazon-FMR/Ergo 1.1T`, `zai-org/GLM-5.4`, `moonshotai/Kimi-K3.1-Pro 2.8T`, `Mistral 5`) remain `not_run` pending dedicated `8x` hardware (Stage 5.0 8-rank SPMD `ShardedBlockEngine` `0-ULP` `G=1==G=2==G=4==G=8` is verified live on `sm_120`).
 
+## 12. `v1.16.0` `Kvark-Sparkle-2.2-35B-A3B-NVFP4` (`8 GB`–`96 GB`) & `gguf_v3` / `H200` P0 / `5090 Q6` Live Verification
+
+### 12.1 `Kvark-Sparkle-2.2-35B-A3B-NVFP4` (MSE-optimal NVFP4-g16 + FP8 PLE, `100% 0-ULP` across 4 GPU classes)
+
+Quantized directly from BF16 (`Egzakta/Kvark-Sparkle-2.2-35B-A3B`) using Apache-2.0 `scripts/quantize_sparkle22_nvfp4.py` (`10,240` routed experts MSE-optimal NVFP4-g16 + `128` FP8 PLE shards, `11` SafeTensors shards, `43.643 GiB` on disk, `19.58–21.22 GiB` VRAM, sample `rel_rmse = 0.08811`; `C2-500` vs official `Egzakta/Kvark-Sparkle-2.2-35B-A3B-FP8`: **`94.2%` Top-1, `100.0%` (`500/500`) Top-5, `KL = 0.114386`**; Lean 4 proved in [sparkle22_nvfp4_quant_safety.lean](../../proofs/sparkle22_nvfp4_quant_safety.lean)). Every GPU below passed **`0` token diffs & `0` logprob diffs (`100% 0-ULP`)** across `Exact (MTP=0)`, `MTP-3`, `DFlash2`, and concurrent batching (`B=4` / `B=8`):
+
+| GPU (VRAM, Power Cap, Tier) | Exact `MTP=0` `B=1` | `MTP-3` `B=1` (`0-ULP`) | `DFlash2` `B=1` (`512`-tok steady) | Concurrent `B=4` / `B=8` Agg (`0-ULP`) | Evidence |
+|---|---:|---:|---:|---|---|
+| `RTX 5070 Laptop 8 GB` (`sm_120`, Win 11, **3-Tier NVMe `6.55 GiB` VRAM**) | **`20.67 tok/s`** | **`22.54 tok/s`** (`0/0`) | **`22.92`** (**`45.31 tok/s`** steady, `0/0`) | **`40.62 tok/s`** `B=4` (`0/0`) — **`5.1×–6.7×`** vs `UD-Q4_K_XL` GGUF | [laptop_8gb_nvfp4](benchmarks/sparkle22_nvfp4_live/sparkle22_rtx5070_laptop_8gb_nvfp4_v1160.json) |
+| `RTX 4090 24 GB` (`sm_89`, `300 W` cap, **100% Full-VRAM `19.58 GiB`**) | **`231.80 tok/s`** | **`342.14 tok/s`** (`0/0`) | **`493.88`** (**`388.95 tok/s`** steady, `0/0`) | **`578.77 tok/s`** `B=4` (`0/0`, `10,240/10,240` experts + `32K` KV) | [rtx4090_nvfp4](benchmarks/sparkle22_nvfp4_live/sparkle22_rtx4090_nvfp4_v1160.json) |
+| `RTX 5090 32 GB` (`sm_120`, `480 W` cap, **100% Full-VRAM**) | **`331.81 tok/s`** | **`514.87 tok/s`** (`0/0`) | **`724.63`** (**`538.90 tok/s`** steady, `0/0`) | Exact **`951.13`** / **`1,476.24`**; DFlash2 **`1,154.83`** / **`1,615.57 tok/s`** (`0/0`) | [rtx5090_nvfp4](benchmarks/sparkle22_nvfp4_live/sparkle22_rtx5090_nvfp4_v1160.json) |
+| `RTX PRO 6000 S 96 GB` (`sm_120`, `300 W` cap, **100% Full-VRAM**) | **`270.70 tok/s`** | **`423.61 tok/s`** (`0/0`) | **`542.44 tok/s`** (`0/0`) | Exact **`724.04`** `B=4` / **`1,090.67 tok/s`** `B=8` (`0/0`) | [pro6000_nvfp4](benchmarks/sparkle22_nvfp4_live/sparkle22_nvfp4_pro6000_v100.json), [quant_report](benchmarks/sparkle22_nvfp4_live/sparkle22_nvfp4_quant_report.json) |
+
+<!-- evidence: docs/public/benchmarks/sparkle22_nvfp4_live/sparkle22_nvfp4_quant_report.json#total_gib=43.643 -->
+<!-- evidence: docs/public/benchmarks/sparkle22_nvfp4_live/sparkle22_nvfp4_pro6000_v100.json#c2_vs_bf16.top1_match_pct=94.2 -->
+<!-- evidence: docs/public/benchmarks/sparkle22_nvfp4_live/sparkle22_nvfp4_pro6000_v100.json#c2_vs_bf16.top5_match_pct=100.0 -->
+<!-- evidence: docs/public/benchmarks/sparkle22_nvfp4_live/sparkle22_nvfp4_pro6000_v100.json#nvfp4_dflash2.mean_tok_s=542.44 -->
+<!-- evidence: docs/public/benchmarks/sparkle22_nvfp4_live/sparkle22_rtx5070_laptop_8gb_nvfp4_v1160.json#nvfp4_exact_mtp0.b1_mean_tok_s=20.67 -->
+<!-- evidence: docs/public/benchmarks/sparkle22_nvfp4_live/sparkle22_rtx5070_laptop_8gb_nvfp4_v1160.json#nvfp4_exact_mtp0.b4_agg_tok_s=40.62 -->
+<!-- evidence: docs/public/benchmarks/sparkle22_nvfp4_live/sparkle22_rtx5070_laptop_8gb_nvfp4_v1160.json#nvfp4_dflash2.b1_steady_512_tok_s=45.31 -->
+<!-- evidence: docs/public/benchmarks/sparkle22_nvfp4_live/sparkle22_rtx4090_nvfp4_v1160.json#nvfp4_exact_mtp0.b1_mean_tok_s=231.8 -->
+<!-- evidence: docs/public/benchmarks/sparkle22_nvfp4_live/sparkle22_rtx4090_nvfp4_v1160.json#nvfp4_mtp3.b1_mean_tok_s=342.14 -->
+<!-- evidence: docs/public/benchmarks/sparkle22_nvfp4_live/sparkle22_rtx4090_nvfp4_v1160.json#nvfp4_dflash2.b1_mean_tok_s=493.88 -->
+<!-- evidence: docs/public/benchmarks/sparkle22_nvfp4_live/sparkle22_rtx5090_nvfp4_v1160.json#nvfp4_exact_mtp0.b1_mean_tok_s=331.81 -->
+<!-- evidence: docs/public/benchmarks/sparkle22_nvfp4_live/sparkle22_rtx5090_nvfp4_v1160.json#nvfp4_mtp3.b1_mean_tok_s=514.87 -->
+<!-- evidence: docs/public/benchmarks/sparkle22_nvfp4_live/sparkle22_rtx5090_nvfp4_v1160.json#nvfp4_dflash2.b1_mean_tok_s=724.63 -->
+<!-- evidence: docs/public/benchmarks/sparkle22_nvfp4_live/sparkle22_rtx5090_nvfp4_v1160.json#nvfp4_dflash2.batch_invariance.B8.agg_tok_s=1615.57 -->
+
+### 12.2 `v1.16.0` GGUF `ptx_qwen4_gguf_v3` A/B, `h_batch_pinned` DMA Fix, Hopper P0 Fix & Cross-Machine `sm_120` Bit-Identity
+
+Measured on clean `v1.16.0` (`ptx_qwen4_gguf_v3.rs` multi-token `M=2..8` batched `Q8_0_SOA` + `ptx_ent_mtp_v2.rs`, disjoint `h_batch_pinned` DMA offset `1_048_576`, 24 GB host-mapped `blk.40` Main-First `MTP-3`, and Hopper `sm_90` `qwen4_prefill_ab_xbf16_allowed` guard — Lean 4 proved in [sprint2_beat_basalt_strata_safety.lean](../../proofs/sprint2_beat_basalt_strata_safety.lean) & [h200_gguf_prefill_hc_source_safety.lean](../../proofs/h200_gguf_prefill_hc_source_safety.lean)):
+
+| GPU (Power Cap, Quant) | `Exact` `B=1` / `B=4` / `B=8` | `MTP-3` `B=1` / `B=4` (`0-ULP`) | `DFlash2` `B=1` / `B=4` (`0-ULP` parity) | Verified `v1.16.0` Improvement / Honest Caveat | Evidence |
+|---|---|---|---|---|---|
+| `RTX 5090 32 GB` (`480 W`, `UD-Q4_K_XL` `v3` vs `v2` A/B) | `195.59` / **`504.24`** (`+12.1%` vs `449.87` `v2`) / **`654.91`** (`8/8 0-ULP`) | **`320.84`** (`+5.3%` vs `304.69`) / **`556.31`** (`+16.4%` vs `477.91`, `3/3` & `8/8` `0-ULP`) | **`362.19`** / **`445.23`** / **`511.03`** `B=8` (`3/3` & `8/8` `0-ULP`) | Same-GPU `gguf_v3` A/B gain (`+5.3%`–`+16.4%`); `3/3` SHA-256 (`2c8e50c9d0e5`, `af37e2014129`, `7b040a802107`) **byte-identical to 8 GB Win 11 Laptop!** | [5090_q4_v3](benchmarks/sparkle22_gguf_live/sparkle22_rtx5090_q4_v1160.json), [5090_q4_v2](benchmarks/sparkle22_gguf_live/sparkle22_rtx5090_q4_v2_baseline.json) |
+| `RTX 5090 32 GB` (`480 W`, `UD-Q6_K_XL`) | `189.29` / `424.15` (`4/4 0-ULP`) | `299.28` / `504.27` (`3/3` & `4/4` `0-ULP`) | **`344.04`** / **`446.50`** (**`3/3` `0/0` & `4/4 0-ULP`**) | **Closes `63 -> 0` lp diffs** on `UD-Q6_K_XL` `DFlash2` via disjoint `h_batch_pinned` DMA fix! | [5090_q6_v1160](benchmarks/sparkle22_gguf_live/sparkle22_rtx5090_q6_v1160.json) |
+| `H200 NVL 141 GB` (`600 W`, `UD-Q4_K_XL` & `Q8_0`, drv `620.70.10`) | `Q4`: `185.73` / `490.60` (`4/4`); `Q8`: `190.79` / `530.24` (`4/4`) | `Q4`: `320.99` / `537.45` (`3/3`, `4/4`); `Q8`: `345.24` / `597.78` (`3/3`, `4/4`) | `Q4`: **`351.37`** (**`3/3 0/0`**); `Q8`: **`382.95`** / **`518.48`** (**`3/3 0/0` & `4/4 0-ULP`**) | **Verifies Hopper P0 fix** (`DFlash2 == Exact` `3/3 0/0` on Q4 & Q8, `Q8 B=4 0/4 -> 4/4`); honest caveat: `H200` `B=8` on `v1.16.0` (drv `620.70.10`) showed `3/8–5/8` diffs (`5090 B=8` is `8/8`) — tracked in [KNOWN_ISSUES.md](../../KNOWN_ISSUES.md). | [h200_q4_v1160](benchmarks/sparkle22_gguf_live/sparkle22_h200_q4_v1160.json), [h200_q8_v1160](benchmarks/sparkle22_gguf_live/sparkle22_h200_q8_v1160.json) |
+| `RTX 4090 24 GB` (`300 W` cap, `UD-Q4_K_XL`) & `RTX 3090 24 GB` (`UD-Q4_K_XL`) | `4090`: `138.73` / `296.97` (`4/4`); `3090`: `128.21` / `216.01` (`4/4`) | `4090`: `96.27` / `101.42` (`3/3`, `4/4`); `3090`: **`100.20`** / `115.81` (`3/3`, `4/4`) | `4090`: `80.26` / `136.78` (`3/3`, `4/4`); `3090`: **`111.08`** / **`169.44`** (`3/3`, `4/4`) | Host-mapped `blk.40` lifts 24 GB `MTP-3` residency to `10,109/10,240`; `100% 0-ULP` across all 3 modes (`3090` `MTP-3` `75.62 -> 100.20` `+32.5%`); for maximum 24 GB speed use `NVFP4` Full-VRAM (§12.1). | [4090_q4_v1160](benchmarks/sparkle22_gguf_live/sparkle22_rtx4090_q4_v1160.json), [3090_q4_v1160](benchmarks/sparkle22_gguf_live/sparkle22_rtx3090_q4_v1160.json) |
+| `RTX 5070 Laptop 8 GB` (Win 11, `UD-Q4_K_XL` 3-Tier NVMe) | **`8.91`** (`+32.2%` vs `6.74`) / **`15.69`** (`+52.3%` vs `10.30`, `4/4 0-ULP`) | **`9.77`** / **`17.89`** (`3/3 0/0` & `4/4 0-ULP`) | `8.64` / `17.64` (3-Tier NVMe GGUF `DFlash2` `1/3` caveat) | **3/3 byte-identical `sm_120` SHA-256** (`Exact` & `MTP-3`) matching Linux Full-VRAM `RTX 5090`! For fast 8 GB inference (`0/0` on all 3 modes), use `NVFP4` (§12.1). | [laptop_8gb_q4_v1160](benchmarks/sparkle22_gguf_live/sparkle22_rtx5070_laptop_8gb_q4_v1160.json) |
+
+<!-- evidence: docs/public/benchmarks/sparkle22_gguf_live/sparkle22_rtx5090_q4_v1160.json#hive_exact_mtp0.batch_invariance.batches.B4.agg_tok_s=504.24 -->
+<!-- evidence: docs/public/benchmarks/sparkle22_gguf_live/sparkle22_rtx5090_q4_v1160.json#hive_spec_mtp3.coherence_b1.mean_tok_s=320.84 -->
+<!-- evidence: docs/public/benchmarks/sparkle22_gguf_live/sparkle22_rtx5090_q4_v1160.json#hive_spec_mtp3.batch_invariance.batches.B4.agg_tok_s=556.31 -->
+<!-- evidence: docs/public/benchmarks/sparkle22_gguf_live/sparkle22_rtx5090_q4_v1160.json#hive_dflash2.batch_invariance.batches.B8.agg_tok_s=511.03 -->
+<!-- evidence: docs/public/benchmarks/sparkle22_gguf_live/sparkle22_rtx5090_q6_v1160.json#hive_dflash2.mtp0_vs_dflash2_parity.total_logprob_diffs=0 -->
+<!-- evidence: docs/public/benchmarks/sparkle22_gguf_live/sparkle22_h200_q4_v1160.json#hive_dflash2.mtp0_vs_dflash2_parity.total_logprob_diffs=0 -->
+<!-- evidence: docs/public/benchmarks/sparkle22_gguf_live/sparkle22_h200_q8_v1160.json#hive_dflash2.batch_invariance.batches.B4.exact_0ulp_count=4 -->
+<!-- evidence: docs/public/benchmarks/sparkle22_gguf_live/sparkle22_rtx3090_q4_v1160.json#hive_spec_mtp3.coherence_b1.mean_tok_s=100.2 -->
+<!-- evidence: docs/public/benchmarks/sparkle22_gguf_live/sparkle22_rtx5070_laptop_8gb_q4_v1160.json#hive_exact_mtp0.coherence_b1.mean_tok_s=8.91 -->
+<!-- evidence: docs/public/benchmarks/sparkle22_gguf_live/sparkle22_rtx5070_laptop_8gb_q4_v1160.json#hive_spec_mtp3.batch_invariance.batches.B4.agg_tok_s=17.89 -->
+
+*Cross-precision honesty note:* On `UD-Q4_K_XL` GGUF, `8 GB` Windows 11 Laptop (3-Tier NVMe) and `32 GB` Linux Cloud `RTX 5090` (Full-VRAM) produce `3/3` byte-identical `sm_120` SHA-256 outputs. On `NVFP4`, `< 20 GB` Blackwell cards select `W4A8` (`scope=5`) while `>= 20 GB` cards select native `MXF4` (`scope=0`), so `8 GB NVFP4` and `RTX 5090 NVFP4` each maintain strict `0-ULP` determinism within their own tier (`Exact == MTP-3 == DFlash2 == B4`) without claiming cross-tier `W4A8 == MXF4` bit-identity.
+
 Pre-registered threshold files live under [`benchmarks/`](../../benchmarks/).

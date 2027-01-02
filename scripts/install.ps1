@@ -5,7 +5,7 @@
 # Usage:
 #   # Default 1-click prebuilt binary install (recommended; verifies SHA256SUMS.txt):
 #   powershell -ExecutionPolicy Bypass -File scripts/install.ps1
-#   powershell -ExecutionPolicy Bypass -File scripts/install.ps1 -Version v1.0.0
+#   powershell -ExecutionPolicy Bypass -File scripts/install.ps1 -Version v1.1.0
 #
 #   # Build from cloned repository (requires cargo + MSVC Build Tools):
 #   powershell -ExecutionPolicy Bypass -File scripts/install.ps1 -FromSource
@@ -17,6 +17,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
 
 $PublicRepo = "Egzakta-AILab/kvark-cocoon"
 $ArchivePrefix = "kvark-cocoon"

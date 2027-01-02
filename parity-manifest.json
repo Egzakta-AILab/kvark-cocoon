@@ -2,8 +2,8 @@
   "schema": "dual-brand-parity-manifest/1",
   "policy": "1:1 identical Rust/PTX kernels, Lean 4 proofs, Model Factory, and benchmark evidence across LM Tek Hive and Kvark Cocoon (100% Apache-2.0, zero feature split).",
   "paired_releases": {
-    "lmtek-hive": "1.15.0",
-    "kvark-cocoon": "1.0.0"
+    "lmtek-hive": "1.16.0",
+    "kvark-cocoon": "1.1.0"
   },
   "strict_byte_identical_dirs": [
     "proofs",
@@ -49,7 +49,9 @@
     "scripts/install.sh",
     "scripts/install.ps1",
     ".github/ISSUE_TEMPLATE/bug_report.md",
+    ".github/ISSUE_TEMPLATE/new_model.yml",
     ".github/workflows/ci.yml",
+    ".github/workflows/gpu-ci.yml",
     ".github/workflows/release.yml",
     "crates/cocoon-batch/src/lib.rs",
     "crates/cocoon-bench/Cargo.toml",

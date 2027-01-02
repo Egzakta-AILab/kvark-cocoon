@@ -1,0 +1,48 @@
+# Locked Reproducible Quantization Recipe for Egzakta/Kvark-Sparkle-2.2-35B-A3B-NVFP4
+# Formally verified VRAM & cold-expert bounds: proofs/sparkle22_nvfp4_quant_safety.lean
+schema: cocoon-nvfp4-recipe/1
+recipe_id: sparkle22-nvfp4-v1
+source_checkpoint:
+  hf_repo: Egzakta/Kvark-Sparkle-2.2-35B-A3B
+  dtype: bfloat16
+  note: "Always quantize directly from BF16 master weights; never re-quantize from GGUF."
+target_checkpoint:
+  hf_repo: Egzakta/Kvark-Sparkle-2.2-35B-A3B-NVFP4
+  companion_dflash2_repo: Egzakta/Kvark-Sparkle-2.2-35B-A3B-DFlash2
+  schema_compatible_with: RadixArk/Qwen4-35B-A3B-NVFP4
+quantization:
+  algorithm: nvfp4_g16_mse_weight_optimal
+  group_size: 16
+  mse_alpha_grid: [0.80, 0.85, 0.90, 0.95, 1.00]
+  cold_expert_protection: "Exact per-group L2 weight-MSE optimization on every expert e in 0..255 across all 40 layers (0-hit experts never receive zero/collapsed scales)."
+  targets:
+    routed_moe_experts:
+      pattern: "model.language_model.layers.{0..39}.mlp.experts.{0..255}.{gate_proj,up_proj,down_proj}"
+      format: NVFP4
+      group_size: 16
+      tensors: ["weight (U8 packed 2xE2M1)", "weight_scale (F8_E4M3)", "weight_scale_2 (F32 scalar)", "input_scale (F32 scalar)"]
+    ple_ngram_embedding:
+      pattern: "model.language_model.layers.1.ple.ple_embedding.ngram_embedding.shard_{0..127}.weight"
+      format: FP8_E4M3
+      shared_scale_tensor: "model.language_model.layers.1.ple.ple_embedding.ngram_embedding.weight_scale"
+  preserved_bf16:
+    - "model.language_model.embed_tokens.weight"
+    - "lm_head.weight"
+    - "model.language_model.layers.*.linear_attn.*"
+    - "model.language_model.layers.*.self_attn.*"
+    - "model.language_model.layers.*.*hyper_connection.*"
+    - "model.language_model.layers.*.mlp.gate.weight"
+    - "model.language_model.layers.*.mlp.shared_expert.*"
+    - "model.language_model.layers.*.mlp.shared_expert_gate.weight"
+    - "mtp.*"
+verification_gates:
+  c2_fidelity_vs_bf16:
+    eval_suite: "Disjoint held-out prompts (never used for calibration)"
+    top1_agreement_min_pct: 80.0
+    top5_agreement_min_pct: 95.0
+    kl_divergence_max: 0.05
+    empty_or_looping_outputs_max: 0
+  determinism:
+    b1_eq_b4_eq_b8_raw_logprob_0ulp: true
+    mtp3_vs_mtp0_0ulp: true
+    dflash2_vs_mtp0_0ulp: true
